@@ -19,7 +19,7 @@ import { POP_THEME_NAMES } from '../theme/pop';
 import { useIsAdmin } from './AdminScreen';
 import { deviceInfo } from '../data/logShare';
 
-// "1.2.0 · beta · update 01a2238b · 29/11 02:01": which app version and which over-the-air update this phone runs (29/11)
+// "1.2.0 · production · update 01a223b6 · 29/11 02:51 · installed 1.1.0": which app version and which over-the-air update this phone runs (29/11)
 function useVersionText(): string {
   const [text, setText] = React.useState('');
   React.useEffect(() => {
@@ -37,7 +37,15 @@ function useVersionText(): string {
         }
       } catch {}
       const update = info.updateId && info.updateId !== 'embedded' ? `update ${info.updateId.slice(0, 8)}` : 'built-in';
-      if (alive) setText([info.appVersion || '?', channel, update, at].filter(Boolean).join(' · '));
+      // The code's own version (app.json of the running update) first: a phone installed from 1.1.0 runs 1.2.0 code
+      // through updates, and showing only the installed 1.1.0 looked like it never updated (29/11)
+      let code = '';
+      try {
+        const C = (require('expo-constants') as typeof import('expo-constants')).default;
+        code = C.expoConfig?.version ?? '';
+      } catch {}
+      const installed = info.appVersion && code && info.appVersion !== code ? `installed ${info.appVersion}` : '';
+      if (alive) setText([code || info.appVersion || '?', channel, update, at, installed].filter(Boolean).join(' · '));
     });
     return () => {
       alive = false;
