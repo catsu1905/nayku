@@ -1,18 +1,20 @@
-## ZYX v1.1.2
+## ZYX v1.2.0
 
 ### New
-- **Log by day:** Settings › Log now keeps the last 14 days. Switch between a day list and a calendar (top right), tap a day to open its log.
-- **Send your log in one tap:** open a day and tap **Send** to copy it, share it as a file, or email it straight to the developer.
-- **Crash reports:** if ZYX closes unexpectedly, the log from just before it is saved and sent to the developer automatically. You can turn this off in **Settings › Send crash reports**.
-- **Reorder songs:** hold a song in your own playlists or in Liked Songs and drag it up or down.
-- **Hearts and downloads in song lists:** tap the heart next to a song to like or unlike it. Downloaded songs show a green arrow, and a small ring fills up while a song downloads.
+- **Pop style.** A second look next to the glass one: flat colours, bold outlines and hard shadows across the whole app, with its own colour themes. Switch any time in Settings › Appearance.
+- **Welcome screens.** A new sign-in poster, then pick the genres you like, see what's inside, choose your look and drop the needle to start.
+- **Your genres start the queue.** Suggestions begin with the genres you picked and follow your own taste as you listen.
+- **Import from Spotify.** Paste a public Spotify playlist or album link (Library › + or Settings › Import playlists from) and ZYX rebuilds it with the closest match for every song.
+- **Landscape player.** Turn your phone sideways for a flat tile layout: big cover, lyrics, player buttons and volume side by side.
+- **Trending by country.** Trending starts on your phone's country, with a flag and a country picker.
+- **Support ZYX.** Settings › Support ZYX, by VietQR in Vietnam or PayPal worldwide. Nothing is locked behind it.
 
-### Improved
-- **Glass styles:** Clear, Frosted and Smoked now look clearly different across the whole app, not just the dock.
+### Better
+- Theme Studio shows every theme as a compact tile; Light, Ocean, Latte, Snow and Sakura are easier to read.
+- Frosted glass is the new default glass type.
+- Settings are grouped into clear sections: Appearance, Playback, Import, Account and Help.
+- Smoother player, queue and lyrics with fewer redraws.
+- "Send diagnostics" switch (on by default, can be turned off): a daily summary with counts only, no account details; the full app log is sent only for a day with a crash or a freeze.
 
-### Install
-- **Already using ZYX 1.1.0 or 1.1.1?** Close and reopen the app — it updates by itself.
-- **New install:** download `Zyx.apk` (Android) or `Zyx-unsigned.ipa` (iPhone, sign it with ESign / Sideloadly) below.
-- **Android, still on 1.1.0?** Please install `Zyx.apk` from this page over your current version: it fixes a crash when skipping songs, which an in-app update cannot fix.
-
-Found a bug? Open **Settings › Log**, tap a day, then **Send › Send to the developer**, or post it in our [Discord](https://discord.gg/stmhyUDurQ).
+### Removed
+- Rain and Neon colour themes (the Neon glass type stays), and the Smoked glass type.
