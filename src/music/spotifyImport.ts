@@ -71,12 +71,14 @@ function fromEmbed(json: unknown, kind: SpotifyKind, id: string): SpotifyList | 
   walk(e.coverArt ?? e.visualIdentity ?? e, (o) => {
     if (!cover && typeof o.url === 'string' && /^https:\/\/.*(scdn|spotifycdn|mosaic)/.test(o.url)) cover = o.url;
   });
-  const list: SpotifyList & { token?: string } = { kind, id, name: String(e.name ?? e.title), cover, tracks, total: tracks.length };
+  const list: SpotifyList & { token?: string; seen?: number } = { kind, id, name: String(e.name ?? e.title), cover, tracks, total: tracks.length };
   list.token = token;
+  // Entries the page lists, including the ones skipped above (no title): paging must continue from here
+  list.seen = (e.trackList as unknown[]).length;
   return list;
 }
 
-async function fetchEmbed(kind: SpotifyKind, id: string): Promise<(SpotifyList & { token?: string }) | null> {
+async function fetchEmbed(kind: SpotifyKind, id: string): Promise<(SpotifyList & { token?: string; seen?: number }) | null> {
   const res = await fetch(`https://open.spotify.com/embed/${kind}/${id}`, { headers: { 'User-Agent': UA, 'Accept-Language': 'en' } });
   if (!res.ok) {
     log('error', `spotify import: embed page ${res.status}`);
@@ -120,10 +122,14 @@ export async function fetchSpotifyList(text: string): Promise<SpotifyList | null
   const t0 = Date.now();
   const list = await fetchEmbed(ref.kind, ref.id);
   if (!list) return null;
-  // The embed page stops at about 100 tracks (albums: 50): try to get the rest
-  if (list.token && list.tracks.length >= (ref.kind === 'album' ? 50 : 100)) {
+  // The embed page stops at about 100 tracks (albums: 50): try to get the rest. Count what the page listed, not what
+  // we kept: a playlist with one unplayable entry used to show 99 and never asked for more (v1.2.0)
+  const seen = list.seen ?? list.tracks.length;
+  log('music', `spotify import: page listed ${seen}, kept ${list.tracks.length}, token ${list.token ? 'yes' : 'no'}`);
+  if (list.token && seen >= (ref.kind === 'album' ? 45 : 90)) {
     try {
-      const more = await fetchRest(ref.kind, ref.id, list.token, list.tracks.length);
+      const more = await fetchRest(ref.kind, ref.id, list.token, seen);
+      log('music', `spotify import: paging got ${more.tracks.length} more (total ${more.total ?? '?'})`);
       list.tracks.push(...more.tracks);
       if (more.total != null) list.total = Math.max(more.total, list.tracks.length);
     } catch (e) {
@@ -132,6 +138,7 @@ export async function fetchSpotifyList(text: string): Promise<SpotifyList | null
   }
   list.total = Math.max(list.total, list.tracks.length);
   delete list.token;
+  delete list.seen;
   log('music', `spotify import: "${list.name}" ${list.tracks.length}/${list.total} tracks in ${Date.now() - t0}ms`);
   return list;
 }
