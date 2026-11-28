@@ -135,101 +135,201 @@ async function fetchRest(kind: SpotifyKind, id: string, token: string, from: num
 }
 
 // ---------------- Pathfinder (29/11) ----------------
-// api.spotify.com answers the embed page's anonymous token with 429 after a few big imports (once: wait 23 hours).
-// Spotify's own web player reads playlists through its GraphQL endpoint ("pathfinder") with the same kind of token,
-// one persisted query per page: fetchPlaylist(uri, offset, limit). The query is named by a sha256 hash that lives in
-// the web player's JavaScript and changes from time to time, so we read it from there and keep it for a week.
-// Unofficial, like the embed page: if anything here breaks we fall back to the old route and say what happened.
-const HASH_KEY = 'zyx.spotifyPathfinderHash';
-const HASH_TTL = 7 * 24 * 3600 * 1000;
-const PF_PAGE = 100;
+// api.spotify.com answers the embed page's anonymous token with a shared daily quota (429, everyone reopens at the same
+// second). Spotify's own web player reads playlists through its GraphQL endpoint ("pathfinder"), one persisted query per
+// page. Done the way Metrolist (Android, SpotifyUrlPlaylistImporter.kt) does it: the embed page's token as Bearer, plus
+// a client-token from clienttoken.spotify.com, plus the web player's headers; query fetchPlaylistContents (fetchPlaylist
+// as a second choice). Query hashes, client id and app version are read from the web player itself and kept for a
+// week; Metrolist's values are the fallback. Every step is logged.
+const PF_URL = 'https://api-partner.spotify.com/pathfinder/v2/query';
+const PF_PAGE = 50;
+const INFO_KEY = 'zyx.spotifyWebInfo';
+const CTOK_KEY = 'zyx.spotifyClientToken';
+const OP_KEY = 'zyx.spotifyPathfinderOp';
+const INFO_TTL = 7 * 24 * 3600 * 1000;
+const FALLBACK = {
+  clientId: 'd8a5ed958d274c2e8ee717e6a4b0971d',
+  clientVersion: '1.2.96.390.gd46a85db',
+  contents: 'e4b2953f160e58e38ac025d79b5a9b3aceee5c4c716598e9830bfceb69faff5f',
+};
+type PfOp = 'fetchPlaylistContents' | 'fetchPlaylist';
+type WebInfo = { at: number; clientId: string; clientVersion: string; hashes: Partial<Record<PfOp, string>> };
 
-async function pathfinderHash(fresh: boolean): Promise<string | null> {
-  const kept = kvGet<{ hash: string; at: number }>(HASH_KEY);
-  if (!fresh && kept && Date.now() - kept.at < HASH_TTL) return kept.hash;
+const queryRe = (name: string) => new RegExp(`["']${name}["']\\s*,\\s*["']query["']\\s*,\\s*["']([0-9a-f]{64})["']`);
+
+async function webInfo(fresh: boolean): Promise<WebInfo> {
+  const kept = kvGet<WebInfo>(INFO_KEY);
+  if (!fresh && kept && Date.now() - kept.at < INFO_TTL) return kept;
   const t0 = Date.now();
+  const info: WebInfo = { at: Date.now(), clientId: FALLBACK.clientId, clientVersion: FALLBACK.clientVersion, hashes: {} };
   try {
     const html = await (await fetch('https://open.spotify.com/', { headers: { 'User-Agent': DESKTOP_UA, 'Accept-Language': 'en' } })).text();
+    // client id / version: plain in the page, or inside the base64 appServerConfig block
+    let cfg = html;
+    const b64 = html.match(/<script[^>]*id="appServerConfig"[^>]*>([^<]+)<\/script>/)?.[1];
+    if (b64) {
+      try {
+        cfg += (globalThis as { atob?: (s: string) => string }).atob?.(b64.trim()) ?? '';
+      } catch {}
+    }
+    info.clientId = cfg.match(/"clientId"\s*:\s*"([0-9a-f]{32})"/)?.[1] ?? info.clientId;
+    info.clientVersion = cfg.match(/"clientVersion"\s*:\s*"([0-9][^"]{4,40})"/)?.[1] ?? info.clientVersion;
     const scripts = [...new Set(html.match(/https:\/\/open\.spotifycdn\.com\/cdn\/build\/[^"'\s]+?\.js/g) ?? [])];
-    // the main web-player bundle first (not vendor~…): that's where the queries have been so far
     const rank = (u: string) => (/\/web-player\.[0-9a-f]+\.js$/.test(u) ? 0 : /vendor/.test(u) ? 2 : 1);
     scripts.sort((a, b) => rank(a) - rank(b));
-    log('music', `spotify import: web player page ${html.length} bytes, scripts: ${scripts.map((u) => u.split('/').pop()).join(', ') || 'none'}`);
+    log('music', `spotify import: web player page ${html.length} bytes · client ${info.clientId.slice(0, 6)}… v${info.clientVersion} · scripts: ${scripts.map((u) => u.split('/').pop()).join(', ') || 'none'}`);
     for (const src of scripts.slice(0, 8)) {
       const js = await (await fetch(src, { headers: { 'User-Agent': DESKTOP_UA } })).text();
-      const m = js.match(/["']fetchPlaylist["']\s*,\s*["']query["']\s*,\s*["']([0-9a-f]{64})["']/);
-      // Not in the usual shape: log what's around the name so the next fix is a quick one
-      const at = m ? -1 : js.indexOf('fetchPlaylist');
-      log('music', `spotify import: ${src.split('/').pop()} ${Math.round(js.length / 1024)}KB → ${m ? 'query found' : at >= 0 ? `name found, unknown shape: ${js.slice(Math.max(0, at - 60), at + 140)}` : 'no query'}`);
-      if (m) {
-        kvSet(HASH_KEY, { hash: m[1], at: Date.now() });
-        log('music', `spotify import: pathfinder query ${m[1].slice(0, 8)}… in ${Date.now() - t0}ms`);
-        return m[1];
+      for (const op of ['fetchPlaylistContents', 'fetchPlaylist'] as PfOp[]) {
+        const m = js.match(queryRe(op));
+        if (m && !info.hashes[op]) info.hashes[op] = m[1];
       }
+      log('music', `spotify import: ${src.split('/').pop()} ${Math.round(js.length / 1024)}KB → contents ${info.hashes.fetchPlaylistContents?.slice(0, 8) ?? '-'}, playlist ${info.hashes.fetchPlaylist?.slice(0, 8) ?? '-'}`);
+      if (info.hashes.fetchPlaylistContents && info.hashes.fetchPlaylist) break;
     }
   } catch (e) {
     log('error', `spotify import: reading the web player failed: ${String(e)}`);
   }
-  return kept?.hash ?? null;
+  // keep what we knew if this read found less
+  info.hashes = { ...(kept?.hashes ?? {}), ...info.hashes };
+  if (!info.hashes.fetchPlaylistContents) info.hashes.fetchPlaylistContents = FALLBACK.contents;
+  kvSet(INFO_KEY, info);
+  log('music', `spotify import: web player info in ${Date.now() - t0}ms`);
+  return info;
 }
 
-type PfItem = { itemV2?: { data?: { __typename?: string; name?: string; trackDuration?: { totalMilliseconds?: number }; artists?: { items?: { profile?: { name?: string } }[] } } } };
-
-async function pathfinderPage(token: string, hash: string, id: string, offset: number) {
-  const variables = { uri: `spotify:playlist:${id}`, offset, limit: PF_PAGE };
-  const extensions = { persistedQuery: { version: 1, sha256Hash: hash } };
-  const headers = { Authorization: `Bearer ${token}`, 'User-Agent': UA, 'app-platform': 'WebPlayer', Accept: 'application/json', 'Accept-Language': 'en' };
-  // v2 takes a POST body; v1 the same thing as query parameters. Try v2 and drop to v1 if it isn't happy
-  let res = await fetch('https://api-partner.spotify.com/pathfinder/v2/query', {
-    method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json;charset=UTF-8' },
-    body: JSON.stringify({ variables, operationName: 'fetchPlaylist', extensions }),
-  });
-  if (!res.ok && res.status !== 429 && res.status !== 401) {
-    log('music', `spotify import: pathfinder v2 answered ${res.status}, trying v1`);
-    const q = `operationName=fetchPlaylist&variables=${encodeURIComponent(JSON.stringify(variables))}&extensions=${encodeURIComponent(JSON.stringify(extensions))}`;
-    res = await fetch(`https://api-partner.spotify.com/pathfinder/v1/query?${q}`, { headers });
+async function clientToken(info: WebInfo, fresh: boolean): Promise<string | null> {
+  const kept = kvGet<{ token: string; until: number }>(CTOK_KEY);
+  if (!fresh && kept && Date.now() < kept.until) return kept.token;
+  const hex = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  try {
+    const res = await fetch('https://clienttoken.spotify.com/v1/clienttoken', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': DESKTOP_UA, Origin: 'https://open.spotify.com', Referer: 'https://open.spotify.com/' },
+      body: JSON.stringify({
+        client_data: {
+          client_version: info.clientVersion,
+          client_id: info.clientId,
+          js_sdk_data: { device_brand: 'unknown', device_model: 'unknown', os: 'windows', os_version: 'NT 10.0', device_id: hex(32), device_type: 'computer' },
+        },
+      }),
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      log('music', `spotify import: client token ${res.status}: ${text.slice(0, 300)}`);
+      return null;
+    }
+    const j = JSON.parse(text) as { granted_token?: { token?: string; expires_after_seconds?: number } };
+    const token = j.granted_token?.token;
+    if (!token) {
+      log('music', `spotify import: client token missing in answer: ${text.slice(0, 300)}`);
+      return null;
+    }
+    kvSet(CTOK_KEY, { token, until: Date.now() + ((j.granted_token?.expires_after_seconds ?? 1209600) - 60) * 1000 });
+    log('music', `spotify import: client token ok (${j.granted_token?.expires_after_seconds ?? '?'}s)`);
+    return token;
+  } catch (e) {
+    log('error', `spotify import: client token failed: ${String(e)}`);
+    return null;
   }
-  const body = res.ok ? ((await res.json()) as { data?: { playlistV2?: { __typename?: string; content?: { totalCount?: number; items?: PfItem[] } } }; errors?: { message?: string }[] }) : null;
-  return { status: res.status, body, retryAfter: res.headers.get('retry-after') };
 }
 
-// Every track of a playlist, in order, or null (and why) when this route doesn't work right now
+type PfData = { __typename?: string; name?: string; uri?: string; trackDuration?: { totalMilliseconds?: number }; artists?: { items?: { profile?: { name?: string } }[] } };
+type PfItem = { itemV2?: { data?: PfData }; track?: { data?: PfData } } & { data?: PfData };
+type PfAnswer = { status: number; content?: { totalCount?: number; items?: PfItem[] }; why: string; retryAfter: string | null };
+
+async function pathfinderPage(token: string, ctok: string | null, info: WebInfo, op: PfOp, hash: string, id: string, offset: number): Promise<PfAnswer> {
+  const variables: Record<string, unknown> = { uri: `spotify:playlist:${id}`, offset, limit: PF_PAGE, includeEpisodeContentRatingsV2: true };
+  if (op === 'fetchPlaylist') variables.enableWatchFeedEntrypoint = false;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    'app-platform': 'WebPlayer',
+    'spotify-app-version': info.clientVersion,
+    Accept: 'application/json',
+    'Accept-Language': 'en',
+    'Content-Type': 'application/json;charset=UTF-8',
+    Origin: 'https://open.spotify.com',
+    Referer: 'https://open.spotify.com/',
+    'User-Agent': DESKTOP_UA,
+  };
+  if (ctok) headers['client-token'] = ctok;
+  const res = await fetch(PF_URL, { method: 'POST', headers, body: JSON.stringify({ variables, operationName: op, extensions: { persistedQuery: { version: 1, sha256Hash: hash } } }) });
+  const text = await res.text();
+  let body: { data?: { playlistV2?: { __typename?: string; content?: { totalCount?: number; items?: PfItem[] } } }; errors?: { message?: string }[] } | null = null;
+  try {
+    body = JSON.parse(text);
+  } catch {}
+  const content = body?.data?.playlistV2?.content;
+  const why = content?.items ? 'ok' : body?.errors?.[0]?.message ?? body?.data?.playlistV2?.__typename ?? `HTTP ${res.status}: ${text.slice(0, 300)}`;
+  return { status: res.status, content: content?.items ? content : undefined, why, retryAfter: res.headers.get('retry-after') };
+}
+
+// Every track of a playlist, in order, or why this route doesn't work right now
 async function fetchByPathfinder(id: string, token: string): Promise<{ tracks: SpotifyTrack[]; total: number } | { fail: string; waitSec?: number }> {
-  let hash = await pathfinderHash(false);
-  if (!hash) return { fail: 'query not found in the web player' };
+  let info = await webInfo(false);
+  let ctok = await clientToken(info, false);
+  // the query that worked last time first
+  const last = kvGet<PfOp>(OP_KEY);
+  const order = (['fetchPlaylistContents', 'fetchPlaylist'] as PfOp[]).sort((a, b) => Number(b === last) - Number(a === last));
+  let op: PfOp | null = null;
+  let first: PfAnswer | null = null;
+  let why = '';
+  for (let round = 0; round < 2 && !op; round++) {
+    for (const o of order) {
+      const hash = info.hashes[o];
+      if (!hash) continue;
+      const r = await pathfinderPage(token, ctok, info, o, hash, id, 0);
+      log('music', `spotify import: pathfinder ${o} (client token ${ctok ? 'yes' : 'no'}) → ${r.why}${r.retryAfter ? ` · retry-after ${r.retryAfter}` : ''}`);
+      if (r.content) {
+        op = o;
+        first = r;
+        break;
+      }
+      why = `${o}: ${r.why}`;
+      if (r.status === 429) {
+        const wait = Number(r.retryAfter);
+        return { fail: why, waitSec: Number.isFinite(wait) && wait > 0 ? wait : undefined };
+      }
+    }
+    if (!op && round === 0) {
+      // second round with everything fresh: query hashes, client id/version and client token
+      info = await webInfo(true);
+      ctok = await clientToken(info, true);
+    }
+  }
+  if (!op || !first) return { fail: why || 'no query to try' };
+  kvSet(OP_KEY, op);
+  const hash = info.hashes[op]!;
   const tracks: SpotifyTrack[] = [];
   let total = Infinity;
-  let refreshed = false;
-  for (let offset = 0, page = 0; offset < total && page < 100; page++) {
-    const r = await pathfinderPage(token, hash, id, offset);
-    const content = r.body?.data?.playlistV2?.content;
-    if (!content?.items) {
-      const why = r.body?.errors?.[0]?.message ?? r.body?.data?.playlistV2?.__typename ?? `HTTP ${r.status}`;
-      log('music', `spotify import: pathfinder page at ${offset}: ${why}${r.retryAfter ? ` · retry-after ${r.retryAfter}` : ''}`);
-      // a stale query hash: read the web player again, once
-      if (!refreshed && /persist|not ?found|unknown|hash/i.test(why) && r.status !== 429) {
-        refreshed = true;
-        hash = (await pathfinderHash(true)) ?? hash;
-        page--;
-        continue;
+  let page: PfAnswer | null = first;
+  for (let offset = 0, n = 0; offset < total && n < 200; n++) {
+    if (!page) {
+      page = await pathfinderPage(token, ctok, info, op, hash, id, offset);
+      if (page.status === 429 && Number(page.retryAfter) > 0 && Number(page.retryAfter) <= 5) {
+        await new Promise((r) => setTimeout(r, Number(page!.retryAfter) * 1000 + 300));
+        page = await pathfinderPage(token, ctok, info, op, hash, id, offset);
       }
-      const wait = Number(r.retryAfter);
-      return { fail: why, waitSec: Number.isFinite(wait) && wait > 0 ? wait : undefined };
+      if (!page.content) {
+        log('music', `spotify import: pathfinder page at ${offset}: ${page.why}`);
+        break; // keep what we have; the caller reports the shortfall
+      }
     }
-    total = content.totalCount ?? offset + content.items.length;
-    for (const it of content.items) {
-      const d = it.itemV2?.data;
-      if (!d?.name || (d.__typename && d.__typename !== 'Track')) continue;
+    const items = page.content!.items ?? [];
+    total = page.content!.totalCount ?? offset + items.length;
+    for (const it of items) {
+      const d = it.itemV2?.data ?? it.track?.data ?? it.data;
+      if (!d?.name || d.uri?.startsWith('spotify:local:') || (d.__typename && d.__typename !== 'Track')) continue;
       tracks.push({
         title: d.name,
         artists: (d.artists?.items ?? []).map((a) => a.profile?.name ?? '').filter(Boolean),
         duration: Math.round((d.trackDuration?.totalMilliseconds ?? 0) / 1000),
       });
     }
-    log('music', `spotify import: pathfinder ${offset}+${content.items.length} of ${total}`);
-    if (!content.items.length) break;
-    offset += content.items.length;
+    log('music', `spotify import: pathfinder ${offset}+${items.length} of ${total}`);
+    if (!items.length) break;
+    offset += items.length;
+    page = null;
   }
   return { tracks, total: Number.isFinite(total) ? total : tracks.length };
 }
@@ -240,10 +340,10 @@ const CACHE_TTL = 24 * 3600 * 1000;
 type Cached = { at: number; list: SpotifyList };
 function cachedList(kind: SpotifyKind, id: string): SpotifyList | null {
   const c = kvGet<Record<string, Cached>>(CACHE_KEY)?.[`${kind}:${id}`];
-  return c && Date.now() - c.at < CACHE_TTL && !c.list.cut ? c.list : null;
+  return c && Date.now() - c.at < CACHE_TTL && !c.list.cut && c.list.tracks.length >= c.list.total ? c.list : null;
 }
 function keepList(list: SpotifyList) {
-  if (list.cut) return; // an incomplete list is worth trying again
+  if (list.cut || list.tracks.length < list.total) return; // an incomplete list is worth trying again
   const all = kvGet<Record<string, Cached>>(CACHE_KEY) ?? {};
   all[`${list.kind}:${list.id}`] = { at: Date.now(), list };
   kvSet(CACHE_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 5)));
