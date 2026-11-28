@@ -97,13 +97,24 @@ async function fetchEmbed(kind: SpotifyKind, id: string): Promise<(SpotifyList &
 async function fetchRest(kind: SpotifyKind, id: string, token: string, from: number): Promise<{ tracks: SpotifyTrack[]; total: number | null }> {
   const out: SpotifyTrack[] = [];
   let total: number | null = null;
-  let url: string | null = `https://api.spotify.com/v1/${kind}s/${id}/tracks?offset=${from}&limit=${kind === 'album' ? 50 : 100}`;
+  let url: string | null = `https://api.spotify.com/v1/${kind}s/${id}/tracks?offset=${from}&limit=50`;
+  let retries = 0;
   for (let page = 0; url && page < 100; page++) {
     const res: Response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) {
-      log('music', `spotify import: more tracks refused (${res.status}) after ${from + out.length}`);
+      // 429 = Spotify asks us to slow down; Retry-After says for how long (seconds). Wait if it's short, else give up
+      const after = res.headers.get('retry-after');
+      const wait = Number(after);
+      log('music', `spotify import: more tracks refused (${res.status}) after ${from + out.length} · retry-after ${after ?? '-'} · try ${retries + 1}`);
+      if (res.status === 429 && retries < 2 && Number.isFinite(wait) && wait <= 5) {
+        retries++;
+        page--;
+        await new Promise((r) => setTimeout(r, Math.max(1, wait) * 1000 + 300));
+        continue;
+      }
       break;
     }
+    retries = 0;
     const data = (await res.json()) as { items?: unknown[]; next?: string | null; total?: number };
     total = data.total ?? total;
     for (const it of data.items ?? []) {
