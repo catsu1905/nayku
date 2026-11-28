@@ -339,7 +339,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const playTrack = useCallback(
     (t: Track, list?: Track[], ctx?: PlayContext) => {
             const l = (list ?? [t]).map((x) => enqueue(x, ctx ?? single(x)));
-      const i = Math.max(0, l.findIndex((x) => x.id === t.id));
+      // Same object first: a playlist can hold the same song twice (Spotify import keeps repeats), start at the one tapped
+      const at = list ? list.indexOf(t) : -1;
+      const i = at >= 0 ? at : Math.max(0, l.findIndex((x) => x.id === t.id));
       commitQueue(l, i);
       goTo(i);
     },

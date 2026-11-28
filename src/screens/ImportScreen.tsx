@@ -18,7 +18,8 @@ type Step =
   | { s: 'idle' }
   | { s: 'reading' }
   | { s: 'matching'; list: SpotifyList; done: number; found: number }
-  | { s: 'done'; list: SpotifyList; playlistId: string; found: number; missing: SpotifyTrack[] }
+  // added = every match, repeats included; repeats = a ZYX song that was already added earlier in this list
+  | { s: 'done'; list: SpotifyList; playlistId: string; added: number; repeats: { from: SpotifyTrack; same: string }[]; missing: SpotifyTrack[] }
   | { s: 'error'; msg: string };
 
 export function ImportScreen() {
@@ -63,17 +64,22 @@ export function ImportScreen() {
     if (gone.current) return;
     const id = createPlaylist(list.name);
     setPlaylistDescription(id, t('import.desc'));
+    // Keep the playlist exactly as on Spotify: a song that shows up again (a real repeat, or another version that
+    // matched the same ZYX song) is added again too, and listed so the user knows (29/11)
     const missing: SpotifyTrack[] = [];
-    const seen = new Set<string>();
+    const repeats: { from: SpotifyTrack; same: string }[] = [];
+    const seen = new Map<string, string>();
+    let added = 0;
     got.forEach((tr, i) => {
-      if (!tr) missing.push(list!.tracks[i]);
-      else if (!seen.has(tr.id)) {
-        seen.add(tr.id);
-        addToPlaylist(id, tr);
-      }
+      if (!tr) return void missing.push(list!.tracks[i]);
+      const first = seen.get(tr.id);
+      if (first) repeats.push({ from: list!.tracks[i], same: first });
+      else seen.set(tr.id, tr.title);
+      addToPlaylist(id, tr);
+      added++;
     });
-    log('music', `spotify import: "${list.name}" matched ${got.length - missing.length}/${got.length} in ${Math.round((Date.now() - t0) / 1000)}s`);
-    setStep({ s: 'done', list, playlistId: id, found: got.length - missing.length, missing });
+    log('music', `spotify import: "${list.name}" added ${added}/${got.length} (${added - repeats.length} new, ${repeats.length} repeats, ${missing.length} not found)${list.cut ? ` · Spotify stopped at ${list.cut.at}, wait ${list.cut.waitSec ?? '?'}s` : ''} in ${Math.round((Date.now() - t0) / 1000)}s`);
+    setStep({ s: 'done', list, playlistId: id, added, repeats, missing });
   };
 
   const openPlaylist = () => step.s === 'done' && push({ type: 'collection', source: 'local', kind: 'playlist', id: step.playlistId, title: step.list.name });
@@ -133,9 +139,25 @@ export function ImportScreen() {
         {step.s === 'done' && (
           <>
             <Group label={t('import.result')} color={GROUP_COLORS.sky}>
-              <Row first title={step.list.name} hint={t('import.summary', { found: step.found, total: step.list.tracks.length })} onPress={openPlaylist} right={<Chevron />} />
-              {step.list.total > step.list.tracks.length && <Row title={t('import.partial', { got: step.list.tracks.length, total: step.list.total })} />}
+              <Row first title={step.list.name} hint={t('import.summary', { added: step.added, total: step.list.tracks.length })} onPress={openPlaylist} right={<Chevron />} />
+              <Row title={t('import.new', { n: step.added - step.repeats.length })} />
+              <Row title={t('import.repeats', { n: step.repeats.length })} />
+              <Row title={t('import.notFound', { n: step.missing.length })} />
+              {step.list.cut ? (
+                <Row
+                  title={step.list.cut.waitSec ? t('import.cutWait', { got: step.list.cut.at, h: Math.max(1, Math.round(step.list.cut.waitSec / 3600)) }) : t('import.cut', { got: step.list.cut.at })}
+                />
+              ) : (
+                step.list.total > step.list.tracks.length && <Row title={t('import.partial', { got: step.list.tracks.length, total: step.list.total })} />
+              )}
             </Group>
+            {step.repeats.length > 0 && (
+              <Group label={t('import.repeatList', { n: step.repeats.length })} color={GROUP_COLORS.yellow}>
+                {step.repeats.map((r, i) => (
+                  <Row key={i} first={i === 0} title={r.from.title} hint={t('import.sameAs', { title: r.same })} />
+                ))}
+              </Group>
+            )}
             {step.missing.length > 0 && (
               <Group label={t('import.missing', { n: step.missing.length })} color={GROUP_COLORS.pink}>
                 {step.missing.map((tr, i) => (

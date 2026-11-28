@@ -2,7 +2,8 @@
 //
 //  1. Right away, when the app shows warning signs (iOS low-memory warning, a freeze of 2 s or more, a fatal JS
 //     error): a snapshot of the last 300 log lines is sent immediately, so we have it even if the app then dies
-//     and the user never opens it again. At most one snapshot per reason every 5 minutes.
+//     and the user never opens it again. At most one snapshot per reason every 5 minutes, and freeze / memory /
+//     killed reports at most once per day per phone (29/11: they were most of Sentry's weekly error count).
 //  2. On the next launch after a crash (Sentry.crashedLastRun) or after the app was killed while it was in the
 //     foreground (no "app → background" before the log stopped): the whole previous session's log is sent.
 //
@@ -15,6 +16,21 @@ const SNAPSHOT_LINES = 300;
 const SESSION_LINES = 800;
 const THROTTLE_MS = 5 * 60 * 1000;
 const lastSent = new Map<string, number>();
+// Warning-level reports: one per reason per day on each phone. Crashes and fatal JS errors are always sent
+const DAILY = new Set(['memory', 'freeze', 'killed']);
+const DAILY_KEY = 'zyx.blackboxDay';
+
+function sentToday(reason: string): boolean {
+  if (!DAILY.has(reason)) return false;
+  try {
+    const db = require('./db') as typeof import('./db');
+    const day = new Date().toDateString();
+    const seen = db.kvGet<Record<string, string>>(DAILY_KEY) ?? {};
+    if (seen[reason] === day) return true;
+    db.kvSet(DAILY_KEY, { ...seen, [reason]: day });
+  } catch {}
+  return false;
+}
 
 export function scrubLog(text: string): string {
   return text
@@ -26,10 +42,12 @@ export function scrubLog(text: string): string {
 
 function send(reason: string, title: string, lines: LogLine[], level: Sentry.SeverityLevel) {
   try {
-    if (!lines.length) return;
+    if (!lines.length || sentToday(reason)) return;
     const text = scrubLog(logToText(lines));
     Sentry.withScope((scope) => {
       scope.setTag('blackbox', reason);
+      // One Sentry issue per kind of report (the title carries the details, which used to split them into many)
+      scope.setFingerprint(['zyx-blackbox', reason]);
       scope.setExtra('log_lines', lines.length);
       scope.addAttachment({ filename: `zyx-log-${reason}.txt`, data: text, contentType: 'text/plain' });
       Sentry.captureMessage(`ZYX log · ${title}`, level);

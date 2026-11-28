@@ -10,7 +10,8 @@ import type { Song } from './ytmusic';
 
 export type SpotifyKind = 'playlist' | 'album';
 export type SpotifyTrack = { title: string; artists: string[]; duration: number /* seconds, 0 = unknown */ };
-export type SpotifyList = { kind: SpotifyKind; id: string; name: string; cover?: string; tracks: SpotifyTrack[]; total: number };
+// cut: Spotify stopped us after `at` songs (429). waitSec = how long it asked us to wait, when it said
+export type SpotifyList = { kind: SpotifyKind; id: string; name: string; cover?: string; tracks: SpotifyTrack[]; total: number; cut?: { at: number; waitSec?: number } };
 
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -94,9 +95,10 @@ async function fetchEmbed(kind: SpotifyKind, id: string): Promise<(SpotifyList &
 }
 
 // Tracks after the first page, with the embed page's anonymous token. Stops quietly when Spotify says no
-async function fetchRest(kind: SpotifyKind, id: string, token: string, from: number): Promise<{ tracks: SpotifyTrack[]; total: number | null }> {
+async function fetchRest(kind: SpotifyKind, id: string, token: string, from: number): Promise<{ tracks: SpotifyTrack[]; total: number | null; refused?: { status: number; waitSec?: number } }> {
   const out: SpotifyTrack[] = [];
   let total: number | null = null;
+  let refused: { status: number; waitSec?: number } | undefined;
   let url: string | null = `https://api.spotify.com/v1/${kind}s/${id}/tracks?offset=${from}&limit=50`;
   let retries = 0;
   for (let page = 0; url && page < 100; page++) {
@@ -112,6 +114,7 @@ async function fetchRest(kind: SpotifyKind, id: string, token: string, from: num
         await new Promise((r) => setTimeout(r, Math.max(1, wait) * 1000 + 300));
         continue;
       }
+      refused = { status: res.status, waitSec: Number.isFinite(wait) && wait > 0 ? wait : undefined };
       break;
     }
     retries = 0;
@@ -124,7 +127,7 @@ async function fetchRest(kind: SpotifyKind, id: string, token: string, from: num
     }
     url = data.next ?? null;
   }
-  return { tracks: out, total };
+  return { tracks: out, total, refused };
 }
 
 export async function fetchSpotifyList(text: string): Promise<SpotifyList | null> {
@@ -143,6 +146,7 @@ export async function fetchSpotifyList(text: string): Promise<SpotifyList | null
       log('music', `spotify import: paging got ${more.tracks.length} more (total ${more.total ?? '?'})`);
       list.tracks.push(...more.tracks);
       if (more.total != null) list.total = Math.max(more.total, list.tracks.length);
+      if (more.refused) list.cut = { at: list.tracks.length, waitSec: more.refused.waitSec };
     } catch (e) {
       log('error', `spotify import: paging failed: ${String(e)}`);
     }
