@@ -1,9 +1,11 @@
 // Import a Spotify playlist or album (28/11). Spotify's Web API no longer gives other people's playlists to small apps,
 // so we read the public embed page (open.spotify.com/embed/...) right on the phone: it carries the name, cover and
-// the first ~100 tracks. Longer lists are paged with the anonymous token the embed page itself uses; if Spotify refuses,
-// the import keeps what it got and says how many were left out.
+// the first ~100 tracks. Longer playlists are read through the web player's own route (pathfinder, below) with the
+// anonymous token the embed page carries, then api.spotify.com as a fallback; if Spotify refuses both, the import keeps
+// what it got and says how many were left out.
 // Each Spotify track is then looked up by title + artist in ZYX's own catalogue and the closest version is kept.
 import { log } from '../data/applog';
+import { kvGet, kvSet } from '../data/db';
 import type { Track } from '../data/mock';
 import { toTrack, ytmusic } from './lazy';
 import type { Song } from './ytmusic';
@@ -130,9 +132,126 @@ async function fetchRest(kind: SpotifyKind, id: string, token: string, from: num
   return { tracks: out, total, refused };
 }
 
+// ---------------- Pathfinder (29/11) ----------------
+// api.spotify.com answers the embed page's anonymous token with 429 after a few big imports (once: wait 23 hours).
+// Spotify's own web player reads playlists through its GraphQL endpoint ("pathfinder") with the same kind of token,
+// one persisted query per page: fetchPlaylist(uri, offset, limit). The query is named by a sha256 hash that lives in
+// the web player's JavaScript and changes from time to time, so we read it from there and keep it for a week.
+// Unofficial, like the embed page: if anything here breaks we fall back to the old route and say what happened.
+const HASH_KEY = 'zyx.spotifyPathfinderHash';
+const HASH_TTL = 7 * 24 * 3600 * 1000;
+const PF_PAGE = 100;
+
+async function pathfinderHash(fresh: boolean): Promise<string | null> {
+  const kept = kvGet<{ hash: string; at: number }>(HASH_KEY);
+  if (!fresh && kept && Date.now() - kept.at < HASH_TTL) return kept.hash;
+  const t0 = Date.now();
+  try {
+    const html = await (await fetch('https://open.spotify.com/', { headers: { 'User-Agent': UA, 'Accept-Language': 'en' } })).text();
+    const scripts = [...new Set(html.match(/https:\/\/open\.spotifycdn\.com\/cdn\/build\/[^"'\s]+?\.js/g) ?? [])];
+    // the main web-player bundle first: that's where the queries have been so far
+    scripts.sort((a, b) => Number(/web-player\./.test(b)) - Number(/web-player\./.test(a)));
+    log('music', `spotify import: web player page ${html.length} bytes, ${scripts.length} scripts`);
+    for (const src of scripts.slice(0, 6)) {
+      const js = await (await fetch(src, { headers: { 'User-Agent': UA } })).text();
+      const m = js.match(/["']fetchPlaylist["']\s*,\s*["']query["']\s*,\s*["']([0-9a-f]{64})["']/);
+      log('music', `spotify import: ${src.split('/').pop()} ${Math.round(js.length / 1024)}KB → ${m ? 'query found' : 'no query'}`);
+      if (m) {
+        kvSet(HASH_KEY, { hash: m[1], at: Date.now() });
+        log('music', `spotify import: pathfinder query ${m[1].slice(0, 8)}… in ${Date.now() - t0}ms`);
+        return m[1];
+      }
+    }
+  } catch (e) {
+    log('error', `spotify import: reading the web player failed: ${String(e)}`);
+  }
+  return kept?.hash ?? null;
+}
+
+type PfItem = { itemV2?: { data?: { __typename?: string; name?: string; trackDuration?: { totalMilliseconds?: number }; artists?: { items?: { profile?: { name?: string } }[] } } } };
+
+async function pathfinderPage(token: string, hash: string, id: string, offset: number) {
+  const variables = { uri: `spotify:playlist:${id}`, offset, limit: PF_PAGE };
+  const extensions = { persistedQuery: { version: 1, sha256Hash: hash } };
+  const headers = { Authorization: `Bearer ${token}`, 'User-Agent': UA, 'app-platform': 'WebPlayer', Accept: 'application/json', 'Accept-Language': 'en' };
+  // v2 takes a POST body; v1 the same thing as query parameters. Try v2 and drop to v1 if it isn't happy
+  let res = await fetch('https://api-partner.spotify.com/pathfinder/v2/query', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json;charset=UTF-8' },
+    body: JSON.stringify({ variables, operationName: 'fetchPlaylist', extensions }),
+  });
+  if (!res.ok && res.status !== 429 && res.status !== 401) {
+    log('music', `spotify import: pathfinder v2 answered ${res.status}, trying v1`);
+    const q = `operationName=fetchPlaylist&variables=${encodeURIComponent(JSON.stringify(variables))}&extensions=${encodeURIComponent(JSON.stringify(extensions))}`;
+    res = await fetch(`https://api-partner.spotify.com/pathfinder/v1/query?${q}`, { headers });
+  }
+  const body = res.ok ? ((await res.json()) as { data?: { playlistV2?: { __typename?: string; content?: { totalCount?: number; items?: PfItem[] } } }; errors?: { message?: string }[] }) : null;
+  return { status: res.status, body, retryAfter: res.headers.get('retry-after') };
+}
+
+// Every track of a playlist, in order, or null (and why) when this route doesn't work right now
+async function fetchByPathfinder(id: string, token: string): Promise<{ tracks: SpotifyTrack[]; total: number } | { fail: string; waitSec?: number }> {
+  let hash = await pathfinderHash(false);
+  if (!hash) return { fail: 'query not found in the web player' };
+  const tracks: SpotifyTrack[] = [];
+  let total = Infinity;
+  let refreshed = false;
+  for (let offset = 0, page = 0; offset < total && page < 100; page++) {
+    const r = await pathfinderPage(token, hash, id, offset);
+    const content = r.body?.data?.playlistV2?.content;
+    if (!content?.items) {
+      const why = r.body?.errors?.[0]?.message ?? r.body?.data?.playlistV2?.__typename ?? `HTTP ${r.status}`;
+      log('music', `spotify import: pathfinder page at ${offset}: ${why}${r.retryAfter ? ` · retry-after ${r.retryAfter}` : ''}`);
+      // a stale query hash: read the web player again, once
+      if (!refreshed && /persist|not ?found|unknown|hash/i.test(why) && r.status !== 429) {
+        refreshed = true;
+        hash = (await pathfinderHash(true)) ?? hash;
+        page--;
+        continue;
+      }
+      const wait = Number(r.retryAfter);
+      return { fail: why, waitSec: Number.isFinite(wait) && wait > 0 ? wait : undefined };
+    }
+    total = content.totalCount ?? offset + content.items.length;
+    for (const it of content.items) {
+      const d = it.itemV2?.data;
+      if (!d?.name || (d.__typename && d.__typename !== 'Track')) continue;
+      tracks.push({
+        title: d.name,
+        artists: (d.artists?.items ?? []).map((a) => a.profile?.name ?? '').filter(Boolean),
+        duration: Math.round((d.trackDuration?.totalMilliseconds ?? 0) / 1000),
+      });
+    }
+    log('music', `spotify import: pathfinder ${offset}+${content.items.length} of ${total}`);
+    if (!content.items.length) break;
+    offset += content.items.length;
+  }
+  return { tracks, total: Number.isFinite(total) ? total : tracks.length };
+}
+
+// Lists read in the last 24 hours: importing the same playlist again doesn't ask Spotify again (29/11)
+const CACHE_KEY = 'zyx.spotifyLists';
+const CACHE_TTL = 24 * 3600 * 1000;
+type Cached = { at: number; list: SpotifyList };
+function cachedList(kind: SpotifyKind, id: string): SpotifyList | null {
+  const c = kvGet<Record<string, Cached>>(CACHE_KEY)?.[`${kind}:${id}`];
+  return c && Date.now() - c.at < CACHE_TTL && !c.list.cut ? c.list : null;
+}
+function keepList(list: SpotifyList) {
+  if (list.cut) return; // an incomplete list is worth trying again
+  const all = kvGet<Record<string, Cached>>(CACHE_KEY) ?? {};
+  all[`${list.kind}:${list.id}`] = { at: Date.now(), list };
+  kvSet(CACHE_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 5)));
+}
+
 export async function fetchSpotifyList(text: string): Promise<SpotifyList | null> {
   const ref = await resolveLink(text.trim());
   if (!ref) return null;
+  const hit = cachedList(ref.kind, ref.id);
+  if (hit) {
+    log('music', `spotify import: "${hit.name}" ${hit.tracks.length}/${hit.total} tracks from the 24h cache`);
+    return hit;
+  }
   const t0 = Date.now();
   const list = await fetchEmbed(ref.kind, ref.id);
   if (!list) return null;
@@ -140,7 +259,25 @@ export async function fetchSpotifyList(text: string): Promise<SpotifyList | null
   // we kept: a playlist with one unplayable entry used to show 99 and never asked for more (v1.2.0)
   const seen = list.seen ?? list.tracks.length;
   log('music', `spotify import: page listed ${seen}, kept ${list.tracks.length}, token ${list.token ? 'yes' : 'no'}`);
-  if (list.token && seen >= (ref.kind === 'album' ? 45 : 90)) {
+  // Playlists: the web player's route first, for the whole list (keeps Spotify's own order and count)
+  let done = false;
+  if (list.token && ref.kind === 'playlist' && seen >= 90) {
+    try {
+      const pf = await fetchByPathfinder(ref.id, list.token);
+      if ('tracks' in pf && pf.tracks.length >= list.tracks.length) {
+        list.tracks = pf.tracks;
+        list.total = Math.max(pf.total, pf.tracks.length);
+        done = true;
+        log('music', `spotify import: pathfinder read ${pf.tracks.length}/${pf.total}`);
+      } else {
+        log('music', `spotify import: pathfinder not used: ${'fail' in pf ? pf.fail : `only ${pf.tracks.length} tracks`}`);
+      }
+    } catch (e) {
+      log('error', `spotify import: pathfinder failed: ${String(e)}`);
+    }
+  }
+  // Old route (albums, or when the one above didn't work): api.spotify.com from where the page stopped
+  if (!done && list.token && seen >= (ref.kind === 'album' ? 45 : 90)) {
     try {
       const more = await fetchRest(ref.kind, ref.id, list.token, seen);
       log('music', `spotify import: paging got ${more.tracks.length} more (total ${more.total ?? '?'})`);
@@ -154,6 +291,7 @@ export async function fetchSpotifyList(text: string): Promise<SpotifyList | null
   list.total = Math.max(list.total, list.tracks.length);
   delete list.token;
   delete list.seen;
+  keepList(list);
   log('music', `spotify import: "${list.name}" ${list.tracks.length}/${list.total} tracks in ${Date.now() - t0}ms`);
   return list;
 }
