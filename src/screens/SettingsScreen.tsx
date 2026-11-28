@@ -1,7 +1,7 @@
 import { SplitPane } from '../components/SplitPane';
 import { syncProfile, useProfile, useProfileSyncError } from '../data/profile';
 import React from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
 import { useTheme } from '../theme/ThemeProvider';
@@ -17,6 +17,34 @@ import { useDisplayFont } from '../theme/fonts';
 import { Chevron, Group, GROUP_COLORS, Row, Seg, Toggle } from '../components/SettingsUI';
 import { POP_THEME_NAMES } from '../theme/pop';
 import { useIsAdmin } from './AdminScreen';
+import { deviceInfo } from '../data/logShare';
+
+// "1.2.0 · beta · update 01a2238b · 29/11 02:01": which app version and which over-the-air update this phone runs (29/11)
+function useVersionText(): string {
+  const [text, setText] = React.useState('');
+  React.useEffect(() => {
+    let alive = true;
+    deviceInfo().then((info) => {
+      let channel = '';
+      let at = '';
+      try {
+        const U = require('expo-updates') as typeof import('expo-updates');
+        channel = U.channel ?? '';
+        if (U.createdAt && !U.isEmbeddedLaunch) {
+          const d = U.createdAt;
+          const p = (n: number) => String(n).padStart(2, '0');
+          at = `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        }
+      } catch {}
+      const update = info.updateId && info.updateId !== 'embedded' ? `update ${info.updateId.slice(0, 8)}` : 'built-in';
+      if (alive) setText([info.appVersion || '?', channel, update, at].filter(Boolean).join(' · '));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return text;
+}
 
 // Settings, grouped like the approved 27/11 mockup: Appearance / Playback / Account / Help.
 // Dock options moved to their own page (DockSettingsScreen); Glass vs Pop is chosen in Theme Studio.
@@ -103,6 +131,7 @@ export function SettingsScreen() {
     </Group>
   );
 
+  const versionText = useVersionText();
   const help = (
     <Group label={t('settings.group.help')} color={GROUP_COLORS.pink}>
       <Row first title={t('settings.support')} hint={t('settings.supportHint')} onPress={() => push({ type: 'support' })} right={<Chevron />} />
@@ -111,6 +140,8 @@ export function SettingsScreen() {
       <Row title={t('settings.crashReports')} hint={t('settings.crashReportsHint')} right={<Toggle value={crashReports} onChange={setCrashReports} />} />
       {/* Only the admin account sees this (the server also refuses everyone else) */}
       {isAdmin && <Row title="Admin" hint="Devices, health, logs" onPress={() => push({ type: 'admin' })} right={<Chevron />} />}
+      {/* Tap to share / copy it (handy when reporting a bug) */}
+      <Row title={t('settings.version')} hint={versionText || '…'} onPress={() => versionText && Share.share({ message: `ZYX ${versionText}` }).catch(() => {})} />
     </Group>
   );
 
