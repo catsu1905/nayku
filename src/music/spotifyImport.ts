@@ -15,6 +15,8 @@ export type SpotifyTrack = { title: string; artists: string[]; duration: number 
 // cut: Spotify stopped us after `at` songs (429). waitSec = how long it asked us to wait, when it said
 export type SpotifyList = { kind: SpotifyKind; id: string; name: string; cover?: string; tracks: SpotifyTrack[]; total: number; cut?: { at: number; waitSec?: number } };
 
+// The desktop web player: on a phone User-Agent Spotify serves mobile-web-player, which has no fetchPlaylist query (29/11)
+const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 // open.spotify.com/playlist/ID, open.spotify.com/intl-vi/album/ID, spotify:playlist:ID
@@ -147,15 +149,18 @@ async function pathfinderHash(fresh: boolean): Promise<string | null> {
   if (!fresh && kept && Date.now() - kept.at < HASH_TTL) return kept.hash;
   const t0 = Date.now();
   try {
-    const html = await (await fetch('https://open.spotify.com/', { headers: { 'User-Agent': UA, 'Accept-Language': 'en' } })).text();
+    const html = await (await fetch('https://open.spotify.com/', { headers: { 'User-Agent': DESKTOP_UA, 'Accept-Language': 'en' } })).text();
     const scripts = [...new Set(html.match(/https:\/\/open\.spotifycdn\.com\/cdn\/build\/[^"'\s]+?\.js/g) ?? [])];
-    // the main web-player bundle first: that's where the queries have been so far
-    scripts.sort((a, b) => Number(/web-player\./.test(b)) - Number(/web-player\./.test(a)));
-    log('music', `spotify import: web player page ${html.length} bytes, ${scripts.length} scripts`);
-    for (const src of scripts.slice(0, 6)) {
-      const js = await (await fetch(src, { headers: { 'User-Agent': UA } })).text();
+    // the main web-player bundle first (not vendor~…): that's where the queries have been so far
+    const rank = (u: string) => (/\/web-player\.[0-9a-f]+\.js$/.test(u) ? 0 : /vendor/.test(u) ? 2 : 1);
+    scripts.sort((a, b) => rank(a) - rank(b));
+    log('music', `spotify import: web player page ${html.length} bytes, scripts: ${scripts.map((u) => u.split('/').pop()).join(', ') || 'none'}`);
+    for (const src of scripts.slice(0, 8)) {
+      const js = await (await fetch(src, { headers: { 'User-Agent': DESKTOP_UA } })).text();
       const m = js.match(/["']fetchPlaylist["']\s*,\s*["']query["']\s*,\s*["']([0-9a-f]{64})["']/);
-      log('music', `spotify import: ${src.split('/').pop()} ${Math.round(js.length / 1024)}KB → ${m ? 'query found' : 'no query'}`);
+      // Not in the usual shape: log what's around the name so the next fix is a quick one
+      const at = m ? -1 : js.indexOf('fetchPlaylist');
+      log('music', `spotify import: ${src.split('/').pop()} ${Math.round(js.length / 1024)}KB → ${m ? 'query found' : at >= 0 ? `name found, unknown shape: ${js.slice(Math.max(0, at - 60), at + 140)}` : 'no query'}`);
       if (m) {
         kvSet(HASH_KEY, { hash: m[1], at: Date.now() });
         log('music', `spotify import: pathfinder query ${m[1].slice(0, 8)}… in ${Date.now() - t0}ms`);
