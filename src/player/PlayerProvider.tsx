@@ -462,8 +462,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // Sắp hết hàng đợi thì lấy sẵn bài liên quan, để chuyển bài không phải chờ
   useEffect(() => {
     if (!autoplay || repeat !== 'off' || queue.length === 0) return;
-    // 4 songs left (song 6 of a batch of 10): get the next batch ready so it never runs dry
-    if (index >= queue.length - 5) extendRadio();
+    // 4 songs left (song 6 of a batch of 10): get the next batch ready so it never runs dry.
+    // Wait until the user stops skipping: each batch parses the radio of the current song on the JS thread, and
+    // tapping Next ~40 times in a row parsed a new one every few taps → the app froze up to 15 s (iPhone log 30/11).
+    // The timer restarts on every song change, so it only fires once the current song has stayed for 1.2 s.
+    if (index < queue.length - 5) return;
+    const id = setTimeout(() => extendRadio(), Date.now() - lastGo.current < 1500 ? 1200 : 0);
+    return () => clearTimeout(id);
   }, [index, queue.length, autoplay, repeat, extendRadio]);
 
   // Bài sẽ phát tiếp: lấy sẵn link rồi xếp ngay sau bài đang phát trong trình phát. Nhờ vậy:
