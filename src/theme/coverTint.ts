@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import type { Palette } from './presets';
 import { log } from '../data/applog';
+import { thumbCandidates } from '../components/Cover';
 
 // Bộ màu "Theo ảnh bìa": lấy màu nổi bật của ảnh bìa bài đang phát → nền tối ngả theo màu đó + màu nhấn sáng.
 // Ảnh bìa thu nhỏ còn 24×24 điểm bằng Skia rồi đọc màu (nhẹ, vài mili giây)
@@ -101,7 +102,10 @@ export async function updateCoverTint(url: string | undefined | null) {
   const t0 = Date.now();
   try {
     const S = require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia');
-    const data = await S.Skia.Data.fromURI(url);
+    // Only 24x24 pixels are read, so ask the server for a small image: decoding a full-size cover on the JS
+    // thread right at a song change adds to the freeze on slow Android phones
+    const small = thumbCandidates(url, 96)[0] ?? url;
+    const data = await S.Skia.Data.fromURI(small).catch(() => (small === url ? Promise.reject(new Error('cover download failed')) : S.Skia.Data.fromURI(url)));
     if (tintFor !== url) return;
     const img = S.Skia.Image.MakeImageFromEncoded(data);
     if (!img) return;
@@ -113,7 +117,13 @@ export async function updateCoverTint(url: string | undefined | null) {
     const px = surf.makeImageSnapshot().readPixels(0, 0, { width: N, height: N, colorType: S.ColorType.RGBA_8888, alphaType: S.AlphaType.Unpremul });
     if (!px || tintFor !== url) return;
     const { h, s } = pick(px instanceof Uint8Array ? px : Uint8Array.from(px, (v) => Math.round(v * 255)));
-    tint = build(h, s);
+    const next = build(h, s);
+    // Same colours (e.g. the next song of the same album): keep the old object so nothing re-renders
+    if (tint && JSON.stringify(tint) === JSON.stringify(next)) {
+      log('ui', `màu ảnh bìa: ${next.accent} (như bài trước, không vẽ lại · đọc ảnh ${Date.now() - t0}ms)`);
+      return;
+    }
+    tint = next;
     const t1 = Date.now();
     subs.forEach((f) => f());
     log('ui', `màu ảnh bìa: ${tint.accent} (đọc ảnh ${t1 - t0}ms, vẽ lại app ${Date.now() - t1}ms)`);

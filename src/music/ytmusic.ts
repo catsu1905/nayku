@@ -52,6 +52,7 @@ export function getSession(log?: Log): Promise<Innertube> {
     sessionPromise = Innertube.create({ cache: new FileCache() })
       .then((yt) => {
         log?.(`Tạo phiên xong (${Date.now() - t0} ms)`);
+        sessionReady = true;
         return yt;
       })
       .catch((e) => {
@@ -60,6 +61,32 @@ export function getSession(log?: Log): Promise<Innertube> {
       });
   }
   return sessionPromise;
+}
+
+// True once the play session exists (the YouTube player is ready)
+let sessionReady = false;
+export function hasSession() {
+  return sessionReady;
+}
+
+// Startup warm-up: create the play session only when the YouTube player is already analysed, either on this
+// phone (cache file) or by the GitHub Action (downloaded, ~70 KB). Otherwise do nothing: analysing it here blocks
+// the JS thread for 10-15 s on Android, so that waits until the user plays the first song (Tyson's call, 30/11).
+export async function warmSessionIfReady(): Promise<'ready' | 'cached' | 'downloaded' | 'skipped'> {
+  if (sessionReady) return 'ready';
+  const { FileCache } = require('./ytCache') as typeof import('./ytCache');
+  const res = await fetch('https://www.youtube.com/iframe_api');
+  const js = await res.text();
+  const id = js.match(/player\\\/([0-9a-fA-F]{8})\\\//)?.[1];
+  if (!id) return 'skipped';
+  const cache = new FileCache();
+  let how: 'cached' | 'downloaded' = 'cached';
+  if (!cache.has(id)) {
+    if (!(await cache.fetchRemote(id))) return 'skipped';
+    how = 'downloaded';
+  }
+  await getSession();
+  return how;
 }
 
 export async function searchSongs(query: string, log?: Log): Promise<Song[]> {
@@ -174,7 +201,8 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
 }
 
 async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<AudioInfo> {
-  const [yt] = await Promise.all([withTimeout(getSession(log), 15000, 'tạo phiên'), loadPreferredClient()]);
+  // First session on a slow Android phone can take 15 s to analyse the player (log OPPO CPH1911, 29/11): allow 45 s then
+  const [yt] = await Promise.all([withTimeout(getSession(log), sessionReady ? 15000 : 45000, 'tạo phiên'), loadPreferredClient()]);
   const errors: string[] = [];
 
   // Lần 1: mọi client với chất lượng 360p. Lần 2 (bài không có bản 360p, ví dụ vài bài trong album): lấy bản tốt nhất có sẵn

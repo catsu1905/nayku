@@ -886,16 +886,20 @@ function applyMode(instant = false) {
 // Giới hạn mở lại nguồn: quá 4 lần / phút cho cùng một bài thì thôi, nghe tiếng thường (tránh vòng lặp mở lại tốn CPU)
 let reopenLog: number[] = [];
 let reopenFor: string | null = null;
+let deadOpens = 0; // sources in a row for this song that never moved at all
 function reopen() {
   const now = Date.now();
   if (reopenFor !== curId) {
     reopenFor = curId;
     reopenLog = [];
+    deadOpens = 0;
   }
   reopenLog = reopenLog.filter((t) => now - t < 60000);
   reopenLog.push(now);
-  if (reopenLog.length > 4 && curId) {
-    flog('mở lại nguồn quá nhiều lần → tạm nghe tiếng thường cho bài này');
+  // A source that never played a single frame twice in a row will not start on a third try either: give up sooner
+  deadOpens = source && prog.src === source && !prog.ok ? deadOpens + 1 : 0;
+  if ((reopenLog.length > 4 || deadOpens >= 2) && curId) {
+    flog(deadOpens >= 2 ? 'nguồn hiệu ứng không chạy được (2 lần liền đứng im ở đầu) → tạm nghe tiếng thường cho bài này' : 'mở lại nguồn quá nhiều lần → tạm nghe tiếng thường cho bài này');
     flushLog();
     failedId = curId;
     loadToken++;
@@ -995,7 +999,11 @@ function sync(force = false) {
     // lệch vài chục giây ngay lúc mở bài = trình phát chính vừa nhảy tới chỗ nghe dở (không phải máy bận)
     flog(lag > 5 ? `nhạc vừa nhảy tới ${want.toFixed(1)}s (nghe tiếp chỗ cũ / tua) → nguồn hiệu ứng theo` : `nguồn chạy chậm hơn nhạc ${lag.toFixed(2)}s (máy bận / thiếu dữ liệu)`);
   }
-  if (!src.playing || force || ((hard || driftCount >= 2) && !settling)) {
+  // The source was told to play but has not moved yet: seeking it again every tick does not help and blocks the JS
+  // thread (iOS logs 27/11: stuck at 0.0 s, re-seeked every ~0.9 s for 13 s). Wait for the stuck check below instead
+  const neverMoved = prog.src === src && !prog.ok;
+  const reseekTooSoon = src.playing && neverMoved && now - lastSeekAt < 2500;
+  if (!src.playing || force || ((hard || driftCount >= 2) && !settling && !reseekTooSoon)) {
     if (src.playing) flog(`tua lại: lệch ${drift.toFixed(2)}s`);
     driftCount = 0;
     lastSeekAt = now;

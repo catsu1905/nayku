@@ -11,6 +11,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../theme/ThemeProvider';
 import { StringKey, useT } from '../i18n';
 import { getToastImpl, setToastImpl } from './toastBridge';
+import { log } from '../data/applog';
 import type { Track } from '../data/mock';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { useNav } from '../nav/Nav';
@@ -142,6 +143,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toast = useCallback(
     (msg: string) => {
+      log('ui', `thông báo: ${msg}`); // so a log shows whether a toast was asked for (Android toasts went missing, 30/11)
       setToastMsg(msg);
       if (toastTimer.current) clearTimeout(toastTimer.current);
       RNAnimated.timing(toastA, { toValue: 1, duration: 180, useNativeDriver: true }).start();
@@ -426,18 +428,18 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     <SheetContext.Provider value={ctx}>
       <SheetOpenContext.Provider value={!!content}>{children}</SheetOpenContext.Provider>
 
-      {/* Thông báo nhỏ ở đáy màn hình */}
-      {toastMsg && (
-        <RNAnimated.View
-          pointerEvents="none"
-          style={[
-            styles.toast,
-            { bottom: insets.bottom + 96, opacity: toastA, transform: [{ translateY: toastA.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] },
-          ]}
-        >
-          <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>{toastMsg}</Text>
-        </RNAnimated.View>
-      )}
+      {/* Thông báo nhỏ ở đáy màn hình. The view stays mounted (only its text and opacity change): mounting it in the
+          same moment its native-driven fade-in starts could leave it at opacity 0 on Android, so toasts never showed */}
+      <RNAnimated.View
+        pointerEvents="none"
+        style={[
+          styles.toast,
+          { bottom: insets.bottom + 96, opacity: toastA, transform: [{ translateY: toastA.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] },
+          !toastMsg && styles.toastIdle,
+        ]}
+      >
+        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>{toastMsg ?? ''}</Text>
+      </RNAnimated.View>
 
       {content &&
         (dark ? (
@@ -471,6 +473,8 @@ const styles = StyleSheet.create({
     position: 'absolute', alignSelf: 'center', zIndex: 400, paddingHorizontal: 18, paddingVertical: 11, borderRadius: 22,
     backgroundColor: 'rgba(30,30,30,0.92)',
   },
+  // no message: nothing to show, and no padding box left on screen
+  toastIdle: { paddingHorizontal: 0, paddingVertical: 0, backgroundColor: 'transparent' },
 });
 
 

@@ -46,9 +46,13 @@ function derive(t: Theme): Theme {
   return { ...t, preset, colors, background: { ...t.background, color: palette.bg } };
 }
 // Bộ "Theo ảnh bìa": phủ màu lấy từ ảnh bìa bài đang phát lên bảng màu gốc
-function withCover(t: Theme, tint: CoverTint | null): Theme {
+// Whether the theme's colours follow the cover (the Pop player reads the cover colour on its own, see useCoverTint)
+export function themeUsesCover(t: Pick<Theme, 'preset' | 'style' | 'effects'>): boolean {
   const smokeCover = t.preset === 'smoke' && t.effects.smokeTone === 'cover';
-  if ((t.preset !== 'cover' && !smokeCover) || !tint || t.style === 'pop') return t;
+  return (t.preset === 'cover' || smokeCover) && t.style !== 'pop';
+}
+function withCover(t: Theme, tint: CoverTint | null): Theme {
+  if (!themeUsesCover(t) || !tint) return t;
   const media = t.background.type !== 'preset' && !!t.background.uri;
   const colors = { ...t.colors, ...tint, accentText: tint.accent ?? t.colors.accent, surface: media ? tint.card : tint.surface };
   return { ...t, colors, background: { ...t.background, color: tint.bg } };
@@ -292,7 +296,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const coverTint = useCoverTint();
+  // A new cover colour on every song change used to rebuild the theme even when the theme does not use it (Pop and
+  // every preset except "cover"), so the whole app re-rendered on each song (~77 ms app frame + every mounted tab,
+  // logs 27-30/11). Only pass the tint on when the theme actually uses it.
+  const rawTint = useCoverTint();
+  const coverTint = themeUsesCover(theme) ? rawTint : null;
   const value = useMemo<ThemeContextValue>(() => {
     const patchMini = (patch: Partial<Theme['miniPlayer']>) =>
       setThemeState((t) => ({ ...t, miniPlayer: { ...t.miniPlayer, ...patch } }));

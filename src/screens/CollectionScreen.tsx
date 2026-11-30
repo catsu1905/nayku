@@ -517,8 +517,8 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     );
   }
 
-  // User playlist: hold a song and drag it up/down to reorder. Reorderable lays out every row (not virtualised),
-  // so very long playlists keep the plain list.
+  // User playlist: hold a song and drag it up/down to reorder. Only the rows near the screen are mounted
+  // (Reorderable windowed, 30/11), so long playlists can be reordered too; above REORDER_MAX the plain list is kept.
   if ((local || page.source === 'liked') && rows.length > 0 && rows.length <= REORDER_MAX) {
     // ids stay the same across a reorder (track id + nth copy of it), so rows don't re-mount when the order is saved
     const seen = new Map<string, number>();
@@ -542,6 +542,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             gapX={0}
             gapY={0}
             estimatedHeight={73}
+            windowed
             renderItem={(it) => (
               <View style={popMode.on ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border }}>
                 <SongRow item={it.row} playing={it.row.id === track.id} isLiked={liked.has(it.row.id)} dl={downloadState(it.row.id)} dlProgress={downloadProgress(it.row.id)} showThumb handlers={handlers} colors={theme.colors} longPressMenu={false} />
@@ -574,7 +575,9 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   );
 }
 
-const REORDER_MAX = 300;
+// With windowed rows the limit is no longer about mounted rows but about the per-swap work on the UI thread while
+// dragging (slot maths over the whole list), which stays small up to a few thousand songs
+const REORDER_MAX = 2000;
 
 type Handlers = React.MutableRefObject<{ play: (r: Row) => void; menu: (r: Row) => void; like: (r: Row) => void }>;
 

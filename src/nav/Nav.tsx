@@ -1,5 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { BackHandler } from 'react-native';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
 // Các trang mở chồng lên tab hiện tại (bấm vào playlist/album ở Home, Search...).
 //  - source 'yt': playlist hoặc album trên YouTube Music
@@ -22,7 +21,7 @@ export type GenrePage = { type: 'genre'; title: string; params: string; color: s
 // Hồ sơ của một người dùng khác (mở từ Tìm kiếm → Người dùng, hoặc bấm vào tên / avatar trong bài đăng)
 export type UserPage = { type: 'user'; id: string };
 // Bảng tin đầy đủ (bấm >> ở mục Bảng tin trên Home)
-export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'dock' } /* Settings → Dock */ | { type: 'support' } /* Settings → Support ZYX */ | { type: 'import' } /* Import from Spotify */ | { type: 'admin' } | { type: 'adminDevice'; id: string } /* admin dashboard */;
+export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'dock' } /* Settings → Dock */ | { type: 'appIcon' } /* Settings → App icon */ | { type: 'support' } /* Settings → Support ZYX */ | { type: 'import' } /* Import from Spotify */ | { type: 'admin' } | { type: 'adminDevice'; id: string } /* admin dashboard */;
 
 interface NavValue {
   push: (p: Page) => void;
@@ -41,15 +40,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const reset = useCallback(() => setStack((s) => (s.length ? [] : s)), []); // đang trống thì giữ nguyên (không vẽ lại)
 
-  // Nút back của Android: đóng trang trên cùng
-  useEffect(() => {
-    if (stack.length === 0) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      pop();
-      return true;
-    });
-    return () => sub.remove();
-  }, [stack.length, pop]);
+  // The Android back button is handled in App.tsx (Root): it closes the player first, then pages, then goes Home
 
   const value = useMemo(() => ({ push, pop, reset }), [push, pop, reset]);
   return (

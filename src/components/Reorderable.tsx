@@ -14,6 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../theme/ThemeProvider';
 import { computeSlots, Geometry, GridResult, moveId, slotIndexAt } from './gridLayout';
 import { useReorderContext } from './ReorderableScrollView';
+import { useScreenSize } from './ScreenSize';
 
 // Danh sách/lưới kéo thả đổi thứ tự. Phải nằm trong ReorderableScrollView.
 //
@@ -57,7 +58,18 @@ interface Props<T extends { id: string }> {
   // Chiều cao dự đoán của mỗi ô (khi các ô cao bằng nhau): có số này thì hiện danh sách ngay từ khung hình đầu,
   // không phải ẩn đi chờ đo xong rồi mới hiện (đỡ cảm giác "nháy")
   estimatedHeight?: number;
+  // Only mount the rows near the screen (one column of equal-height rows, needs estimatedHeight). A long playlist
+  // used to mount every row: 300 rows x (1 reaction + 2 animated styles + 1 gesture), ~900 worklets on the first
+  // touch and a slow open (user feedback 30/11). Rows outside the window are not mounted; cheap grey placeholder
+  // rows cover a wider band so a fast fling shows "loading" rows instead of empty space.
+  windowed?: boolean;
 }
+
+// windowed: rows are mounted in chunks around the first visible row
+const WIN_CHUNK = 8; // the window moves in steps of this many rows (fewer re-renders while scrolling)
+const WIN_BEFORE = 16; // real rows kept above the screen
+const WIN_AFTER = 24; // real rows kept below the screen
+const WIN_PLACEHOLDER = 40; // placeholder rows beyond the real ones, on each side
 
 interface CellProps {
   id: string;
@@ -152,8 +164,14 @@ export function Reorderable<T extends { id: string }>({
   renderItem,
   onReorder,
   estimatedHeight,
+  windowed: windowedProp = false,
 }: Props<T>) {
   const { theme } = useTheme();
+  const { height: winHeight } = useScreenSize();
+  const windowed = windowedProp && columns === 1 && !!estimatedHeight;
+  // declared before the worklets below that capture setDragging
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [chunk, setChunk] = useState(0);
   const { candidateId, trackedId, cancelled, fingerX, fingerY, scrollY } = useReorderContext();
 
   const ids = useMemo(() => data.map((d) => d.id), [data]);
@@ -273,6 +291,7 @@ export function Reorderable<T extends { id: string }>({
     dragY.value = rect.y;
     dragId.value = id;
     activeId.value = id;
+    if (windowed) scheduleOnRN(setDragging, id); // keep this row mounted even when it is dragged far away
     lift.value = withTiming(1, { duration: 120 });
     scale.value = withSpring(LIFT_SCALE, LIFT_SPRING);
   };
@@ -313,6 +332,7 @@ export function Reorderable<T extends { id: string }>({
       const finalOrder = cancelled.value ? base : hypOrder.value;
       hypOrder.value = finalOrder;
       dragId.value = null; // từ đây ô tự trượt từ chỗ ngón tay vào đúng ô của nó
+      if (windowed) scheduleOnRN(setDragging, null);
       scale.value = withSpring(1, LIFT_SPRING);
       lift.value = withTiming(0, { duration: 260 }, (finished) => {
         if (finished && dragId.value === null) activeId.value = null;
@@ -329,29 +349,119 @@ export function Reorderable<T extends { id: string }>({
     }
   );
 
+  // ----- windowed: which rows are mounted -----
+  const listTop = useSharedValue(0); // where this list starts inside the scroll content (header above it)
+  useAnimatedReaction(
+    () => {
+      if (!windowed) return 0;
+      const step = Math.max(1, fallbackH.value + geomSV.value.gapY);
+      const first = Math.floor((scrollY.value - listTop.value) / step);
+      return Math.floor(Math.max(0, first) / WIN_CHUNK);
+    },
+    (c, prev) => {
+      if (windowed && c !== prev) scheduleOnRN(setChunk, c);
+    }
+  );
+  const rowStep = (lastH.current || estimatedHeight || 1) + gapY;
+  const visibleRows = Math.ceil(winHeight / rowStep) + 1;
+  const from = windowed ? Math.max(0, chunk * WIN_CHUNK - WIN_BEFORE) : 0;
+  const to = windowed ? Math.min(data.length, chunk * WIN_CHUNK + WIN_CHUNK + visibleRows + WIN_AFTER) : data.length;
+  const phFrom = windowed ? Math.max(0, from - WIN_PLACEHOLDER) : 0;
+  const phTo = windowed ? Math.min(data.length, to + WIN_PLACEHOLDER) : 0;
+
+  const sh = { hypOrder, layout, dragId, activeId, dragX, dragY, scale, lift, animate };
+  const cell = (item: T, i: number) => (
+    <Cell
+      key={item.id}
+      id={item.id}
+      fallbackIndex={i}
+      width={cellWidth}
+      enabled={enabled}
+      accent={theme.colors.accent}
+      cardColor={theme.colors.surface}
+      sh={sh}
+      begin={begin}
+      onMeasure={onMeasure}
+    >
+      {renderItem(item)}
+    </Cell>
+  );
+
+  let cells: React.ReactNode[];
+  if (!windowed) cells = data.map(cell);
+  else {
+    cells = [];
+    for (let i = from; i < to; i++) cells.push(cell(data[i], i));
+    // the row being dragged stays mounted wherever it is
+    if (dragging) {
+      const di = data.findIndex((d) => d.id === dragging);
+      if (di >= 0 && (di < from || di >= to)) cells.push(cell(data[di], di));
+    }
+  }
+
   return (
-    <View collapsable={false} style={{ height: totalHeight, opacity: ready ? 1 : 0 }}>
-      {data.map((item, i) => (
-        <Cell
-          key={item.id}
-          id={item.id}
-          fallbackIndex={i}
+    <View
+      collapsable={false}
+      style={{ height: totalHeight, opacity: ready ? 1 : 0 }}
+      onLayout={windowed ? (e) => (listTop.value = e.nativeEvent.layout.y) : undefined}
+    >
+      {windowed && (
+        <Placeholders
+          ranges={[
+            [phFrom, from],
+            [to, phTo],
+          ]}
+          step={rowStep}
+          rowH={rowStep - gapY}
           width={cellWidth}
-          enabled={enabled}
-          accent={theme.colors.accent}
-          cardColor={theme.colors.surface}
-          sh={{ hypOrder, layout, dragId, activeId, dragX, dragY, scale, lift, animate }}
-          begin={begin}
-          onMeasure={onMeasure}
-        >
-          {renderItem(item)}
-        </Cell>
-      ))}
+          color={theme.colors.textSecondary}
+        />
+      )}
+      {cells}
     </View>
   );
 }
 
+// Grey stand-in rows (thumbnail + two lines) where real rows are not mounted yet; plain Views, no gestures or
+// animations, so a few dozen of them cost almost nothing. Real rows are drawn on top once the window catches up.
+const Placeholders = React.memo(function Placeholders({
+  ranges,
+  step,
+  rowH,
+  width,
+  color,
+}: {
+  ranges: [number, number][];
+  step: number;
+  rowH: number;
+  width: number;
+  color: string;
+}) {
+  const thumb = Math.max(24, Math.min(56, rowH - 20));
+  const rows: React.ReactNode[] = [];
+  for (const [a, b] of ranges) {
+    for (let i = a; i < b; i++) {
+      rows.push(
+        <View key={i} style={[styles.ph, { top: i * step, height: rowH, width }]}>
+          <View style={{ width: thumb, height: thumb, borderRadius: 6, backgroundColor: color, opacity: 0.12 }} />
+          <View style={{ flex: 1, marginLeft: 12, gap: 8 }}>
+            <View style={{ width: '62%', height: 11, borderRadius: 4, backgroundColor: color, opacity: 0.14 }} />
+            <View style={{ width: '38%', height: 9, borderRadius: 4, backgroundColor: color, opacity: 0.1 }} />
+          </View>
+        </View>
+      );
+    }
+  }
+  return <>{rows}</>;
+}, (a, b) => a.step === b.step && a.rowH === b.rowH && a.width === b.width && a.color === b.color && JSON.stringify(a.ranges) === JSON.stringify(b.ranges));
+
 const styles = StyleSheet.create({
+  ph: {
+    position: 'absolute',
+    left: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   cell: {
     position: 'absolute',
     left: 0,

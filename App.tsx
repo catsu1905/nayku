@@ -9,7 +9,7 @@ import { AppleDock } from './src/components/AppleDock';
 import { AppleDockLand } from './src/components/AppleDockLand';
 import { ZyxDock } from './src/components/ZyxDock';
 import { OfflineBanner } from './src/components/OfflineBanner';
-import { ActivityIndicator, Animated, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ScreenSizeProvider } from './src/components/ScreenSize';
@@ -55,6 +55,7 @@ import { AppUpdater } from './src/components/AppUpdater';
 import { UpdateNotice } from './src/components/UpdateNotice';
 import { AuthGate } from './src/screens/AuthGate';
 import { DockSettingsScreen } from './src/screens/DockSettingsScreen';
+import { AppIconScreen } from './src/screens/AppIconScreen';
 import { AdminDeviceScreen, AdminScreen } from './src/screens/AdminScreen';
 import { SupportScreen } from './src/screens/SupportScreen';
 import { ImportScreen } from './src/screens/ImportScreen';
@@ -195,10 +196,14 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
 function CoverTintSync() {
   const { theme } = useTheme();
   const { track } = usePlayerPick('track');
-  // also for the Pop player, whose background is a pastel of the cover colour
-  const on = theme.preset === 'cover' || theme.style === 'pop';
+  // also for the Pop player, whose background is a pastel of the cover colour, and for smoke with the "cover" tone
+  // (that one never got a colour before: it was missing here)
+  const on = theme.preset === 'cover' || theme.style === 'pop' || theme.effects.smokeTone === 'cover';
+  // A short wait, so tapping Next many times in a row reads the cover colour once, for the song the user stops on
   useEffect(() => {
-    if (on && track.id !== 'none') updateCoverTint(track.thumb);
+    if (!on || track.id === 'none') return;
+    const id = setTimeout(() => updateCoverTint(track.thumb), 250);
+    return () => clearTimeout(id);
   }, [on, track.id, track.thumb]);
   return null;
 }
@@ -210,8 +215,15 @@ function Root() {
   // Player đang hiện (kể cả lúc đang thu nhỏ về bong bóng)
   const [playerUp, setPlayerUp] = useState(false);
   useEffect(() => {
-    if (tab === 'player') setPlayerUp(true);
-    else setAmbientOff(false); // bắt đầu đóng player: hiệu ứng nền chạy lại ngay, trong lúc nền rõ dần
+    if (tab === 'player') {
+      setPlayerUp(true);
+      return;
+    }
+    // The background effect starts again once the player has finished closing (onClosed below), not at the start of
+    // the close: running the Skia particles while the GPU animates the closing player dropped frames on Android
+    // (user feedback 30/11). Fallback in case the close animation never reports back.
+    const id = setTimeout(() => setAmbientOff(false), 1500);
+    return () => clearTimeout(id);
   }, [tab]);
   // Hiệu ứng nền chỉ dừng khi player đã phóng to xong hẳn (đang phóng to vẫn chạy, chỉ bị mờ đi)
   const [ambientOff, setAmbientOff] = useState(false);
@@ -250,6 +262,29 @@ function Root() {
     }
     setTab(t);
   };
+  // Android back button, one step at a time: close the player, then the top page, then go back to Home; on Home the
+  // system default runs (leave the app). It used to handle only open pages, so Back on the player or on a tab left
+  // the app (user report 30/11). The single handler lives here because the player and the tabs are state of Root.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tab === 'player') {
+        setTab(lastTab);
+        return true;
+      }
+      if (depth > 0) {
+        nav.pop();
+        return true;
+      }
+      if (tab !== 'home') {
+        go('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, lastTab, depth]);
   const page = nav.stack[nav.stack.length - 1];
   // Ghi vào nhật ký đang ở tab / trang nào (để biết chỗ khựng, chỗ lỗi)
   useEffect(() => {
@@ -373,6 +408,8 @@ function Root() {
                   <StatsScreen />
                 ) : pg.type === 'dock' ? (
                   <DockSettingsScreen />
+                ) : pg.type === 'appIcon' ? (
+                  <AppIconScreen />
                 ) : pg.type === 'support' ? (
                   <SupportScreen />
                 ) : pg.type === 'import' ? (
@@ -415,7 +452,7 @@ function Root() {
           ) : (
             <FloatingDock active={tab} onChange={go} hidden={tab === 'player'} />
           )}
-          <PlayerTransition open={tab === 'player'} onReopen={() => setTab('player')} onClose={() => setTab(lastTab)} onClosed={() => setPlayerUp(false)} onOpened={() => setAmbientOff(true)}>
+          <PlayerTransition open={tab === 'player'} onReopen={() => setTab('player')} onClose={() => setTab(lastTab)} onClosed={() => { setPlayerUp(false); setAmbientOff(false); }} onOpened={() => setAmbientOff(true)}>
           <NowPlayingMemo onClose={closePlayer} />
         </PlayerTransition>
       </View>
@@ -488,11 +525,15 @@ function Boot({ children }: { children: React.ReactNode }) {
         idle(() => {
           const s0 = Date.now();
           const h0 = heapMB();
+          // Only when the YouTube player is already analysed (on the phone or by the GitHub Action); otherwise the
+          // analysis waits for the first song instead of freezing the app for 10-15 s right after it opens (30/11)
           try {
+            let how = 'skipped';
             ytmusic()
-              .getSession()
-              .catch(() => {})
-              .finally(() => log('ui', `khởi động: ${parts.join(', ')}; vào app sau ${shownAt}ms (${why}); phiên phát nhạc ${Date.now() - s0}ms (chạy nền sau khi vào app) · bộ nhớ JS ${h0 || '?'} → ${heapMB() || '?'}`));
+              .warmSessionIfReady()
+              .then((h) => (how = h))
+              .catch((e) => (how = `failed: ${String(e?.message ?? e).slice(0, 80)}`))
+              .finally(() => log('ui', `khởi động: ${parts.join(', ')}; vào app sau ${shownAt}ms (${why}); phiên phát nhạc ${how} ${Date.now() - s0}ms (chạy nền sau khi vào app) · bộ nhớ JS ${h0 || '?'} → ${heapMB() || '?'}`));
           } catch {}
         });
       }, 1200);

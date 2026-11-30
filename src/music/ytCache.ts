@@ -16,6 +16,9 @@ function cacheLog(msg: string) {
   } catch {}
 }
 
+// Where the GitHub Action publishes ready-made players (public repo, branch player-cache)
+const REMOTE_BASE = 'https://raw.githubusercontent.com/henrywizzrd/zyx/player-cache';
+
 export class FileCache implements ICache {
   cache_dir = 'youtubei';
 
@@ -26,9 +29,49 @@ export class FileCache implements ICache {
     return new File(dir, key.replace(/[^a-zA-Z0-9._-]/g, '_'));
   }
 
+  // A YouTube player is cached under its 8-hex-digit player id
+  static isPlayerKey(key: string) {
+    return /^[0-9a-f]{8}$/i.test(key);
+  }
+
+  has(key: string): boolean {
+    try {
+      return this.file(key).exists;
+    } catch {
+      return false;
+    }
+  }
+
+  // Download a player that a GitHub Action already analysed (scripts/ci/player-cache.mjs, branch player-cache).
+  // Analysing the ~2 MB player on the phone blocks the JS thread for 10-15 s on Android (Sentry REACT-NATIVE-10, 30/11).
+  // The file carries the library version; youtubei.js ignores it if the version does not match.
+  async fetchRemote(key: string): Promise<boolean> {
+    if (!FileCache.isPlayerKey(key)) return false;
+    const t0 = Date.now();
+    try {
+      const ver = (require('youtubei.js/package.json') as { version: string }).version;
+      const res = await fetch(`${REMOTE_BASE}/v${ver}/${key}`);
+      if (!res.ok) {
+        cacheLog(`no ready-made player "${key}" on the server (${res.status})`);
+        return false;
+      }
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 1024) return false;
+      const f = this.file(key);
+      if (!f.exists) f.create();
+      await f.write(new Uint8Array(buf));
+      cacheLog(`downloaded ready-made player "${key}" (${Math.round(buf.byteLength / 1024)}KB, ${Date.now() - t0}ms)`);
+      return true;
+    } catch (e) {
+      cacheLog(`ready-made player "${key}" download failed: ${String(e)}`);
+      return false;
+    }
+  }
+
   async get(key: string): Promise<ArrayBuffer | undefined> {
     try {
-      const f = this.file(key);
+      let f = this.file(key);
+      if (!f.exists && (await this.fetchRemote(key))) f = this.file(key);
       if (!f.exists) {
         cacheLog(`không có sẵn "${key}" → phải tải và phân tích lại`);
         return undefined;

@@ -323,6 +323,7 @@ export function installAppLog() {
   }
 
   // console.error / console.warn
+  const HARMLESS_WARNINGS = ['WebCrypto API is not supported'];
   const wrap = (k: 'error' | 'warn') => {
     const orig = console[k].bind(console);
     console[k] = (...a: any[]) => {
@@ -330,6 +331,12 @@ export function installAppLog() {
         const msg = a.map((x) => (x instanceof Error ? `${x.message}` : typeof x === 'string' ? x : safeJson(x))).join(' ');
         // youtubei.js báo "gặp loại dữ liệu mới của YouTube" (vô hại, nó tự xử lý) — không ghi, đỡ rối nhật ký
         if (msg.includes('[YOUTUBEJS][Parser]')) return orig(...a);
+        // Known harmless warnings: kept in the log, but not in red, so users do not read them as errors (30/11).
+        // WebCrypto: Supabase sign-in falls back to the "plain" code check on React Native; signing in still works
+        if (k === 'warn' && HARMLESS_WARNINGS.some((w) => msg.includes(w))) {
+          log('ui', `cảnh báo (vô hại): ${msg.slice(0, 200)}`);
+          return orig(...a);
+        }
         log('error', `${k === 'warn' ? 'cảnh báo' : 'console.error'}: ${msg.slice(0, 500)}`);
       } catch {}
       orig(...a);

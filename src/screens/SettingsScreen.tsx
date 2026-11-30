@@ -18,6 +18,7 @@ import { Chevron, Group, GROUP_COLORS, Row, Seg, Toggle } from '../components/Se
 import { POP_THEME_NAMES } from '../theme/pop';
 import { useIsAdmin } from './AdminScreen';
 import { deviceInfo } from '../data/logShare';
+import { appIconsAvailable } from '../data/appIcons';
 
 // "1.2.0 · production · update 01a223b6 · 29/11 02:51 · installed 1.1.0": which app version and which over-the-air update this phone runs (29/11)
 function useVersionText(): string {
@@ -103,6 +104,10 @@ export function SettingsScreen() {
         }
       />
       <Row title={t('settings.dock')} hint={t('settings.dockHint')} right={<Chevron />} onPress={() => push({ type: 'dock' })} />
+      {/* hidden on builds without the native icon module (older installs that got this code by OTA update) */}
+      {appIconsAvailable() && (
+        <Row title={t('settings.appIcon')} hint={t('settings.appIconHint')} right={<Chevron />} onPress={() => push({ type: 'appIcon' })} />
+      )}
       {/* Language names are always written in their own language, so everyone can find theirs */}
       <Row
         title={t('settings.language')}
