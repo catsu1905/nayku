@@ -6,7 +6,7 @@ import { useContentInsets } from '../components/FloatingDock';
 import { useT } from '../i18n';
 import { Group, GROUP_COLORS, PageHeader } from '../components/SettingsUI';
 import { showToast } from '../components/toastBridge';
-import { APP_ICONS, currentAppIcon, setAppIcon } from '../data/appIcons';
+import { APP_ICONS, appIconPending, currentAppIcon, setAppIcon } from '../data/appIcons';
 
 // Settings → App icon: pick the home screen icon from the collection built into the app (30/11/2026)
 export function AppIconScreen() {
@@ -15,15 +15,17 @@ export function AppIconScreen() {
   const pad = useContentInsets();
   const [current, setCurrent] = React.useState<string | null>(() => currentAppIcon());
   const [busy, setBusy] = React.useState(false);
+  const [waiting, setWaiting] = React.useState(() => appIconPending());
   const pop = theme.style === 'pop';
 
   const pick = async (id: string | null) => {
     if (busy || id === current) return;
     setBusy(true);
-    const ok = await setAppIcon(id);
+    const r = await setAppIcon(id);
     setBusy(false);
-    if (ok) setCurrent(id);
-    else showToast('appIcon.failed');
+    if (r === 'failed') return showToast('appIcon.failed');
+    setCurrent(id);
+    setWaiting(r === 'pending');
   };
 
   return (
@@ -68,6 +70,13 @@ export function AppIconScreen() {
             })}
           </View>
         </Group>
+        {/* Android: the new icon is applied when the user leaves the app (see appIcons.ts) */}
+        {waiting && (
+          <View style={[styles.pending, { backgroundColor: theme.colors.accent }]}>
+            <Ionicons name="time-outline" size={16} color={theme.colors.onAccent} />
+            <Text style={{ flex: 1, color: theme.colors.onAccent, fontWeight: '700', fontSize: 13 }}>{t('appIcon.pending')}</Text>
+          </View>
+        )}
         <Text style={[styles.note, { color: theme.colors.textSecondary }]}>
           {t(Platform.OS === 'ios' ? 'appIcon.noteIos' : 'appIcon.noteAndroid')}
         </Text>
@@ -84,5 +93,6 @@ const styles = StyleSheet.create({
   icon: { width: SIZE - 6, height: SIZE - 6, borderRadius: 17, borderCurve: 'continuous' },
   check: { position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   label: { marginTop: 6, fontSize: 12.5, fontWeight: '700' },
+  pending: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 14, borderCurve: 'continuous' },
   note: { marginTop: 12, marginHorizontal: 4, fontSize: 12.5, lineHeight: 17 },
 });

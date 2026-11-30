@@ -9,7 +9,7 @@ import { AppleDock } from './src/components/AppleDock';
 import { AppleDockLand } from './src/components/AppleDockLand';
 import { ZyxDock } from './src/components/ZyxDock';
 import { OfflineBanner } from './src/components/OfflineBanner';
-import { ActivityIndicator, Animated, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ScreenSizeProvider } from './src/components/ScreenSize';
@@ -259,6 +259,29 @@ function Root() {
     }
     setTab(t);
   };
+  // Android back button, one step at a time: close the player, then the top page, then go back to Home; on Home the
+  // system default runs (leave the app). It used to handle only open pages, so Back on the player or on a tab left
+  // the app (user report 30/11). The single handler lives here because the player and the tabs are state of Root.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tab === 'player') {
+        setTab(lastTab);
+        return true;
+      }
+      if (depth > 0) {
+        nav.pop();
+        return true;
+      }
+      if (tab !== 'home') {
+        go('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, lastTab, depth]);
   const page = nav.stack[nav.stack.length - 1];
   // Ghi vào nhật ký đang ở tab / trang nào (để biết chỗ khựng, chỗ lỗi)
   useEffect(() => {

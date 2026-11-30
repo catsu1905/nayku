@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
+import { AppState, Platform } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
 import type { StringKey } from '../i18n/strings';
 import { log } from './applog';
@@ -28,7 +29,7 @@ export function appIconsAvailable(): boolean {
   return !!native?.supportsAlternateIcons;
 }
 
-export function currentAppIcon(): string | null {
+function nativeIcon(): string | null {
   try {
     const name = native?.getAppIconName() ?? null;
     return name === 'Default' ? null : name;
@@ -37,14 +38,48 @@ export function currentAppIcon(): string | null {
   }
 }
 
-export async function setAppIcon(id: string | null): Promise<boolean> {
-  if (!native) return false;
+// Android switches icons by turning launcher entries of the app on and off. Turning off the entry the screen was
+// opened from closes the screen (log A51 30/11: app sent to the background, music paused, reopened on Home). So on
+// Android the chosen icon waits here and is applied when the user leaves the app. iOS changes it right away.
+let pending: string | null | undefined; // undefined = nothing waiting
+let listening = false;
+function applyOnLeave() {
+  if (listening) return;
+  listening = true;
+  AppState.addEventListener('change', (s) => {
+    if (s !== 'background' || pending === undefined || !native) return;
+    const id = pending;
+    pending = undefined;
+    native
+      .setAlternateAppIcon(id)
+      .then(() => log('ui', `đổi icon app (khi rời app): ${id ?? 'mặc định'}`))
+      .catch((e) => log('ui', `đổi icon app thất bại (${id ?? 'mặc định'}): ${String((e as Error)?.message ?? e)}`));
+  });
+}
+
+// The icon the user chose: the waiting one on Android, else the one the home screen shows
+export function currentAppIcon(): string | null {
+  return pending !== undefined ? pending : nativeIcon();
+}
+export function appIconPending(): boolean {
+  return pending !== undefined;
+}
+
+export async function setAppIcon(id: string | null): Promise<'done' | 'pending' | 'failed'> {
+  if (!native) return 'failed';
+  if (Platform.OS === 'android') {
+    // picking the icon the home screen already shows cancels a waiting change
+    pending = id === nativeIcon() ? undefined : id;
+    applyOnLeave();
+    log('ui', `chọn icon app: ${id ?? 'mặc định'} (đổi khi rời app)`);
+    return pending === undefined ? 'done' : 'pending';
+  }
   try {
     await native.setAlternateAppIcon(id);
     log('ui', `đổi icon app: ${id ?? 'mặc định'}`);
-    return true;
+    return 'done';
   } catch (e) {
     log('ui', `đổi icon app thất bại (${id ?? 'mặc định'}): ${String((e as Error)?.message ?? e)}`);
-    return false;
+    return 'failed';
   }
 }

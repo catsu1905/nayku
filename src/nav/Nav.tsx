@@ -1,5 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { BackHandler } from 'react-native';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
 // Các trang mở chồng lên tab hiện tại (bấm vào playlist/album ở Home, Search...).
 //  - source 'yt': playlist hoặc album trên YouTube Music
@@ -41,15 +40,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const reset = useCallback(() => setStack((s) => (s.length ? [] : s)), []); // đang trống thì giữ nguyên (không vẽ lại)
 
-  // Nút back của Android: đóng trang trên cùng
-  useEffect(() => {
-    if (stack.length === 0) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      pop();
-      return true;
-    });
-    return () => sub.remove();
-  }, [stack.length, pop]);
+  // The Android back button is handled in App.tsx (Root): it closes the player first, then pages, then goes Home
 
   const value = useMemo(() => ({ push, pop, reset }), [push, pop, reset]);
   return (
