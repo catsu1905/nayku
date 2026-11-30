@@ -47,6 +47,27 @@
       ],
       "./plugins/withHighRefreshRate",
       [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Lavender",
+            "ios": "./assets/app-icons/lavender.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/lavender-android-fg.png",
+              "backgroundColor": "#261133"
+            }
+          },
+          {
+            "name": "Mint",
+            "ios": "./assets/app-icons/mint.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/mint-android-fg.png",
+              "backgroundColor": "#16332B"
+            }
+          }
+        ]
+      ],
+      [
         "react-native-audio-api",
         {
           "iosBackgroundMode": true,

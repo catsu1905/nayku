@@ -55,6 +55,7 @@ import { AppUpdater } from './src/components/AppUpdater';
 import { UpdateNotice } from './src/components/UpdateNotice';
 import { AuthGate } from './src/screens/AuthGate';
 import { DockSettingsScreen } from './src/screens/DockSettingsScreen';
+import { AppIconScreen } from './src/screens/AppIconScreen';
 import { AdminDeviceScreen, AdminScreen } from './src/screens/AdminScreen';
 import { SupportScreen } from './src/screens/SupportScreen';
 import { ImportScreen } from './src/screens/ImportScreen';
@@ -381,6 +382,8 @@ function Root() {
                   <StatsScreen />
                 ) : pg.type === 'dock' ? (
                   <DockSettingsScreen />
+                ) : pg.type === 'appIcon' ? (
+                  <AppIconScreen />
                 ) : pg.type === 'support' ? (
                   <SupportScreen />
                 ) : pg.type === 'import' ? (
