@@ -1,4 +1,5 @@
 import { createAudioPlayer, createAudioPlaylist, setAudioModeAsync, AudioMetadata, AudioPlayer, AudioPlaylist } from 'expo-audio';
+import { AppState } from 'react-native';
 
 // ---- Trình phát chính của app: một "danh sách phát" (AudioPlaylist) thay vì một bài đơn lẻ.
 // Lý do: màn hình khoá / Dynamic Island / thông báo Android chỉ có nút Bài trước / Bài sau khi trình phát có bài trước / sau.
@@ -219,13 +220,38 @@ export function endCrossfade() {
 }
 
 // Gọi mỗi lần trình phát chính báo trạng thái (~0,5 giây). allowed = không bật bộ hiệu ứng / đổi tốc độ
+// One step of the fade, from the clock: called by the 120 ms timer and also by every player status update, because
+// with the screen off Android can stop JS timers. Then the new song stayed at volume 0 while it kept playing
+// (Infinix report 30/11: the song plays on with the screen off but there is no sound)
+let xT0 = 0;
+let xMs = 0;
+function stepFade() {
+  const t = tail;
+  if (xState !== 'fading' || !xMs) return;
+  const k = Math.min(1, (Date.now() - xT0) / xMs);
+  const b = userVol * duck;
+  try {
+    if (t) t.volume = b * Math.cos((k * Math.PI) / 2);
+  } catch {}
+  xIn = Math.sin((k * Math.PI) / 2);
+  applyVolume();
+  if (k >= 1) endCrossfade();
+}
+// Leaving the app (screen off, another app) in the middle of a fade: finish it now, new song at full volume
+AppState.addEventListener('change', (s) => {
+  if (s !== 'active' && xState !== 'idle') endCrossfade();
+});
+
 export function crossfadeTick(time: number, duration: number, playing: boolean, allowed: boolean, log?: (m: string) => void) {
   if (xState === 'fading') {
     if (!playing) endCrossfade(); // dừng nhạc giữa chừng: kết thúc luôn, không để đuôi bài cũ kêu một mình
+    else stepFade();
     return;
   }
   const p = pl;
-  if (!p || !xfadeOn || !allowed || !playing || !(duration >= 30) || loopOne || rate !== 1) {
+  // Not in the background: the fade needs steady updates that Android does not give with the screen off
+  const bg = AppState.currentState !== 'active';
+  if (!p || !xfadeOn || !allowed || !playing || bg || !(duration >= 30) || loopOne || rate !== 1) {
     if (xState === 'prep') endCrossfade();
     return;
   }
@@ -272,17 +298,8 @@ export function crossfadeTick(time: number, duration: number, playing: boolean, 
       applyVolume();
       p.next(); // trình phát chính sang bài kế (app được báo qua trackChanged như khi hết bài)
       log?.(`crossfade ${CROSSFADE_SEC}s từ ${from.toFixed(1)}s`);
-      const t0 = Date.now();
-      const ms = Math.max(1000, (duration - from) * 1000);
-      xTimer = setInterval(() => {
-        const k = Math.min(1, (Date.now() - t0) / ms);
-        const b = userVol * duck;
-        try {
-          t.volume = b * Math.cos((k * Math.PI) / 2);
-        } catch {}
-        xIn = Math.sin((k * Math.PI) / 2);
-        applyVolume();
-        if (k >= 1) endCrossfade();
-      }, 120);
+      xT0 = Date.now();
+      xMs = Math.max(1000, (duration - from) * 1000);
+      xTimer = setInterval(stepFade, 120);
     });
 }
