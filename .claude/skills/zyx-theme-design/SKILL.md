@@ -1,6 +1,6 @@
 ---
 name: zyx-theme-design
-description: Design and add a new color theme (bộ màu) with an animated background scene to the ZYX app — palette, Skia/SkSL shader sky or particle effect, studio preview, strings, performance rules. Use when creating, restyling or debugging a ZYX theme or ambient background effect.
+description: Design and add a new color theme with an animated background scene to the ZYX app — palette, Skia/SkSL shader sky or particle effect, studio preview, strings, performance rules. Use when creating, restyling or debugging a ZYX theme or ambient background effect.
 ---
 
 # ZYX theme design
@@ -34,7 +34,7 @@ How a ZYX theme is built, so every new theme follows the same standard. Read thi
 
 Prefer **one full-screen SkSL shader** (see `src/theme/effects/starry.ts`) for skies, nebulae, gradients and noise; use **Skia Picture particles** (see `MeteorShower`, `SakuraPetals`) for discrete objects that move independently (petals, fish, meteors).
 
-Shader recipe that works (Trời sao):
+Shader recipe that works (the Starry theme, `starry`):
 - Base: radial glow in one corner + vertical darkening → never a flat color.
 - Texture: fbm noise (4–5 octaves) for clouds/nebulae, masked to a region (e.g. a diagonal band), plus a darker fbm "dust" layer multiplied in.
 - Stars/particles in a cell grid: each cell has at most one item, decided by a hash. 2–3 layers (far = small/dense/slow, near = big/sparse/faster) for depth.
@@ -50,7 +50,7 @@ Known GPU pitfalls (both happened):
 ## 4. Performance budget
 
 - Live effects run on the UI thread only (Reanimated frame callback + Skia). Never `setState` per frame.
-- **Never redraw a full-screen shader every frame.** The app's glass (dock, mini player, tiles, feed cards) re-blurs whatever changes behind it, and a full-screen shader at 3x density is ~3.8M pixels per frame. The first Trời sao version did this at 30 fps → heavy lag on Home with the feed, and the in-app log did NOT show it (it measures JS/UI threads, not the GPU). Pattern that works: draw the expensive shader **once** (static), and animate only cheap things on top — e.g. ~150 star sprites in **one `drawAtlas` call** whose positions change each frame (see `StarryDrift`).
+- **Never redraw a full-screen shader every frame.** The app's glass (dock, mini player, tiles, feed cards) re-blurs whatever changes behind it, and a full-screen shader at 3x density is ~3.8M pixels per frame. The first Starry version did this at 30 fps → heavy lag on Home with the feed, and the in-app log did NOT show it (it measures JS/UI threads, not the GPU). Pattern that works: draw the expensive shader **once** (static), and animate only cheap things on top — e.g. ~150 star sprites in **one `drawAtlas` call** whose positions change each frame (see `StarryDrift`).
 - Use `useAmbientClock(true)` (30 fps) for slow motion (skies, aurora); 60 fps clock only for falling particles.
 - Full-screen shaders: keep per-pixel work small — loop 3×3 neighbours only for layers whose glow crosses cells; the far layer checks only its own cell.
 - The still scene must render without the live layer (effect switched off, Player open): draw the same shader with `time = 0`, no twinkle.
