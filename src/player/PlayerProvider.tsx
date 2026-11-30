@@ -587,6 +587,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!musicSupported || queueRef.current.length === 0) return;
     const p = audio().getPlayer();
     flog('bấm Bài trước', 'music');
+    pausedAt.current = null; // back to the start on purpose
     if (p.currentTime > 3) p.seekTo(0);
     else goTo(indexRef.current - 1);
   }, [goTo]);
@@ -622,6 +623,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setProgress(resumeAt.current);
       return;
     }
+    pausedAt.current = null; // the user picked a new position
     audio().getPlayer().seekTo(Math.max(0, s));
   }, []);
 
@@ -677,6 +679,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const lastStatus = useRef<{ playing: boolean; isBuffering: boolean; isLoaded: boolean; currentTime: number } | null>(null);
   const userToggleAt = useRef(0); // when the user last pressed play / pause inside the app
+  // Where the song was when it was paused (cleared by any seek or song change)
+  const pausedAt = useRef<{ qid: string | null; t: number } | null>(null);
   const loadStartedAt = useRef(0); // when the current song started loading
   // Theo dõi trạng thái thật của trình phát
   useEffect(() => {
@@ -716,6 +720,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const prev = lastStatus.current;
       if (prev?.playing && !s.playing && !s.isBuffering && s.isLoaded && !loadingRef.current && Date.now() - userToggleAt.current > 1500 && !(s.duration > 0 && s.currentTime >= s.duration - 1)) {
         flog(`dừng không phải do app (cuộc gọi / thông báo / Siri, tai nghe hoặc Bluetooth ngắt, hay bấm dừng ở màn hình khoá / tai nghe) · ${AppState.currentState === 'active' ? 'đang mở app' : 'app ở nền'}`, 'music');
+      }
+      // Paused, left the app (another app, Control Center), came back and pressed play: on iOS the same song sometimes
+      // starts again from 0 (logs 28/11: paused at 9.7 s → play at 0.0 s; user report from TikTok 30/11). Remember where
+      // it was paused and, when the same song resumes near 0, seek back there. Works for the lock screen too.
+      const qidNow = queueRef.current[indexRef.current]?.qid ?? null;
+      if (prev?.playing && !s.playing && s.isLoaded && !loadingRef.current && s.currentTime > 3 && !(s.duration > 0 && s.currentTime >= s.duration - 2)) {
+        pausedAt.current = { qid: qidNow, t: s.currentTime };
+      } else if (prev && !prev.playing && s.playing) {
+        const pa = pausedAt.current;
+        pausedAt.current = null;
+        if (pa && pa.qid === qidNow && s.currentTime < 1 && !loadingRef.current) {
+          flog(`phát lại bị về đầu bài (dừng ở ${pa.t.toFixed(1)}s) → tua lại chỗ cũ`, 'music');
+          p.seekTo(pa.t).catch(() => {});
+        }
       }
       lastStatus.current = { playing: s.playing, isBuffering: s.isBuffering, isLoaded: s.isLoaded, currentTime: s.currentTime };
       if (s.isLoaded) loadAtRef.current = 0; // bài đã nạp xong

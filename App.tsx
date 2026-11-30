@@ -211,8 +211,15 @@ function Root() {
   // Player đang hiện (kể cả lúc đang thu nhỏ về bong bóng)
   const [playerUp, setPlayerUp] = useState(false);
   useEffect(() => {
-    if (tab === 'player') setPlayerUp(true);
-    else setAmbientOff(false); // bắt đầu đóng player: hiệu ứng nền chạy lại ngay, trong lúc nền rõ dần
+    if (tab === 'player') {
+      setPlayerUp(true);
+      return;
+    }
+    // The background effect starts again once the player has finished closing (onClosed below), not at the start of
+    // the close: running the Skia particles while the GPU animates the closing player dropped frames on Android
+    // (user feedback 30/11). Fallback in case the close animation never reports back.
+    const id = setTimeout(() => setAmbientOff(false), 1500);
+    return () => clearTimeout(id);
   }, [tab]);
   // Hiệu ứng nền chỉ dừng khi player đã phóng to xong hẳn (đang phóng to vẫn chạy, chỉ bị mờ đi)
   const [ambientOff, setAmbientOff] = useState(false);
@@ -416,7 +423,7 @@ function Root() {
           ) : (
             <FloatingDock active={tab} onChange={go} hidden={tab === 'player'} />
           )}
-          <PlayerTransition open={tab === 'player'} onReopen={() => setTab('player')} onClose={() => setTab(lastTab)} onClosed={() => setPlayerUp(false)} onOpened={() => setAmbientOff(true)}>
+          <PlayerTransition open={tab === 'player'} onReopen={() => setTab('player')} onClose={() => setTab(lastTab)} onClosed={() => { setPlayerUp(false); setAmbientOff(false); }} onOpened={() => setAmbientOff(true)}>
           <NowPlayingMemo onClose={closePlayer} />
         </PlayerTransition>
       </View>
