@@ -1,0 +1,62 @@
+# Ready-made YouTube player for the app.
+# Every hour: analyse YouTube's current player with the same youtubei.js version the app uses and publish the
+# result on the "player-cache" branch. The app downloads it (~70 KB) instead of analysing the ~2 MB player on the
+# phone, which froze Android phones for 10-15 s on first launch (see scripts/ci/player-cache.mjs).
+name: YouTube player cache
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: player-cache
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Analyse the current YouTube player
+        run: |
+          VER=$(node -p "require('./package-lock.json').packages['node_modules/youtubei.js'].version")
+          echo "youtubei.js $VER"
+          mkdir -p /tmp/yt && cd /tmp/yt
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund "youtubei.js@$VER"
+          node "$GITHUB_WORKSPACE/scripts/ci/player-cache.mjs" /tmp/out
+
+      - name: Publish to the player-cache branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin player-cache; then
+            git worktree add /tmp/pc FETCH_HEAD
+            cd /tmp/pc && git checkout -B player-cache
+          else
+            git worktree add --orphan -b player-cache /tmp/pc
+            cd /tmp/pc
+            printf 'Ready-made YouTube players for the ZYX app, built by .github/workflows/player-cache.yml on main.\n' > README.md
+          fi
+          cp -R /tmp/out/. .
+          # keep the 20 newest players per library version
+          for d in v*/; do
+            ls -t "$d" | tail -n +21 | while read -r f; do git rm -q --ignore-unmatch "$d$f"; rm -f "$d$f"; done
+          done
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Player unchanged"
+          else
+            git commit -q -m "Player cache: $(ls -t v*/* | head -1)"
+            git push origin player-cache
+          fi
