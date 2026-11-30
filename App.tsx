@@ -488,11 +488,15 @@ function Boot({ children }: { children: React.ReactNode }) {
         idle(() => {
           const s0 = Date.now();
           const h0 = heapMB();
+          // Only when the YouTube player is already analysed (on the phone or by the GitHub Action); otherwise the
+          // analysis waits for the first song instead of freezing the app for 10-15 s right after it opens (30/11)
           try {
+            let how = 'skipped';
             ytmusic()
-              .getSession()
-              .catch(() => {})
-              .finally(() => log('ui', `khởi động: ${parts.join(', ')}; vào app sau ${shownAt}ms (${why}); phiên phát nhạc ${Date.now() - s0}ms (chạy nền sau khi vào app) · bộ nhớ JS ${h0 || '?'} → ${heapMB() || '?'}`));
+              .warmSessionIfReady()
+              .then((h) => (how = h))
+              .catch((e) => (how = `failed: ${String(e?.message ?? e).slice(0, 80)}`))
+              .finally(() => log('ui', `khởi động: ${parts.join(', ')}; vào app sau ${shownAt}ms (${why}); phiên phát nhạc ${how} ${Date.now() - s0}ms (chạy nền sau khi vào app) · bộ nhớ JS ${h0 || '?'} → ${heapMB() || '?'}`));
           } catch {}
         });
       }, 1200);

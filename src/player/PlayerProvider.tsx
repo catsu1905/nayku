@@ -240,6 +240,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     flog(`tải bài: ${t.title}${t.artist ? ` — ${t.artist}` : ''}`, 'music');
     loadStartedAt.current = Date.now();
     try {
+      // First song while the YouTube player is not analysed yet: the analysis can block the app for 10-15 s on Android.
+      // Tell the user first and give the toast a moment to show before the JS thread gets busy (30/11)
+      if (!localUri(t.id) && !ytmusic().hasSession() && !cachedUrl(t.id)) {
+        showToast('player.firstPrepare');
+        flog('chuẩn bị trình phát lần đầu (phân tích player YouTube trên máy)', 'music');
+        await new Promise((r) => setTimeout(r, 120));
+        if (id !== reqId.current) return;
+      }
       const uri = await resolveUrl(t.id);
       if (id !== reqId.current) return; // đã bấm bài khác
       flog(`có link sau ${Date.now() - t0}ms${uri.startsWith('file:') ? ' (bài đã tải)' : ''}`, 'music');
