@@ -34,7 +34,8 @@ jobs:
           mkdir -p /tmp/yt && cd /tmp/yt
           npm init -y > /dev/null
           npm install --no-audit --no-fund "youtubei.js@$VER"
-          node "$GITHUB_WORKSPACE/scripts/ci/player-cache.mjs" /tmp/out
+          # YouTube sometimes answers with more than the default 16 KB of headers ("Headers Overflow Error", 2/12)
+          node --max-http-header-size=65536 "$GITHUB_WORKSPACE/scripts/ci/player-cache.mjs" /tmp/out
 
       - name: Publish to the player-cache branch
         run: |
