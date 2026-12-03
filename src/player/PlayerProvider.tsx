@@ -14,6 +14,8 @@ import { engineOn, flog, fxPrefetch, fxTick, getLiveRate, setFxResolver } from '
 import './crossfade'; // nạp cài đặt Chuyển bài mượt
 import { bgStats, checkFrameLoop } from '../data/applog';
 import { noteListen, suggestNext, type SuggestReason } from '../music/recommend';
+import { useTheme } from '../theme/ThemeProvider';
+import { makeT } from '../i18n';
 
 // ---- Link phát của từng bài, lấy sẵn trước khi cần
 // Ở chế độ nền (tắt màn hình), iPhone chỉ cho app chạy tiếp khi đang PHÁT âm thanh. Hết bài mà phải đợi vài giây lấy link
@@ -54,8 +56,8 @@ function cachedUrl(id: string): string | null {
 export type ViewRef = React.ElementRef<typeof View>;
 export type DragState = { kind: 'dock' | 'player'; target: Position | MiniAnchor | 'merge' };
 
-// Hiện khi chưa phát bài nào
-const IDLE: Track = { id: 'none', title: 'Chưa phát bài nào', artist: 'Tìm một bài ở tab Search', color: '#333333', duration: 0 };
+// Shown when nothing is playing. The text is translated where the track is picked (see `idleTrack` in PlayerProvider)
+const IDLE: Track = { id: 'none', title: '', artist: '', color: '#333333', duration: 0 };
 
 export type Repeat = 'off' | 'all' | 'one';
 
@@ -85,6 +87,7 @@ interface PlayerContextValue {
   duration: number; // tổng giây
   loading: boolean;
   togglePlay: () => void;
+  pause: () => void; // stop playback if it is playing, without logging it as a user action (used by the app lock)
   failed: boolean; // bài hiện tại không lấy được link phát (bấm nút phát để thử lại)
   next: () => void;
   prev: () => void;
@@ -215,7 +218,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(AUTOPLAY_KEY, v ? '1' : '0').catch(() => {});
   }, []);
 
-  const track = queue[index] ?? IDLE;
+  // "Nothing playing" text in the app language. Only the language string is a dependency, so the track keeps the
+  // same identity (and the context value is not republished) until the language changes.
+  const language = useTheme().theme.language;
+  const idleTrack = useMemo<Track>(() => {
+    const t = makeT(language);
+    return { ...IDLE, title: t('np.idleTitle'), artist: t('np.idleArtist') };
+  }, [language]);
+  const track = queue[index] ?? idleTrack;
 
   // Canh nhạc bị đứng (xem phần "Lưới an toàn" ở dưới). Khai báo trước load() để load() đặt lại được
   const stallRef = useRef({ t: -1, at: 0 });
@@ -620,6 +630,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     else p.play();
   }, [load]);
 
+  const pause = useCallback(() => {
+    if (!musicSupported) return;
+    try {
+      const p = audio().getPlayer();
+      if (!p.playing) return;
+      userToggleAt.current = Date.now(); // the app asked for this pause, so it is not logged as "stopped by the system"
+      p.pause();
+    } catch {}
+  }, []);
+
   const seekTo = useCallback((s: number) => {
     if (!musicSupported || queueRef.current.length === 0) return;
     // Chưa nạp bài (vừa mở lại app): chỉ nhớ chỗ muốn nghe, bấm phát sẽ tua tới đó
@@ -890,13 +910,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<PlayerContextValue>(
     () => ({
-      track, isPlaying, duration, loading, failed, togglePlay, next, prev, seekTo, playTrack,
+      track, isPlaying, duration, loading, failed, togglePlay, pause, next, prev, seekTo, playTrack,
       shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike,
       queue, index, playNext, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay, setAutoplay, radioLoading, loadMoreSuggestions,
       dockRef, playerRef, emergeFrom, setEmergeFrom,
     }),
     [
-      track, isPlaying, duration, loading, failed, togglePlay, next, prev, seekTo, playTrack, shuffle, repeat, toggleShuffle,
+      track, isPlaying, duration, loading, failed, togglePlay, pause, next, prev, seekTo, playTrack, shuffle, repeat, toggleShuffle,
       cycleRepeat, liked, toggleLike, queue, index, playNext, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay,
       setAutoplay, radioLoading, loadMoreSuggestions, emergeFrom,
     ]

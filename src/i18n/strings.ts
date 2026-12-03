@@ -36,6 +36,7 @@ export const vi = {
   'gate.title': 'Cần cập nhật',
   'gate.message': 'Phiên bản này không còn được hỗ trợ. Hãy cài bản mới nhất để tiếp tục nghe nhạc.',
   'gate.button': 'Tải bản mới',
+  'profile.sessionExpired': 'Không sửa được hồ sơ trên server (phiên đăng nhập có thể đã hết hạn, đăng xuất rồi đăng nhập lại)',
   'settings.resetHint': 'Về theme và dock mặc định',
   'settings.resetConfirm': 'Đưa giao diện về mặc định? Theme, dock và nền sẽ được đặt lại.',
   'studio.kind.default': 'Mặc định',
@@ -186,6 +187,7 @@ export const vi = {
   'search.browseAll': 'Duyệt tất cả',
   'search.phoneOnly': 'Tìm trên YouTube Music chỉ chạy trên điện thoại',
   'search.error': 'Lỗi tìm kiếm: {msg}',
+  'search.noResultsError': 'Không tìm được kết quả nào',
   'search.noResults': 'Không tìm thấy bài nào cho "{q}"',
 
   // Thư viện
@@ -631,6 +633,7 @@ export const en: Record<StringKey, string> = {
   'gate.title': 'Update required',
   'gate.message': 'This version is no longer supported. Install the latest version to keep listening.',
   'gate.button': 'Get the update',
+  'profile.sessionExpired': "Couldn't save your profile on the server (your sign-in may have expired, sign out and back in)",
   'settings.resetHint': 'Back to the default theme and dock',
   'settings.resetConfirm': 'Reset the look? Theme, dock and background go back to default.',
   'studio.kind.default': 'Default',
@@ -777,6 +780,7 @@ export const en: Record<StringKey, string> = {
   'search.browseAll': 'Browse all',
   'search.phoneOnly': 'YouTube Music search only works in the phone app',
   'search.error': 'Search error: {msg}',
+  'search.noResultsError': 'No results found',
   'search.noResults': 'No songs found for "{q}"',
 
   'lib.profile': 'Profile',

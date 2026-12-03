@@ -57,14 +57,20 @@ function setState(next: GateState) {
   listeners.forEach((l) => l());
 }
 
-// Start from the last saved result (strict offline behaviour), only if it was recorded for this very build
-function loadSaved() {
-  const build = appBuildNumber();
-  const saved = kvGet<Saved>(KEY);
-  if (build != null && saved && saved.locked && saved.build === build) {
-    const { locked, messageEn, messageVi, url } = saved;
-    state = { locked, messageEn, messageVi, url };
-  }
+// Start from the last saved result (strict offline behaviour), only if it was recorded for this very build.
+// Called while the lock component renders for the first time, so a locked phone shows the lock on the very first frame.
+let loaded = false;
+export function loadSavedGate() {
+  if (loaded || Platform.OS === 'web' || __DEV__) return;
+  loaded = true;
+  try {
+    const build = appBuildNumber();
+    const saved = kvGet<Saved>(KEY);
+    if (build != null && saved && saved.locked && saved.build === build) {
+      const { locked, messageEn, messageVi, url } = saved;
+      state = { locked, messageEn, messageVi, url };
+    }
+  } catch {}
 }
 
 async function check(): Promise<void> {
@@ -103,8 +109,7 @@ async function check(): Promise<void> {
 // Check on launch and whenever the app comes back to the foreground (at most every 30 minutes). Returns a cleanup.
 export function startAppGate(): () => void {
   if (Platform.OS === 'web' || __DEV__) return () => {};
-  loadSaved();
-  listeners.forEach((l) => l());
+  loadSavedGate();
   let last = Date.now();
   void check();
   const sub = AppState.addEventListener('change', (s) => {
@@ -115,12 +120,15 @@ export function startAppGate(): () => void {
   return () => sub.remove();
 }
 
+// Module-level so React sees the same functions on every render (no unsubscribe / subscribe on each render)
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+const getState = () => state;
+
 export function useAppGate(): GateState {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => state,
-  );
+  return useSyncExternalStore(subscribe, getState);
 }

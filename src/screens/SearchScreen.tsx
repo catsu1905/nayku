@@ -232,7 +232,7 @@ export function SearchScreen() {
         setResultsFor(key);
       })
       .catch((e) => {
-        if (latestSearch.current === key) setError(String((e as Error)?.message ?? e));
+        if (latestSearch.current === key) setError((e as { noResults?: boolean })?.noResults ? tr('search.noResultsError') : String((e as Error)?.message ?? e));
       })
       .finally(() => {
         if (latestSearch.current === key) setResultsBusy(false);

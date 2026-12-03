@@ -101,7 +101,7 @@ export async function searchSongs(query: string, log?: Log): Promise<Song[]> {
     if (!it.id) continue;
     songs.push({
       id: it.id,
-      title: it.title ?? '(không tên)',
+      title: it.title ?? '—',
       artist: it.artists?.map((a) => a.name).join(', ') ?? it.author?.name ?? '',
       album: it.album?.name,
       duration: it.duration?.seconds,
@@ -321,7 +321,7 @@ export async function getUpNext(videoId: string): Promise<Song[]> {
     const thumbs = v.thumbnail ?? [];
     out.push({
       id: v.video_id,
-      title: v.title?.toString?.() ?? '(không tên)',
+      title: v.title?.toString?.() ?? '—',
       artist: v.artists?.map((a: { name: string }) => a.name).join(', ') || v.author || '',
       album: v.album?.name,
       duration: v.duration?.seconds,
@@ -637,7 +637,7 @@ function listCard(n: any): Card | null {
 
 const toSong = (n: any): Song => ({
   id: n.id,
-  title: str(n.title) || '(không tên)',
+  title: str(n.title) || '—',
   artist: artistsOf(n),
   album: n.album?.name,
   duration: n.duration?.seconds,
@@ -751,7 +751,7 @@ async function searchYouTube(yt: Innertube, query: string, out: SearchResults) {
       break;
     }
   }
-  if (!out.videos.length) throw new Error('Không tìm được');
+  if (!out.videos.length) throw Object.assign(new Error('No results'), { noResults: true });
 }
 
 export async function searchMusic(query: string, kind: SearchKind): Promise<SearchResults> {
@@ -767,7 +767,7 @@ export async function searchMusic(query: string, kind: SearchKind): Promise<Sear
       searchFiltered(yt, query, 'song', out, 2).catch(() => {}),
       searchFiltered(yt, query, 'video', out, 1).catch(() => {}),
     ]);
-    if (!out.songs.length && !out.videos.length) throw new Error('Không tìm được');
+    if (!out.songs.length && !out.videos.length) throw Object.assign(new Error('No results'), { noResults: true });
     return out;
   }
   if (kind === 'album' || kind === 'artist') {

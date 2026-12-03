@@ -1,5 +1,5 @@
 import { SplitPane } from '../components/SplitPane';
-import { syncProfile, useProfile, useProfileSyncError } from '../data/profile';
+import { SESSION_EXPIRED, syncProfile, useProfile, useProfileSyncError } from '../data/profile';
 import React from 'react';
 import { Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -139,7 +139,7 @@ export function SettingsScreen() {
         hint={session?.mode === 'account' ? t('settings.signedInAs', { name: session.username }) : t('settings.guestMode')}
       />
       {/* Profile not synced: show why + retry */}
-      {!!syncErr && <Row title={t('settings.syncRetry')} hint={t('settings.syncError', { msg: syncErr })} onPress={() => syncProfile()} right={<Chevron />} />}
+      {!!syncErr && <Row title={t('settings.syncRetry')} hint={t('settings.syncError', { msg: syncErr === SESSION_EXPIRED ? t('profile.sessionExpired') : syncErr })} onPress={() => syncProfile()} right={<Chevron />} />}
       <Row title={t('settings.reset')} hint={t('settings.resetHint')} onPress={confirmReset} right={<Chevron />} />
     </Group>
   );

@@ -47,6 +47,8 @@ export function updateProfile(patch: Partial<Profile>) {
 
 const sb = () => (require('../backend/supabase') as typeof import('../backend/supabase')).supabase;
 const BUCKET = 'profiles';
+// Stored as the sync error when the server did not save the profile (sign-in expired); Settings shows a translated text for it
+export const SESSION_EXPIRED = 'session-expired';
 const PENDING = () => `profile:pending:${currentAccount()?.id}`; // các trường chưa gửi lên được
 
 // Trường trong máy → cột trên server
@@ -78,7 +80,7 @@ async function pushProfile(patch: Partial<Profile>) {
       return;
     }
     if (error) throw error;
-    if (!data?.length) throw new Error('Không sửa được hồ sơ trên server (phiên đăng nhập có thể đã hết hạn — đăng xuất rồi đăng nhập lại)');
+    if (!data?.length) throw new Error(SESSION_EXPIRED);
     kvSet(PENDING(), null);
     kvSet(SYNC_ERR(), null);
   } catch (e) {
