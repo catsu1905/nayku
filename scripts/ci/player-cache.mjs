@@ -68,14 +68,19 @@ async function wantedIds() {
 const { Player } = await import(require.resolve('youtubei.js'));
 for (const id of await wantedIds()) {
   if (written.some((w) => w.startsWith(id))) continue; // the current player was just built
+  // 60 s per player: a broken one must not hold up the others. The timer is cleared so it cannot keep Node running.
+  let timer;
   try {
-    // 60 s per player: a broken one must not hold up the others
     await Promise.race([
       Player.create(cache, fetch, undefined, id),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout after 60 s')), 60000)),
+      new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error('timeout after 60 s')), 60000);
+      }),
     ]);
   } catch (e) {
     console.warn(`Player ${id} skipped: ${e?.message ?? e}`);
+  } finally {
+    clearTimeout(timer);
   }
 }
 if (!written.length) {
