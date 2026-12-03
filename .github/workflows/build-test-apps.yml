@@ -49,6 +49,8 @@ jobs:
       - name: ZYX Beta variant
         if: github.ref_name == 'beta'
         run: node scripts/ci/beta-variant.js
+      - name: Build number
+        run: node scripts/ci/build-number.js
       - run: npx expo prebuild --platform android --no-install
       - name: Ký bằng khoá riêng của ZYX
         env:
@@ -100,6 +102,8 @@ jobs:
       - name: ZYX Beta variant
         if: github.ref_name == 'beta'
         run: node scripts/ci/beta-variant.js
+      - name: Build number
+        run: node scripts/ci/build-number.js
       - run: npx expo prebuild --platform ios
       - name: Build (không ký)
         env:

@@ -8,12 +8,37 @@ import { log } from './applog';
 // The icons themselves are built into the app (app.json → plugins → expo-alternate-app-icons): iOS and Android only
 // switch between icons that were there at build time, so a new icon needs a new build, never just an OTA update.
 // `id` is the icon name in app.json (null = the app's own default icon). Keep this list in the same order.
-// Lavender and Mint are temporary test icons (recoloured default) until the real collection is designed.
-export type AppIcon = { id: string | null; label: StringKey; preview: ImageSourcePropType };
+// The collection is 26 icons from the designer: Default (Blue) first, then the colours alphabetically, then the
+// seasonal ones in calendar order. Names are shown as plain English text on purpose (they are brand-like names).
+// `labelKey` is only used by the default entry, so it still follows the app language.
+export type AppIcon = { id: string | null; label: string; labelKey?: StringKey; preview: ImageSourcePropType };
 export const APP_ICONS: AppIcon[] = [
-  { id: null, label: 'appIcon.default', preview: require('../../assets/app-icons/previews/default.png') },
-  { id: 'Lavender', label: 'appIcon.lavender', preview: require('../../assets/app-icons/previews/lavender.png') },
-  { id: 'Mint', label: 'appIcon.mint', preview: require('../../assets/app-icons/previews/mint.png') },
+  { id: null, label: 'Default', labelKey: 'appIcon.default', preview: require('../../assets/app-icons/previews/default.png') },
+  { id: 'Aurora', label: 'Aurora', preview: require('../../assets/app-icons/previews/aurora.png') },
+  { id: 'Berry', label: 'Berry', preview: require('../../assets/app-icons/previews/berry.png') },
+  { id: 'Coral', label: 'Coral', preview: require('../../assets/app-icons/previews/coral.png') },
+  { id: 'Cyan', label: 'Cyan', preview: require('../../assets/app-icons/previews/cyan.png') },
+  { id: 'Electric', label: 'Electric', preview: require('../../assets/app-icons/previews/electric.png') },
+  { id: 'Indigo', label: 'Indigo', preview: require('../../assets/app-icons/previews/indigo.png') },
+  { id: 'Lavender', label: 'Lavender', preview: require('../../assets/app-icons/previews/lavender.png') },
+  { id: 'Lime', label: 'Lime', preview: require('../../assets/app-icons/previews/lime.png') },
+  { id: 'Midnight', label: 'Midnight', preview: require('../../assets/app-icons/previews/midnight.png') },
+  { id: 'Mint', label: 'Mint', preview: require('../../assets/app-icons/previews/mint.png') },
+  { id: 'Ocean', label: 'Ocean', preview: require('../../assets/app-icons/previews/ocean.png') },
+  { id: 'Orange', label: 'Orange', preview: require('../../assets/app-icons/previews/orange.png') },
+  { id: 'Pink', label: 'Pink', preview: require('../../assets/app-icons/previews/pink.png') },
+  { id: 'Prism', label: 'Prism', preview: require('../../assets/app-icons/previews/prism.png') },
+  { id: 'Purple', label: 'Purple', preview: require('../../assets/app-icons/previews/purple.png') },
+  { id: 'Sunset', label: 'Sunset', preview: require('../../assets/app-icons/previews/sunset.png') },
+  { id: 'Teal', label: 'Teal', preview: require('../../assets/app-icons/previews/teal.png') },
+  { id: 'Violet', label: 'Violet', preview: require('../../assets/app-icons/previews/violet.png') },
+  { id: 'Yellow', label: 'Yellow', preview: require('../../assets/app-icons/previews/yellow.png') },
+  { id: 'Spring', label: 'Spring', preview: require('../../assets/app-icons/previews/spring.png') },
+  { id: 'Summer', label: 'Summer', preview: require('../../assets/app-icons/previews/summer.png') },
+  { id: 'Autumn', label: 'Autumn', preview: require('../../assets/app-icons/previews/autumn.png') },
+  { id: 'Winter', label: 'Winter', preview: require('../../assets/app-icons/previews/winter.png') },
+  { id: 'Halloween', label: 'Halloween', preview: require('../../assets/app-icons/previews/halloween.png') },
+  { id: 'Christmas', label: 'Christmas', preview: require('../../assets/app-icons/previews/christmas.png') },
 ];
 
 type NativeIcons = {

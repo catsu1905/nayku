@@ -19,9 +19,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#2B1B13",
+        "backgroundColor": "#089AFC",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -50,11 +49,75 @@
         "expo-alternate-app-icons",
         [
           {
+            "name": "Aurora",
+            "ios": "./assets/app-icons/aurora.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/aurora-android-fg.png",
+              "backgroundColor": "#5D83FD"
+            }
+          },
+          {
+            "name": "Berry",
+            "ios": "./assets/app-icons/berry.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/berry-android-fg.png",
+              "backgroundColor": "#8C19AA"
+            }
+          },
+          {
+            "name": "Coral",
+            "ios": "./assets/app-icons/coral.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/coral-android-fg.png",
+              "backgroundColor": "#FD637F"
+            }
+          },
+          {
+            "name": "Cyan",
+            "ios": "./assets/app-icons/cyan.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/cyan-android-fg.png",
+              "backgroundColor": "#25D6FC"
+            }
+          },
+          {
+            "name": "Electric",
+            "ios": "./assets/app-icons/electric.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/electric-android-fg.png",
+              "backgroundColor": "#0971FC"
+            }
+          },
+          {
+            "name": "Indigo",
+            "ios": "./assets/app-icons/indigo.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/indigo-android-fg.png",
+              "backgroundColor": "#5751FD"
+            }
+          },
+          {
             "name": "Lavender",
             "ios": "./assets/app-icons/lavender.png",
             "android": {
               "foregroundImage": "./assets/app-icons/lavender-android-fg.png",
-              "backgroundColor": "#261133"
+              "backgroundColor": "#B27EF3"
+            }
+          },
+          {
+            "name": "Lime",
+            "ios": "./assets/app-icons/lime.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/lime-android-fg.png",
+              "backgroundColor": "#87EA32"
+            }
+          },
+          {
+            "name": "Midnight",
+            "ios": "./assets/app-icons/midnight.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/midnight-android-fg.png",
+              "backgroundColor": "#8945A8"
             }
           },
           {
@@ -62,7 +125,127 @@
             "ios": "./assets/app-icons/mint.png",
             "android": {
               "foregroundImage": "./assets/app-icons/mint-android-fg.png",
-              "backgroundColor": "#16332B"
+              "backgroundColor": "#75F4BB"
+            }
+          },
+          {
+            "name": "Ocean",
+            "ios": "./assets/app-icons/ocean.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/ocean-android-fg.png",
+              "backgroundColor": "#109DEC"
+            }
+          },
+          {
+            "name": "Orange",
+            "ios": "./assets/app-icons/orange.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/orange-android-fg.png",
+              "backgroundColor": "#FE8C35"
+            }
+          },
+          {
+            "name": "Pink",
+            "ios": "./assets/app-icons/pink.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/pink-android-fg.png",
+              "backgroundColor": "#FD4CC8"
+            }
+          },
+          {
+            "name": "Prism",
+            "ios": "./assets/app-icons/prism.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/prism-android-fg.png",
+              "backgroundColor": "#C2C1D7"
+            }
+          },
+          {
+            "name": "Purple",
+            "ios": "./assets/app-icons/purple.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/purple-android-fg.png",
+              "backgroundColor": "#9A55FD"
+            }
+          },
+          {
+            "name": "Sunset",
+            "ios": "./assets/app-icons/sunset.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/sunset-android-fg.png",
+              "backgroundColor": "#FD9DB1"
+            }
+          },
+          {
+            "name": "Teal",
+            "ios": "./assets/app-icons/teal.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/teal-android-fg.png",
+              "backgroundColor": "#06D7B7"
+            }
+          },
+          {
+            "name": "Violet",
+            "ios": "./assets/app-icons/violet.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/violet-android-fg.png",
+              "backgroundColor": "#7A4EE5"
+            }
+          },
+          {
+            "name": "Yellow",
+            "ios": "./assets/app-icons/yellow.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/yellow-android-fg.png",
+              "backgroundColor": "#FED218"
+            }
+          },
+          {
+            "name": "Spring",
+            "ios": "./assets/app-icons/spring.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/spring-android-fg.png",
+              "backgroundColor": "#DEA59D"
+            }
+          },
+          {
+            "name": "Summer",
+            "ios": "./assets/app-icons/summer.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/summer-android-fg.png",
+              "backgroundColor": "#68C5B8"
+            }
+          },
+          {
+            "name": "Autumn",
+            "ios": "./assets/app-icons/autumn.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/autumn-android-fg.png",
+              "backgroundColor": "#EA772E"
+            }
+          },
+          {
+            "name": "Winter",
+            "ios": "./assets/app-icons/winter.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/winter-android-fg.png",
+              "backgroundColor": "#6EC6FC"
+            }
+          },
+          {
+            "name": "Halloween",
+            "ios": "./assets/app-icons/halloween.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/halloween-android-fg.png",
+              "backgroundColor": "#7C3A7A"
+            }
+          },
+          {
+            "name": "Christmas",
+            "ios": "./assets/app-icons/christmas.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/christmas-android-fg.png",
+              "backgroundColor": "#C46085"
             }
           }
         ]

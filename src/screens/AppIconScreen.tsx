@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { Group, GROUP_COLORS, PageHeader } from '../components/SettingsUI';
 import { showToast } from '../components/toastBridge';
 import { APP_ICONS, appIconPending, currentAppIcon, setAppIcon } from '../data/appIcons';
+import type { AppIcon } from '../data/appIcons';
 
 // Settings → App icon: pick the home screen icon from the collection built into the app (30/11/2026)
 export function AppIconScreen() {
@@ -17,6 +18,7 @@ export function AppIconScreen() {
   const [busy, setBusy] = React.useState(false);
   const [waiting, setWaiting] = React.useState(() => appIconPending());
   const pop = theme.style === 'pop';
+  const nameOf = (icon: AppIcon) => (icon.labelKey ? t(icon.labelKey) : icon.label);
 
   const pick = async (id: string | null) => {
     if (busy || id === current) return;
@@ -46,7 +48,7 @@ export function AppIconScreen() {
                   disabled={busy}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={t(icon.label)}
+                  accessibilityLabel={nameOf(icon)}
                   style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]}
                 >
                   <View
@@ -63,7 +65,7 @@ export function AppIconScreen() {
                     )}
                   </View>
                   <Text numberOfLines={1} style={[styles.label, { color: on ? theme.colors.text : theme.colors.textSecondary }]}>
-                    {t(icon.label)}
+                    {nameOf(icon)}
                   </Text>
                 </Pressable>
               );

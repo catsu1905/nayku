@@ -52,6 +52,7 @@ import { musicSupported, ytmusic } from './src/music/lazy';
 import { ThemeTransition } from './src/theme/ThemeTransition';
 import { ThemeStudioScreen } from './src/screens/ThemeStudioScreen';
 import { AppUpdater } from './src/components/AppUpdater';
+import { AppGateLock } from './src/components/AppGateLock';
 import { UpdateNotice } from './src/components/UpdateNotice';
 import { AuthGate } from './src/screens/AuthGate';
 import { DockSettingsScreen } from './src/screens/DockSettingsScreen';
@@ -596,6 +597,8 @@ export default function App() {
                     <Root />
                   </ThemeTransition>
                 </AuthGate>
+                {/* Remote lock switch: covers everything when this build is below the minimum in Supabase (app_gate) */}
+                <AppGateLock />
               </Boot>
             </NavProvider>
           </PlayerProvider>
