@@ -5,7 +5,11 @@
 // The result is a small file (~70 KB) tagged with the library version, so it is built here once and the app
 // downloads it instead (src/music/ytCache.ts → FileCache.fetchRemote).
 //
+// Besides YouTube's current player, it also builds the players that phones asked for and did not find (404). Their
+// ids come from the Supabase table player_wanted (filled from the device logs by pg_cron), read with the public key.
+//
 // Usage: node player-cache.mjs <out dir>   (run from a folder where youtubei.js is installed)
+// Env:   SUPABASE_URL, SUPABASE_KEY (public publishable key) - optional; without them only the current player is built
 // Output: <out dir>/v<youtubei.js version>/<player id>
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,7 +44,40 @@ class DirCache {
 }
 
 const t0 = Date.now();
-await Innertube.create({ cache: new DirCache() });
+const cache = new DirCache();
+await Innertube.create({ cache });
+
+// Players that phones are asking for right now (older ones are still served by YouTube for a while)
+async function wantedIds() {
+  const { SUPABASE_URL, SUPABASE_KEY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_KEY) return [];
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/player_wanted?select=player_id&order=devices.desc`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    return rows.map((r) => String(r.player_id)).filter((id) => /^[0-9a-f]{8}$/.test(id));
+  } catch (e) {
+    console.warn(`Could not read player_wanted (${e}); building only the current player.`);
+    return [];
+  }
+}
+
+const { Player } = await import(require.resolve('youtubei.js'));
+for (const id of await wantedIds()) {
+  if (written.some((w) => w.startsWith(id))) continue; // the current player was just built
+  try {
+    // 60 s per player: a broken one must not hold up the others
+    await Promise.race([
+      Player.create(cache, fetch, undefined, id),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout after 60 s')), 60000)),
+    ]);
+  } catch (e) {
+    console.warn(`Player ${id} skipped: ${e?.message ?? e}`);
+  }
+}
 if (!written.length) {
   console.error('No player was written: youtubei.js did not analyse a player.');
   process.exit(1);

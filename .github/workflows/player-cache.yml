@@ -35,6 +35,9 @@ jobs:
           npm init -y > /dev/null
           npm install --no-audit --no-fund "youtubei.js@$VER"
           # YouTube sometimes answers with more than the default 16 KB of headers ("Headers Overflow Error", 2/12)
+          # The public Supabase key (same one the app uses) lets the script read which players phones are missing
+          export SUPABASE_URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" "$GITHUB_WORKSPACE/src/backend/supabase.ts" | head -1)
+          export SUPABASE_KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" "$GITHUB_WORKSPACE/src/backend/supabase.ts" | head -1)
           node --max-http-header-size=65536 "$GITHUB_WORKSPACE/scripts/ci/player-cache.mjs" /tmp/out
 
       - name: Publish to the player-cache branch
@@ -50,9 +53,9 @@ jobs:
             printf 'Ready-made YouTube players for the ZYX app, built by .github/workflows/player-cache.yml on main.\n' > README.md
           fi
           cp -R /tmp/out/. .
-          # keep the 20 newest players per library version
+          # keep the 40 newest players per library version
           for d in v*/; do
-            ls -t "$d" | tail -n +21 | while read -r f; do git rm -q --ignore-unmatch "$d$f"; rm -f "$d$f"; done
+            ls -t "$d" | tail -n +41 | while read -r f; do git rm -q --ignore-unmatch "$d$f"; rm -f "$d$f"; done
           done
           git add -A
           if git diff --cached --quiet; then
