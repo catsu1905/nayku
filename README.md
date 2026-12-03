@@ -21,14 +21,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/portrait.png" width="100%" alt="ZYX home, vinyl player and library screens" />
+  <img src="docs/screenshots/portrait.png" width="100%" alt="ZYX library in Pop, vinyl player and synced lyrics" />
 </p>
 <p align="center">
   <img src="docs/screenshots/landscape-player.png" width="80%" alt="Vinyl player with synced lyrics in landscape" />
 </p>
 <p align="center">
   <img src="docs/screenshots/landscape-home.png" width="49%" alt="Home screen in landscape with the vertical dock" />
-  <img src="docs/screenshots/landscape-library.png" width="49%" alt="Library in landscape" />
+  <img src="docs/screenshots/landscape-lyrics.png" width="49%" alt="Pop player with synced lyrics in landscape" />
 </p>
 
 ---
