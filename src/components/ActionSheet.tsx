@@ -42,9 +42,10 @@ export type SheetAction = {
   keepOpen?: boolean; // bấm xong không đóng tấm
   // Hàng nút chọn nhanh (vd tốc độ Slowed / Sped up): label là tiêu đề nhỏ phía trên, bấm chọn không đóng tấm
   chips?: { label: string; on: boolean; run: () => void }[];
+  closeOnPick?: boolean; // chips only: close the sheet after a chip is picked (so the toast is not hidden behind it)
 };
 // Giữ tương thích với chỗ cũ truyền thêm lựa chọn riêng (ví dụ "Xoá khỏi playlist")
-export type ExtraAction = { label: string; run: () => void; destructive?: boolean; icon?: IconName };
+export type ExtraAction = { label: string; run: () => void; destructive?: boolean; icon?: IconName; on?: boolean };
 type Header = { title: string; subtitle?: string; thumb?: string; icon?: IconName; round?: boolean };
 
 type Content =
@@ -256,7 +257,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         keepOpen: true,
         run: () => goArtist(track),
       },
-      ...extra.map<SheetAction>((e) => ({ label: e.label, icon: e.icon ?? (e.destructive ? 'remove-circle-outline' : 'ellipsis-horizontal-circle-outline'), run: e.run, destructive: e.destructive })),
+      ...extra.map<SheetAction>((e) => ({ label: e.label, icon: e.icon ?? (e.destructive ? 'remove-circle-outline' : 'ellipsis-horizontal-circle-outline'), run: e.run, destructive: e.destructive, on: e.on })),
     ];
   };
 
@@ -483,7 +484,7 @@ const styles = StyleSheet.create({
 
 type Colors = ReturnType<typeof useTheme>['theme']['colors'];
 
-function ChipsRow({ a, colors }: { a: SheetAction; colors: Colors }) {
+function ChipsRow({ a, colors, onClose }: { a: SheetAction; colors: Colors; onClose: () => void }) {
   const chips = a.chips ?? [];
   const [sel, setSel] = useState(() => chips.findIndex((c) => c.on));
   return (
@@ -504,6 +505,7 @@ function ChipsRow({ a, colors }: { a: SheetAction; colors: Colors }) {
               onPress={() => {
                 setSel(i);
                 c.run();
+                if (a.closeOnPick) onClose();
               }}
               style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: on ? colors.accent : colors.surface }}
             >
@@ -517,7 +519,7 @@ function ChipsRow({ a, colors }: { a: SheetAction; colors: Colors }) {
 }
 
 function ActionRow({ a, colors, onClose }: { a: SheetAction; colors: Colors; onClose: () => void }) {
-  if (a.chips) return <ChipsRow a={a} colors={colors} />;
+  if (a.chips) return <ChipsRow a={a} colors={colors} onClose={onClose} />;
   const color = a.destructive ? DANGER : colors.text;
   return (
     <Tap

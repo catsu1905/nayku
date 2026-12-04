@@ -16,6 +16,8 @@ import { useLyrics } from '../music/lyrics';
 import { audio, musicSupported } from '../music/lazy';
 import { QueueSheet } from '../components/QueueSheet';
 import { useSongMenu } from '../components/useSongMenu';
+import { sleepLeftMinutes, useSleepTimerSheet } from '../components/sleepTimerSheet';
+import { useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet, useSheetOpen } from '../components/ActionSheet';
 import { FX_SPEEDS, FxMode, fxLogText, setFxMode, setFxSpeed, useFxMode, useFxSpeed } from '../player/fxEngine';
 import { BlurView } from 'expo-blur';
@@ -454,6 +456,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   );
   const pad = useContentInsets();
   const songMenu = useSongMenu();
+  const sleep = useSleepTimerSheet();
   const {
     track, isPlaying, duration, loading, failed,
     togglePlay, next, prev, seekTo, shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike,
@@ -628,7 +631,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     </Pressable>
   );
   const MoreButton = (
-    <Pressable onPress={() => track.id !== 'none' && songMenu(track)} hitSlop={10} style={[styles.roundBtn, POP && popRound(false)]}>
+    <Pressable onPress={() => track.id !== 'none' && songMenu(track, [sleep.menuEntry()])} hitSlop={10} style={[styles.roundBtn, POP && popRound(false)]}>
       <Ionicons name="ellipsis-horizontal" size={20} color={POP ? '#111111' : FG} />
     </Pressable>
   );
@@ -642,7 +645,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     </Tap>
   );
   const MoreButtonFlat = (
-    <Tap kind="button" radius={20} onPress={() => track.id !== 'none' && songMenu(track)} hitSlop={10} style={styles.flatBtn}>
+    <Tap kind="button" radius={20} onPress={() => track.id !== 'none' && songMenu(track, [sleep.menuEntry()])} hitSlop={10} style={styles.flatBtn}>
       <Ionicons name="ellipsis-horizontal" size={24} color={FG} />
     </Tap>
   );
@@ -771,6 +774,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           <Tap kind="button" radius={20} onPress={() => setQueueOpen(true)} hitSlop={8} style={styles.sideBtn}>
             <QueueIcon size={26} />
           </Tap>
+          <SleepBadge color={ON} onPress={sleep.open} />
         </View>
       </View>
     );
@@ -896,7 +900,9 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
         <Tap kind="button" radius={20} onPress={() => setQueueOpen(true)} hitSlop={10} style={styles.skipSlot}>
           <QueueIcon />
         </Tap>
-        <View style={styles.sideBtn} />
+        <View style={styles.sideBtn}>
+          <SleepBadge color={ON} onPress={sleep.open} />
+        </View>
       </View>
     </>
   );
@@ -1184,6 +1190,26 @@ const VolumeBar = React.memo(function VolumeBar({ vertical = false }: { vertical
     </View>
   );
 });
+
+// Small moon + remaining time while the sleep timer is on ("23′", or a note for "end of this song"). Re-renders only itself,
+// once every 30 s, so the player never redraws for it
+function SleepBadge({ color, onPress }: { color: string; onPress: () => void }) {
+  const s = useSleepTimer();
+  const [, setNow] = useState(0);
+  const timed = s.kind === 'at';
+  useEffect(() => {
+    if (!timed) return;
+    const id = setInterval(() => setNow((n) => n + 1), 30_000);
+    return () => clearInterval(id);
+  }, [timed]);
+  if (s.kind === 'off') return null;
+  return (
+    <Tap kind="button" radius={14} onPress={onPress} hitSlop={8} style={{ minWidth: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name="moon" size={16} color={color} />
+      <Text style={{ color, fontSize: 11, fontWeight: '800', marginTop: 1 }}>{s.kind === 'at' ? `${sleepLeftMinutes(s)}′` : '♪'}</Text>
+    </Tap>
+  );
+}
 
 const styles = StyleSheet.create({
   grabberWrap: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 24 },
