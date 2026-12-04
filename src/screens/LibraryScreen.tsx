@@ -27,13 +27,16 @@ import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
 import { ProfileFeed } from '../components/ProfileFeed';
 import { StretchyBg } from '../components/Stretchy';
-import Animated, { useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeInDown, useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
 import { useDockCollapse } from '../components/dockCollapse';
 import { useRenderProbe } from '../components/JankMonitor';
 import { GlassFill, glassShadow, pressLook, solidShadow, squareRadius } from '../components/Glass';
 import { useDisplayFont } from '../theme/fonts';
 import { POP_ACCENTS, popEdge, popMode, popRow, popThumb } from '../theme/pop';
+import { PopButton, PopInput } from '../components/PopKit';
+import { CreateRoomPopup } from '../components/CreateRoomPopup';
+import { currentAccount } from '../data/auth';
 
 const H_PAD = 16;
 const COVER_H = 520; // chiều cao vùng ảnh bìa: phủ phần đầu trang rồi mờ dần xuống tận danh sách
@@ -135,6 +138,7 @@ export function LibraryScreen() {
   const { push } = useNav();
   const actions = useActionSheet();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [roomOpen, setRoomOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   const layout = theme.library.layout;
@@ -361,68 +365,89 @@ export function LibraryScreen() {
 
   const listControls = (
     <>
-        {/* Tìm kiếm, sắp xếp, đổi kiểu hiển thị */}
-        <View style={{ paddingHorizontal: H_PAD, marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {/* Search, sort, add, downloaded only, layout: every button is Pop (04/12) */}
+        <View style={{ paddingHorizontal: H_PAD, marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {searchOpen ? (
-            <View style={[styles.searchBox, glassShadow(0.5, theme.colors.glassTint !== 'dark')]}>
-              <GlassFill radius={14} solid={0.5} slab />
-              <Ionicons name="search" size={16} color={textSecondary} />
-              <TextInput
+            <View style={{ flex: 1 }}>
+              <PopInput
                 autoFocus
                 value={query}
                 onChangeText={setQuery}
+                height={40}
                 placeholder={t('lib.searchPlaceholder')}
                 placeholderTextColor={textSecondary}
-                style={{ color: text, flex: 1, paddingVertical: 8, marginLeft: 8 }}
+                boxStyle={{ flex: 1 }}
               />
-              <Pressable
-                onPress={() => {
-                  setQuery('');
-                  setSearchOpen(false);
-                }}
-              >
-                <Ionicons name="close" size={18} color={textSecondary} />
-              </Pressable>
             </View>
           ) : (
             <>
-              <Pressable onPress={() => setSearchOpen(true)} hitSlop={8}>
-                <Ionicons name="search" size={20} color={text} />
-              </Pressable>
+              <PopButton square height={40} onPress={() => setSearchOpen(true)} accessibilityLabel={t('lib.searchPlaceholder')} icon={<Ionicons name="search" size={19} color={text} />} />
               <View style={{ flex: 1 }} />
             </>
           )}
-          <Pressable onPress={() => setSort((s) => (s === 'recents' ? 'alpha' : 'recents'))}>
-            <Text style={{ color: textSecondary, fontSize: 13, fontWeight: '600' }}>
-              {t(sort === 'recents' ? 'lib.customOrder' : 'lib.az')}
-            </Text>
-          </Pressable>
+          {searchOpen ? (
+            <PopButton
+              square
+              height={40}
+              accessibilityLabel="close"
+              onPress={() => {
+                setQuery('');
+                setSearchOpen(false);
+              }}
+              icon={<Ionicons name="close" size={20} color={text} />}
+            />
+          ) : (
+            <PopButton
+              height={40}
+              onPress={() => setSort((s) => (s === 'recents' ? 'alpha' : 'recents'))}
+              icon={<Ionicons name={sort === 'recents' ? 'swap-vertical' : 'text'} size={17} color={text} />}
+              label={t(sort === 'recents' ? 'lib.customOrder' : 'lib.az')}
+            />
+          )}
           {/* + : new playlist or import one from Spotify (28/11) */}
-          <Pressable
+          <PopButton
+            square
+            height={40}
+            accessibilityLabel={t('lib.addTitle')}
             onPress={() =>
               actions.openActions({ title: t('lib.addTitle'), icon: 'add' }, [
                 { label: t('lib.create'), icon: 'add-circle-outline', run: newPlaylist },
                 { label: t('import.title'), icon: 'download-outline', run: () => push({ type: 'import' }) },
               ])
             }
-            hitSlop={8}
-            accessibilityLabel={t('lib.addTitle')}
-          >
-            <Ionicons name="add" size={24} color={text} />
-          </Pressable>
-          {/* Chỉ hiện bài đã tải */}
-          <Pressable onPress={() => setOnlyDownloaded(!onlyDl)} hitSlop={8} accessibilityLabel={t('lib.onlyDownloaded')}>
-            <Ionicons name={onlyDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={23} color={onlyDl ? accentText : text} />
-          </Pressable>
-          <Pressable onPress={cycleLayout} hitSlop={8}>
-            <Ionicons name={LAYOUT_ICON[layout]} size={20} color={text} />
-          </Pressable>
+            icon={<Ionicons name="add" size={24} color={text} />}
+          />
+          {/* Only downloaded songs */}
+          <PopButton
+            square
+            height={40}
+            fill={onlyDl ? POP_ACCENTS.lime : undefined}
+            accessibilityLabel={t('lib.onlyDownloaded')}
+            onPress={() => setOnlyDownloaded(!onlyDl)}
+            icon={<Ionicons name={onlyDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={22} color={onlyDl && popMode.on ? '#111111' : text} />}
+          />
+          <PopButton square height={40} onPress={cycleLayout} accessibilityLabel="layout" icon={<Ionicons name={LAYOUT_ICON[layout]} size={20} color={text} />} />
         </View>
+        {/* Music room: online and signed in only */}
+        {!offlineNow && !!currentAccount() && (
+          <Animated.View entering={FadeInDown.duration(220)} style={{ paddingHorizontal: H_PAD, marginTop: 12 }}>
+            <PopButton
+              height={56}
+              fill={POP_ACCENTS.lime}
+              onPress={() => setRoomOpen(true)}
+              accessibilityLabel={t('room.createBtn')}
+              icon={<View style={{ width: 10, height: 10, borderRadius: 4, backgroundColor: '#E5484D', borderWidth: 1.5, borderColor: '#111111' }} />}
+              label={t('room.createBtn')}
+              style={{ width: '100%' }}
+            />
+          </Animated.View>
+        )}
 
     </>
   );
   const overlays = (
     <>
+      {roomOpen && <CreateRoomPopup onClose={() => setRoomOpen(false)} />}
       {cropImg && (
         <CoverCropper
           uri={cropImg.uri}
@@ -720,7 +745,6 @@ const styles = StyleSheet.create({
   plusBtn: { width: 30, height: 30, borderRadius: PLUS_R, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   follower: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderCurve: 'continuous' },
-  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 12 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   folderTab: { position: 'absolute', top: 0, left: 8, width: '58%', height: 24, borderBottomWidth: 0, borderTopLeftRadius: 10, borderTopRightRadius: 14 },
   folderCard: { borderRadius: 14, justifyContent: 'space-between' },
