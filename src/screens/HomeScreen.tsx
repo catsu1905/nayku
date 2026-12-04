@@ -8,7 +8,7 @@ import { PostCard } from '../components/PostCard';
 import { feedKey, useFeed } from '../components/FeedList';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, LayoutChangeEvent, Modal, PixelRatio, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeOut, SharedValue, useAnimatedProps, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { setDockCollapsed, useDockCollapse } from '../components/dockCollapse';
 import { onHomeReselect } from '../nav/homeEvents';
 import { log } from '../data/applog';
@@ -176,16 +176,20 @@ function HomeTabs({ value, onChange, compact, onLayout }: { value: HomeTab; onCh
 // tab can be changed from anywhere in the list. y = scroll offset, end = where the full switch ends (both shared values)
 function StickyTabPill({ y, end, top, value, onChange }: { y: SharedValue<number>; end: SharedValue<number>; top: number; value: HomeTab; onChange: (v: HomeTab) => void }) {
   const p = useSharedValue(0);
+  // Touchable only while shown: a React state flipped once per crossing (pointerEvents as an animated prop is not
+  // reliable on the new architecture, and an invisible pill would swallow taps on the posts under it)
+  const [live, setLive] = useState(false);
   useAnimatedReaction(
     () => end.value > 0 && y.value > end.value,
     (on, prev) => {
-      if (on !== prev) p.value = withTiming(on ? 1 : 0, { duration: 180, easing: Easing.bezier(0.23, 1, 0.32, 1) });
+      if (on === prev) return;
+      p.value = withTiming(on ? 1 : 0, { duration: 180, easing: Easing.bezier(0.23, 1, 0.32, 1) });
+      scheduleOnRN(setLive, on);
     }
   );
   const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * -8 }] }));
-  const props = useAnimatedProps(() => ({ pointerEvents: p.value > 0.5 ? 'box-none' : 'none' }) as any);
   return (
-    <Animated.View animatedProps={props} style={[{ position: 'absolute', left: 0, right: 0, top, alignItems: 'center' }, style]}>
+    <Animated.View pointerEvents={live ? 'box-none' : 'none'} style={[{ position: 'absolute', left: 0, right: 0, top, alignItems: 'center' }, style]}>
       <HomeTabs compact value={value} onChange={onChange} />
     </Animated.View>
   );
