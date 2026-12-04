@@ -9,6 +9,7 @@ import { audio } from '../music/lazy';
 export type SleepTimer = { kind: 'off' } | { kind: 'at'; endsAt: number; minutes: number } | { kind: 'endOfTrack' };
 
 const FADE_MS = 30_000;
+let lastPlaying = false; // playing state at the previous status update
 let state: SleepTimer = { kind: 'off' };
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
@@ -43,14 +44,19 @@ export function sleepBlocksCrossfade() {
 
 // Called on every player status. Returns a short reason when it paused, for the log
 export function sleepTick(playing: boolean, time: number, duration: number, pause: () => void): string | null {
+  const wasPlaying = lastPlaying;
+  lastPlaying = playing;
   const s = state;
   if (s.kind === 'off') return null;
   if (s.kind === 'at') {
     const left = s.endsAt - Date.now();
     if (left <= 0) {
-      if (playing) pause();
+      // Only stop when it ran out during playback. If it ran out while paused (no status updates then), the first
+      // update after pressing play would otherwise pause the song again right away
+      const stop = playing && wasPlaying;
+      if (stop) pause();
       setSleepTimer({ kind: 'off' });
-      return playing ? `hẹn giờ ${s.minutes} phút: hết giờ → dừng` : null;
+      return stop ? `hẹn giờ ${s.minutes} phút: hết giờ → dừng` : null;
     }
     setFade(playing && left < FADE_MS ? left / FADE_MS : 1);
     return null;

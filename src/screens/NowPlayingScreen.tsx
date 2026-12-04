@@ -16,7 +16,7 @@ import { useLyrics } from '../music/lyrics';
 import { audio, musicSupported } from '../music/lazy';
 import { QueueSheet } from '../components/QueueSheet';
 import { useSongMenu } from '../components/useSongMenu';
-import { sleepLeftMinutes, useSleepTimerSheet } from '../components/sleepTimerSheet';
+import { liveSleepTimer, sleepLeftMinutes, useSleepTimerSheet } from '../components/sleepTimerSheet';
 import { useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet, useSheetOpen } from '../components/ActionSheet';
 import { FX_SPEEDS, FxMode, fxLogText, setFxMode, setFxSpeed, useFxMode, useFxSpeed } from '../player/fxEngine';
@@ -1194,7 +1194,7 @@ const VolumeBar = React.memo(function VolumeBar({ vertical = false }: { vertical
 // Small moon + remaining time while the sleep timer is on ("23′", or a note for "end of this song"). Re-renders only itself,
 // once every 30 s, so the player never redraws for it
 function SleepBadge({ color, onPress }: { color: string; onPress: () => void }) {
-  const s = useSleepTimer();
+  const s = liveSleepTimer(useSleepTimer());
   const [, setNow] = useState(0);
   const timed = s.kind === 'at';
   useEffect(() => {

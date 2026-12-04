@@ -12,6 +12,12 @@ export function sleepLeftMinutes(s: Extract<SleepTimer, { kind: 'at' }>, now = D
   return Math.max(1, Math.ceil((s.endsAt - now) / 60_000));
 }
 
+// The engine only clears an 'at' timer on a player status update, which does not come while paused:
+// a timer that already ran out is shown as off
+export function liveSleepTimer(s: SleepTimer, now = Date.now()): SleepTimer {
+  return s.kind === 'at' && s.endsAt <= now ? { kind: 'off' } : s;
+}
+
 export function useSleepTimerSheet() {
   const t = useT();
   const { openActions, openInput, toast } = useActionSheet();
@@ -25,7 +31,7 @@ export function useSleepTimerSheet() {
   );
 
   const open = useCallback(() => {
-    const cur = getSleepTimer();
+    const cur = liveSleepTimer(getSleepTimer());
     const actions: SheetAction[] = [
       {
         label: t('sleep.stopAfter'),
@@ -79,7 +85,7 @@ export function useSleepTimerSheet() {
 
   // Entry for the song menu of the playing song. Built when the menu is opened, so the label shows the state at that moment
   const menuEntry = useCallback((): ExtraAction => {
-    const cur = getSleepTimer();
+    const cur = liveSleepTimer(getSleepTimer());
     const label =
       cur.kind === 'at'
         ? t('sleep.menuLeft', { n: sleepLeftMinutes(cur) })
