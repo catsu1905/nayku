@@ -1003,14 +1003,15 @@ export function HomeScreen() {
   const header = (from: 'up' | 'left') => (
     <>
       <Animated.View entering={enter(0, from)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-        <Text style={[styles.greeting, { color: theme.colors.text }, df]}>{t(greetingKey())}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.greeting, { color: theme.colors.text }, df]}>{t(greetingKey())}</Text>
         {/* Donate: funding progress and statement (Support screen) */}
-        <Pressable onPress={() => push({ type: 'support' })} hitSlop={10} style={({ pressed }) => [styles.donateBtn, { marginRight: 10 }, pressLook(pressed, EDIT_R)]} accessibilityLabel={t('donate.button')}>
+        <Pressable onPress={() => push({ type: 'support' })} hitSlop={10} style={({ pressed }) => [styles.donateBtn, landscape && { width: 38, paddingHorizontal: 0 }, { marginRight: 10 }, pressLook(pressed, EDIT_R)]} accessibilityLabel={t('donate.button')}>
           {({ pressed }) => (
             <>
               <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
               <Ionicons name="cash-outline" size={19} color={theme.colors.text} />
-              <Text style={{ color: theme.colors.text, fontSize: 14, fontWeight: '800' }}>{t('donate.button')}</Text>
+              {/* Landscape: the left pane is narrow, so icon only (the greeting broke into single letters, 04/12) */}
+              {!landscape && <Text style={{ color: theme.colors.text, fontSize: 14, fontWeight: '800' }}>{t('donate.button')}</Text>}
             </>
           )}
         </Pressable>
