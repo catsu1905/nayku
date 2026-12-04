@@ -32,10 +32,12 @@ Work through this list top to bottom. Tick an item only after it was checked on 
 ## 2. Gestures (move to the UI thread)
 
 - [ ] `Slider` (seek bar, volume): PanResponder → pan gesture, grows while dragged, haptic tick at the ends
+      - code done (Opus, 05/12): UI thread, vertical swipes pass through to the player, `DetentSlider` added for stepped values — needs device check
 - [ ] `useDraggable` / `ReorderableScrollView` / `Reorderable`: drag to reorder on the UI thread, auto-scroll, drop spring
 - [ ] `CoverCropper`: pan + pinch on the UI thread, rubber-band at the edges
 - [ ] `VinylPlayer`: record scratch / drag on the UI thread, velocity carried into the spin
 - [ ] `QueueSheet`, `ActionSheet`: drag to dismiss by distance **or** velocity, rubber-band upwards
+      - both already dismiss by distance or velocity with rubber-band; ActionSheet now closes with the finger's speed and an ease-out curve (Opus, 05/12) — needs device check
 - [ ] `Stretchy` headers and Home scroll: check they read scroll on the UI thread
 
 ## 3. Transitions

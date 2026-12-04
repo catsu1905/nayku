@@ -47,16 +47,22 @@ export type SheetAction = {
 // Giữ tương thích với chỗ cũ truyền thêm lựa chọn riêng (ví dụ "Xoá khỏi playlist")
 export type ExtraAction = { label: string; run: () => void; destructive?: boolean; icon?: IconName; on?: boolean };
 type Header = { title: string; subtitle?: string; thumb?: string; icon?: IconName; round?: boolean };
+// Free-form body for sheets that are not a list of rows (e.g. the sound sheet). Render a component that reads its own
+// state with hooks: the sheet does not redraw when that state changes. colors follow the sheet (dark glass inside the player)
+export type SheetColors = ReturnType<typeof useTheme>['theme']['colors'];
+export type CustomBody = (o: { close: () => void; colors: SheetColors; dark: boolean }) => React.ReactNode;
 
 type Content =
   | { kind: 'song'; track: Track; extra: ExtraAction[] }
   | { kind: 'actions'; header: Header; actions: SheetAction[] }
+  | { kind: 'custom'; header: Header; body: CustomBody }
   | { kind: 'playlists'; track: Track }
   | { kind: 'input'; title: string; initial: string; placeholder: string; submit: string; onSubmit: (v: string) => void; numeric?: boolean };
 
 type Ctx = {
   openSong: (track: Track, extra?: ExtraAction[]) => void;
   openActions: (header: Header, actions: SheetAction[]) => void;
+  openCustom: (header: Header, body: CustomBody) => void;
   openInput: (o: { title: string; initial?: string; placeholder?: string; submit?: string; onSubmit: (v: string) => void; numeric?: boolean }) => void;
   toast: (msg: string) => void;
 };
@@ -122,12 +128,23 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     setContent(null);
     setBusyArtist(false);
   }, []);
-  const close = useCallback(() => {
-    setShown(false);
-    y.value = withTiming(cardH.value + 60, { duration: 240, easing: Easing.in(Easing.cubic) }, (done) => {
-      if (done) scheduleOnRN(unmount);
-    });
-  }, [y, cardH, unmount]);
+  // Close: from a button, a quick ease-out slide (iOS sheet curve); from a swipe, a spring that keeps the finger's speed
+  const dismiss = useCallback(
+    (velocity: number) => {
+      setShown(false);
+      const to = cardH.value + 60;
+      const done = (finished?: boolean) => {
+        'worklet';
+        if (finished) scheduleOnRN(unmount);
+      };
+      y.value =
+        velocity > 0
+          ? withSpring(to, { duration: 300, dampingRatio: 1, velocity, overshootClamping: true }, done)
+          : withTiming(to, { duration: 220, easing: Easing.bezier(0.32, 0.72, 0, 1) }, done);
+    },
+    [y, cardH, unmount]
+  );
+  const close = useCallback(() => dismiss(0), [dismiss]);
 
   // Card vừa đo xong chiều cao lần đầu: trượt lên từ đáy
   const onCardLayout = (h: number) => {
@@ -266,6 +283,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     () => ({
       openSong: (track, extra = []) => present({ kind: 'song', track, extra }),
       openActions: (header, actions) => present({ kind: 'actions', header, actions }),
+      openCustom: (header, body) => present({ kind: 'custom', header, body }),
       openInput: (o) =>
         present({
           kind: 'input',
@@ -288,8 +306,8 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   };
   const onDeactivate = (e: { translationY: number; velocityY: number }) => {
     'worklet';
-    if (e.translationY > 90 || e.velocityY > 900) scheduleOnRN(close);
-    else y.value = withSpring(0, SPRING);
+    if (e.translationY > 90 || e.velocityY > 900) scheduleOnRN(dismiss, Math.max(0, e.velocityY));
+    else y.value = withSpring(0, { ...SPRING, velocity: e.velocityY });
   };
   const drag = usePanGesture({ activeOffsetY: 8, failOffsetX: [-20, 20], onUpdate, onDeactivate });
 
@@ -301,11 +319,12 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   // ---- Vẽ
   const headerOf = (c: Content): Header | null => {
     if (c.kind === 'song') return { title: c.track.title, subtitle: c.track.artist, thumb: c.track.thumb };
-    if (c.kind === 'actions') return c.header;
+    if (c.kind === 'actions' || c.kind === 'custom') return c.header;
     return null;
   };
 
   const renderBody = (c: Content) => {
+    if (c.kind === 'custom') return c.body({ close, colors, dark });
     if (c.kind === 'song' || c.kind === 'actions') {
       const actions = c.kind === 'song' ? songActions(c.track, c.extra) : c.actions;
       return actions.map((a, i) => <ActionRow key={`${i}:${a.label}`} a={a} colors={colors} onClose={close} />);

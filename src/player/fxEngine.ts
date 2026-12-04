@@ -46,7 +46,8 @@ let mode: FxMode = 'off';
 const modeListeners = new Set<() => void>();
 AsyncStorage.getItem(MODE_KEY)
   .then((v) => {
-    if (v === '8d' || v === 'hall') {
+    // 'hall' was taken out of the sound sheet (05/12, kept in the engine): a saved 'hall' starts as off
+    if (v === '8d') {
       mode = v;
       modeListeners.forEach((l) => l());
     }
