@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
@@ -17,6 +17,7 @@ type Counts = Record<string, Pick<Post, 'likes' | 'liked' | 'comments'>>;
 import { PostComposer } from './PostComposer';
 import { popEdge, popInner, popMode } from '../theme/pop';
 import { solidShadow } from './Glass';
+import { Tap } from './Tap';
 
 type Tab = 'home' | 'reposts' | 'share';
 
@@ -75,7 +76,10 @@ export function ProfileFeed() {
   const tabBtn = (k: Tab, label: string) => {
     const on = tab === k;
     return (
-      <Pressable
+      <Tap
+        kind="button"
+        radius={14}
+        haptic="select"
         key={k}
         onPress={() => setTab(k)}
         style={
@@ -85,7 +89,7 @@ export function ProfileFeed() {
         }
       >
         <Text style={{ color: pop && on ? theme.colors.onAccent : on ? text : textSecondary, fontWeight: on ? '800' : '600', fontSize: 15 }}>{label}</Text>
-      </Pressable>
+      </Tap>
     );
   };
 
@@ -108,7 +112,7 @@ export function ProfileFeed() {
       {tab === 'home' && (
         <View>
           {/* Ô "Có gì mới?": bấm để mở khung soạn bài */}
-          <Pressable onPress={() => setComposing(true)} style={[styles.compose, { borderBottomColor: border }, pop && [styles.popCompose, popInner()]]}>
+          <Tap kind="row" radius={16} onPress={() => setComposing(true)} style={[styles.compose, { borderBottomColor: border }, pop && [styles.popCompose, popInner()]]}>
             <View style={[styles.avatar, { backgroundColor: profile.avatarColor }]}>
               {profile.avatar ? (
                 <Image source={{ uri: profile.avatar }} style={StyleSheet.absoluteFill} />
@@ -123,7 +127,7 @@ export function ProfileFeed() {
             <View style={[styles.postPill, { backgroundColor: pop ? theme.colors.accent : surface }, popEdge(true)]}>
               <Text style={{ color: pop ? theme.colors.onAccent : text, fontWeight: pop ? '900' : '700', fontSize: 13 }}>{t('social.publish')}</Text>
             </View>
-          </Pressable>
+          </Tap>
           {posts.length === 0
             ? empty('chatbubbles-outline', t('social.noPosts'))
             : posts.map((p, i) => <PostCard key={p.id} post={p} showDivider={i < posts.length - 1} />)}

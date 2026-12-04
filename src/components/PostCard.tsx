@@ -16,6 +16,7 @@ import { getPlaylist } from '../data/db';
 import { popInner, popMode, POP_ACCENTS } from '../theme/pop';
 import { isPostRead, markPostRead, usePostRead } from '../data/readPosts';
 import { ActionBox, SquareBox, TicketShell } from './TicketPost';
+import { Tap } from './Tap';
 
 const AVATAR = 38;
 
@@ -196,22 +197,22 @@ export function PostCard({ post, inPopup = false }: { post: Post; showDivider?: 
   return (
     <View>
       {post.repostedBy && !inPopup && (
-        <Pressable onPress={() => !me && openUser(post.repostedBy!.id)} style={styles.repostLine}>
+        <Tap kind="row" radius={10} onPress={() => !me && openUser(post.repostedBy!.id)} style={styles.repostLine}>
           <Ionicons name="repeat" size={14} color={textSecondary} />
           <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, fontWeight: '600' }}>
             {me ? t('community.youReposted') : t('community.xReposted', { name: post.repostedBy.name })}
           </Text>
-        </Pressable>
+        </Tap>
       )}
       <TicketShell torn={torn} onBodyPress={openPost} stubColor={stubColor} stub={stub}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable onPress={() => openUser(post.author?.id)} disabled={!post.author?.id} style={[styles.avatar, { backgroundColor: author.color }]}>
+          <Tap kind="button" radius={AVATAR / 2} onPress={() => openUser(post.author?.id)} disabled={!post.author?.id} style={[styles.avatar, { backgroundColor: author.color }]}>
             {author.avatar ? (
               <Image source={{ uri: author.avatar }} style={StyleSheet.absoluteFill} />
             ) : (
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{author.name.slice(0, 1).toUpperCase()}</Text>
             )}
-          </Pressable>
+          </Tap>
           <Text numberOfLines={1} onPress={post.author?.id ? () => openUser(post.author?.id) : undefined} style={{ color: text, fontWeight: '800', fontSize: 15, flexShrink: 1 }}>
             {author.name}
             <Text style={{ color: textSecondary, fontWeight: '500' }}>{author.tag ? ` #${author.tag}` : ''}</Text>
@@ -219,9 +220,9 @@ export function PostCard({ post, inPopup = false }: { post: Post; showDivider?: 
           <Text style={{ color: textSecondary, fontSize: 13 }}>· {timeAgo(post.createdAt, theme.language)}</Text>
           <View style={{ flex: 1 }} />
           {mine && (
-            <Pressable onPress={menu} hitSlop={10}>
+            <Tap kind="button" radius={12} onPress={menu} hitSlop={10}>
               <Ionicons name="ellipsis-horizontal" size={18} color={textSecondary} />
-            </Pressable>
+            </Tap>
           )}
         </View>
         {!!post.text && <Text style={{ color: text, fontSize: 15, lineHeight: 21, marginTop: 8 }}>{post.text}</Text>}

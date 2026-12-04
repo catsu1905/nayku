@@ -12,6 +12,7 @@ import { QueueItem, usePlayerPick } from '../player/PlayerProvider';
 import { Cover } from './Cover';
 import { Reorderable } from './Reorderable';
 import { ReorderableScrollView } from './ReorderableScrollView';
+import { Tap } from './Tap';
 
 // Colours: white on dark glass normally; in Pop the sheet is a flat outlined card in the theme's card colour,
 // so text follows the theme (set on every render of the sheet)
@@ -258,20 +259,20 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
               estimatedHeight={ROW_H}
               renderItem={({ item }) => (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Pressable style={{ flex: 1 }} onPress={() => jumpTo(item.qid)}>
+                  <Tap kind="row" radius={12} style={{ flex: 1 }} onPress={() => jumpTo(item.qid)}>
                     {row(item, false)}
-                  </Pressable>
-                  <Pressable onPress={() => removeFromQueue(item.qid)} hitSlop={10} style={{ padding: 6 }}>
+                  </Tap>
+                  <Tap kind="button" radius={16} onPress={() => removeFromQueue(item.qid)} hitSlop={10} style={{ padding: 6 }}>
                     <Ionicons name="close" size={20} color={SOFT} />
-                  </Pressable>
+                  </Tap>
                 </View>
               )}
             />
           )}
           {glass && allNext > upNext.length && (
-            <Pressable onPress={() => setLimit((l) => l + PAGE)} style={{ paddingVertical: 12, alignItems: 'center' }}>
+            <Tap kind="row" radius={12} onPress={() => setLimit((l) => l + PAGE)} style={{ paddingVertical: 12, alignItems: 'center' }}>
               <Text style={{ color: SOFT, fontSize: 14, fontWeight: '700' }}>{t('queue.more', { n: allNext - upNext.length })}</Text>
-            </Pressable>
+            </Tap>
           )}
           {radioLoading && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>

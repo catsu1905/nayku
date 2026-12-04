@@ -23,6 +23,7 @@ import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
 import RAnimated, { Easing as REasing, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { PlayPauseGlyph, SkipGlyph, useBounce } from '../components/PlayerIcons';
+import { Tap } from '../components/Tap';
 import { VectorIcon, type VectorOp } from '../components/VectorIcon';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useScreenSize } from '../components/ScreenSize';
@@ -340,31 +341,31 @@ function VinylNowPlaying({ onClose }: { onClose: () => void }) {
   const volume = useMemo(() => <VolumeBar vertical />, []);
   const likeNode = useMemo(
     () => (
-      <Pressable onPress={() => track.id !== 'none' && toggleLike(track.id)} hitSlop={6} style={V_ICON}>
+      <Tap kind="button" radius={20} haptic="light" onPress={() => track.id !== 'none' && toggleLike(track.id)} hitSlop={6} style={V_ICON}>
         <LikePop on={isLiked} color={ON}>
           <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={22} color={isLiked ? ON : '#FFFFFF'} />
         </LikePop>
-      </Pressable>
+      </Tap>
     ),
     [isLiked, track.id, toggleLike, theme.colors.accent] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const fxNode = useMemo(
     () => (
-      <Pressable onPress={pickFx} hitSlop={10} style={styles.sideBtn}>
+      <Tap kind="button" radius={20} onPress={pickFx} hitSlop={10} style={styles.sideBtn}>
         <Ionicons name={fxOn ? 'headset' : 'headset-outline'} size={22} color={fxOn ? ON : SOFT} />
-      </Pressable>
+      </Tap>
     ),
     [fxOn, pickFx, theme.colors.accent] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const icons = useMemo(
     () => (
       <>
-        <Pressable onPress={() => setShowLyrics((v) => !v)} hitSlop={6} style={V_ICON}>
+        <Tap kind="button" radius={20} haptic="select" onPress={() => setShowLyrics((v) => !v)} hitSlop={6} style={V_ICON}>
           <LyricsIcon on={showLyrics} />
-        </Pressable>
-        <Pressable onPress={() => setQueueOpen(true)} hitSlop={6} style={V_ICON}>
+        </Tap>
+        <Tap kind="button" radius={20} onPress={() => setQueueOpen(true)} hitSlop={6} style={V_ICON}>
           <QueueIcon />
-        </Pressable>
+        </Tap>
         <CtlBtn onPress={toggleShuffle} style={V_ICON}>
           <Ionicons name="shuffle" size={ICON} color={shuffle ? ON : SOFT} />
         </CtlBtn>
@@ -447,9 +448,9 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     );
   };
   const FxButton = (
-    <Pressable onPress={pickFx} hitSlop={10} style={styles.sideBtn}>
+    <Tap kind="button" radius={20} onPress={pickFx} hitSlop={10} style={styles.sideBtn}>
       <Ionicons name={fxOn ? 'headset' : 'headset-outline'} size={22} color={fxOn ? ON : SOFT} />
-    </Pressable>
+    </Tap>
   );
   const pad = useContentInsets();
   const songMenu = useSongMenu();
@@ -634,16 +635,16 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
 
   // Kiểu Spotify: đã thích = vòng tròn xanh có dấu tích, chưa thích = vòng tròn viền có dấu cộng
   const SaveButton = (
-    <Pressable onPress={() => track.id !== 'none' && toggleLike(track.id)} hitSlop={10} style={styles.flatBtn}>
+    <Tap kind="button" radius={20} haptic="light" onPress={() => track.id !== 'none' && toggleLike(track.id)} hitSlop={10} style={styles.flatBtn}>
       <LikePop on={isLiked} color={ON}>
         <Ionicons name={isLiked ? 'checkmark-circle' : 'add-circle-outline'} size={30} color={isLiked ? ON : FG} />
       </LikePop>
-    </Pressable>
+    </Tap>
   );
   const MoreButtonFlat = (
-    <Pressable onPress={() => track.id !== 'none' && songMenu(track)} hitSlop={10} style={styles.flatBtn}>
+    <Tap kind="button" radius={20} onPress={() => track.id !== 'none' && songMenu(track)} hitSlop={10} style={styles.flatBtn}>
       <Ionicons name="ellipsis-horizontal" size={24} color={FG} />
-    </Pressable>
+    </Tap>
   );
 
   // Nền kiểu Apple Music: màu của ảnh bìa nhoè thành những mảng màu lớn, chậm rãi trôi xoay.
@@ -763,13 +764,13 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
         <Ionicons name="volume-low" size={18} color={SOFT} />
         {/* Lời | chế độ âm thanh | hàng chờ: ba ô cùng cỡ, cách đều nhau */}
         <View style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
-          <Pressable onPress={() => setLandLyrics((v) => !v)} hitSlop={8} style={styles.sideBtn}>
+          <Tap kind="button" radius={20} haptic="select" onPress={() => setLandLyrics((v) => !v)} hitSlop={8} style={styles.sideBtn}>
             <LyricsIcon on={landLyrics} />
-          </Pressable>
+          </Tap>
           {FxButton}
-          <Pressable onPress={() => setQueueOpen(true)} hitSlop={8} style={styles.sideBtn}>
+          <Tap kind="button" radius={20} onPress={() => setQueueOpen(true)} hitSlop={8} style={styles.sideBtn}>
             <QueueIcon size={26} />
-          </Pressable>
+          </Tap>
         </View>
       </View>
     );
@@ -887,14 +888,14 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           thẳng dưới nút lùi, nút hàng chờ thẳng dưới nút tới, đối xứng hai bên nút phát */}
       <View style={[styles.spotRow, { marginTop: 14 }]}>
         <View style={styles.sideBtn} />
-        <Pressable onPress={() => setShowLyrics((v) => !v)} hitSlop={10} style={styles.skipSlot}>
+        <Tap kind="button" radius={20} haptic="select" onPress={() => setShowLyrics((v) => !v)} hitSlop={10} style={styles.skipSlot}>
           <LyricsIcon on={showLyrics} />
-        </Pressable>
+        </Tap>
         {/* Chế độ âm thanh: giữa nút lời và nút hàng chờ, thẳng dưới nút phát */}
         <View style={{ width: PLAY, alignItems: 'center' }}>{FxButton}</View>
-        <Pressable onPress={() => setQueueOpen(true)} hitSlop={10} style={styles.skipSlot}>
+        <Tap kind="button" radius={20} onPress={() => setQueueOpen(true)} hitSlop={10} style={styles.skipSlot}>
           <QueueIcon />
-        </Pressable>
+        </Tap>
         <View style={styles.sideBtn} />
       </View>
     </>
@@ -1115,9 +1116,9 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
             pointerEvents={showLyrics ? 'box-none' : 'none'}
             style={[{ position: 'absolute', right: pad.right + 18, bottom: bodyH + 4, flexDirection: 'row', gap: 18, alignItems: 'center' }, lyricBtnsStyle]}
           >
-            <Pressable onPress={() => setFull((f) => !f)} hitSlop={10}>
+            <Tap kind="button" radius={20} onPress={() => setFull((f) => !f)} hitSlop={10}>
               <Ionicons name={full ? 'contract-outline' : 'expand-outline'} size={22} color={FG} />
-            </Pressable>
+            </Tap>
           </RAnimated.View>
         )}
       </View>

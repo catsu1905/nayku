@@ -23,6 +23,7 @@ import { GlassFill } from './Glass';
 import { playerProgress } from './PlayerTransition';
 const ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
 import { openComposer } from './PostComposer';
+import { Tap } from './Tap';
 
 // Bảng thao tác của app (thay cho action sheet / hộp thoại của iOS):
 //  - nút ... của bài hát: chia sẻ, thêm vào Thư viện, thêm vào playlist, phát tiếp, thêm vào hàng chờ, tải về, xem nghệ sĩ
@@ -326,17 +327,19 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         });
       return (
         <>
-          <Pressable onPress={create} style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: border }]}>
+          <Tap kind="row" radius={12} onPress={create} style={styles.listRow}>
             <View style={[styles.listThumb, { backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }]}>
               <Ionicons name="add" size={28} color={theme.colors.onAccent} />
             </View>
             <Text style={[styles.rowLabel, { color: text }]}>{t('sheet.newPlaylist')}</Text>
-          </Pressable>
+          </Tap>
           <ScrollView style={{ maxHeight: landscape ? bodyMax : winH * 0.45 }} bounces={false} showsVerticalScrollIndicator={false}>
             {lists.map((p) => {
               const has = playlistHas(p.id, track.id);
               return (
-                <Pressable
+                <Tap
+                  kind="row"
+                  radius={12}
                   key={p.id}
                   onPress={() => {
                     close();
@@ -344,7 +347,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
                     addToPlaylist(p.id, track);
                     toast(t('toast.added', { name: p.title }));
                   }}
-                  style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: border }]}
+                  style={styles.listRow}
                 >
                   <Thumb uri={p.thumb} icon="musical-notes" size={48} colors={colors} />
                   <View style={{ flex: 1 }}>
@@ -352,7 +355,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
                     <Text style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>{t('sheet.songsCount', { n: p.count })}</Text>
                   </View>
                   {has && <Ionicons name="checkmark-circle" size={24} color={accentText} />}
-                </Pressable>
+                </Tap>
               );
             })}
           </ScrollView>
@@ -366,9 +369,9 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   const titleBar = (title: string, back?: () => void) => (
     <View style={styles.titleBar}>
       {back ? (
-        <Pressable onPress={back} hitSlop={12} style={{ width: 32 }}>
+        <Tap kind="button" radius={16} onPress={back} hitSlop={12} style={{ width: 32 }}>
           <Ionicons name="chevron-back" size={24} color={text} />
-        </Pressable>
+        </Tap>
       ) : (
         <View style={{ width: 32 }} />
       )}
@@ -493,7 +496,10 @@ function ChipsRow({ a, colors }: { a: SheetAction; colors: Colors }) {
         {chips.map((c, i) => {
           const on = i === sel;
           return (
-            <Pressable
+            <Tap
+              kind="button"
+              radius={16}
+              haptic="select"
               key={c.label}
               onPress={() => {
                 setSel(i);
@@ -502,7 +508,7 @@ function ChipsRow({ a, colors }: { a: SheetAction; colors: Colors }) {
               style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: on ? colors.accent : colors.surface }}
             >
               <Text style={{ color: on ? colors.onAccent : colors.text, fontWeight: '700', fontSize: 13 }}>{c.label}</Text>
-            </Pressable>
+            </Tap>
           );
         })}
       </View>
@@ -514,13 +520,16 @@ function ActionRow({ a, colors, onClose }: { a: SheetAction; colors: Colors; onC
   if (a.chips) return <ChipsRow a={a} colors={colors} />;
   const color = a.destructive ? DANGER : colors.text;
   return (
-    <Pressable
+    <Tap
+      kind="row"
+      radius={12}
+      haptic={a.destructive ? 'medium' : false}
       onPress={() => {
         if (a.busy) return;
         if (!a.keepOpen) onClose();
         a.run();
       }}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.border }]}
+      style={styles.row}
     >
       <View style={styles.rowIcon}>
         {a.busy ? (
@@ -530,7 +539,7 @@ function ActionRow({ a, colors, onClose }: { a: SheetAction; colors: Colors; onC
         )}
       </View>
       <Text numberOfLines={1} style={[styles.rowLabel, { color }]}>{a.label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -566,12 +575,12 @@ function InputBody({ c, onDone, colors, cancel }: { c: Extract<Content, { kind: 
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.border }]}
       />
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-        <Pressable onPress={onDone} style={[styles.btn, { backgroundColor: colors.border }]}>
+        <Tap kind="button" radius={24} onPress={onDone} style={[styles.btn, { backgroundColor: colors.border }]}>
           <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{cancel}</Text>
-        </Pressable>
-        <Pressable onPress={submit} style={[styles.btn, { backgroundColor: colors.accent }]}>
+        </Tap>
+        <Tap kind="button" radius={24} onPress={submit} style={[styles.btn, { backgroundColor: colors.accent }]}>
           <Text style={{ color: colors.onAccent, fontSize: 16, fontWeight: '800' }}>{c.submit}</Text>
-        </Pressable>
+        </Tap>
       </View>
     </View>
   );

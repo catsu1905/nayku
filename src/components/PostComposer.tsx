@@ -13,6 +13,7 @@ import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import type { Track } from '../data/mock';
 import { AttachmentCard, AttachThumb } from './PostCard';
 import { popEdge } from '../theme/pop';
+import { Tap } from './Tap';
 
 // Ô soạn bài mới cho tab Trang chủ của Profile:
 //  - chữ thuần, tối đa 500 ký tự (không đăng ảnh để bảng tin gọn, đỡ rối)
@@ -87,16 +88,16 @@ export function PostComposer({ visible, onClose, initial }: { visible: boolean; 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: bg }}>
         {/* Thanh trên: Huỷ | Bài mới | Đăng */}
         <View style={[styles.top, { borderBottomColor: border, paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 10 }]}>
-          <Pressable onPress={picking ? () => setPicking(false) : onClose} hitSlop={10}>
+          <Tap kind="button" radius={12} onPress={picking ? () => setPicking(false) : onClose} hitSlop={10}>
             <Text style={{ color: text, fontSize: 16 }}>{picking ? t('social.back') : t('common.cancel')}</Text>
-          </Pressable>
+          </Tap>
           <Text style={{ color: text, fontSize: 16, fontWeight: '800' }}>{picking ? t('social.attachTitle') : t('social.newPost')}</Text>
           {picking ? (
             <View style={{ width: 50 }} />
           ) : (
-            <Pressable onPress={post} disabled={!canPost} style={[styles.postBtn, { backgroundColor: accent, opacity: canPost ? 1 : 0.35 }]}>
+            <Tap kind="button" radius={16} haptic="light" onPress={post} disabled={!canPost} style={[styles.postBtn, { backgroundColor: accent, opacity: canPost ? 1 : 0.35 }]}>
               <Text style={{ color: onAccent, fontWeight: '800' }}>{t('social.publish')}</Text>
-            </Pressable>
+            </Tap>
           )}
         </View>
 
@@ -137,10 +138,10 @@ export function PostComposer({ visible, onClose, initial }: { visible: boolean; 
                     <AttachmentCard a={attach} onRemove={() => setAttach(undefined)} />
                   </View>
                 ) : (
-                  <Pressable onPress={() => setPicking(true)} style={[styles.attachBtn, { backgroundColor: surface }]}>
+                  <Tap kind="button" radius={16} onPress={() => setPicking(true)} style={[styles.attachBtn, { backgroundColor: surface }]}>
                     <Ionicons name="musical-notes" size={16} color={text} />
                     <Text style={{ color: text, fontWeight: '600' }}>{t('social.attach')}</Text>
-                  </Pressable>
+                  </Tap>
                 )}
               </View>
             </View>
@@ -223,7 +224,7 @@ function AttachPicker({ onPick }: { onPick: (a: Attachment) => void }) {
   }, [query, tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const row = (a: Attachment, key: string) => (
-    <Pressable key={key} onPress={() => onPick(a)} style={styles.row}>
+    <Tap kind="row" radius={12} key={key} onPress={() => onPick(a)} style={styles.row}>
       <AttachThumb a={a} size={46} />
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ color: text, fontSize: 15, fontWeight: '600' }}>{a.title}</Text>
@@ -233,7 +234,7 @@ function AttachPicker({ onPick }: { onPick: (a: Attachment) => void }) {
         </Text>
       </View>
       <Ionicons name="add-circle-outline" size={22} color={accentText} />
-    </Pressable>
+    </Tap>
   );
   const section = (title: string) => <Text style={[styles.section, { color: text }]}>{title}</Text>;
 

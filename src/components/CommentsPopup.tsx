@@ -13,6 +13,7 @@ import { Post, timeAgo } from '../data/social';
 import { useProfile } from '../data/profile';
 import { popMode, POP_ACCENTS } from '../theme/pop';
 import { SquareBox } from './TicketPost';
+import { Tap } from './Tap';
 
 const EASE = Easing.bezier(0.23, 1, 0.32, 1);
 
@@ -138,9 +139,9 @@ export function CommentsPopup({ post, postMine, card, onClose, onOpenUser }: {
                 }
               }}
             >
-              <Pressable onPress={close} style={{ paddingVertical: 10 }}>
+              <Tap kind="button" radius={12} onPress={close} style={{ paddingVertical: 10 }}>
                 <Text style={{ color: '#fff', textAlign: 'center', fontSize: 13, fontWeight: '700', opacity: 0.9 }}>{t('community.tapOutside')}</Text>
-              </Pressable>
+              </Tap>
               <View style={{ width: colW, alignSelf: 'center' }}>
                 {kb ? (
                   // Keyboard up: the post as one line. Tap it to put the keyboard away and see the whole post again
@@ -170,13 +171,13 @@ export function CommentsPopup({ post, postMine, card, onClose, onOpenUser }: {
                     const canDelete = !!me && (c.userId === me.id || postMine);
                     return (
                       <View key={c.id} style={styles.row}>
-                        <Pressable onPress={() => c.userId !== me?.id && onOpenUser?.(c.userId)} style={[styles.avatar, { backgroundColor: c.author.color }, pop && { borderWidth: 2, borderColor: popMode.ink }]}>
+                        <Tap kind="button" radius={16} onPress={() => c.userId !== me?.id && onOpenUser?.(c.userId)} style={[styles.avatar, { backgroundColor: c.author.color }, pop && { borderWidth: 2, borderColor: popMode.ink }]}>
                           {c.author.avatar ? (
                             <Image source={{ uri: c.author.avatar }} style={StyleSheet.absoluteFill} />
                           ) : (
                             <Text style={{ color: '#fff', fontWeight: '800' }}>{c.author.name.slice(0, 1).toUpperCase()}</Text>
                           )}
-                        </Pressable>
+                        </Tap>
                         <View style={[styles.bubble, edge, { backgroundColor: bubbleFill }]}>
                           <View style={{ flex: 1 }}>
                             <Text numberOfLines={1} style={{ color: text, fontWeight: '800', fontSize: 14 }}>
@@ -186,9 +187,9 @@ export function CommentsPopup({ post, postMine, card, onClose, onOpenUser }: {
                             <Text style={{ color: text, fontSize: 15, lineHeight: 20, marginTop: 2 }}>{c.text}</Text>
                           </View>
                           {canDelete && (
-                            <Pressable onPress={() => remove(c)} hitSlop={10} style={{ paddingTop: 2 }}>
+                            <Tap kind="button" radius={12} onPress={() => remove(c)} hitSlop={10} style={{ paddingTop: 2 }}>
                               <Ionicons name="trash-outline" size={17} color={textSecondary} />
-                            </Pressable>
+                            </Tap>
                           )}
                         </View>
                       </View>

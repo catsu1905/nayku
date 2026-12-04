@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { GlassFill } from './Glass';
 import { useT } from '../i18n';
+import { Tap } from './Tap';
 
 const USE_NATIVE = Platform.OS !== 'web';
 const NAME_MAX = 30;
@@ -121,12 +122,12 @@ export function ProfileEditSheet({
           </View>
 
           <View style={styles.actions}>
-            <Pressable onPress={onClose} hitSlop={8} style={styles.btn}>
+            <Tap kind="button" radius={20} onPress={onClose} hitSlop={8} style={styles.btn}>
               <Text style={{ color: textSecondary, fontSize: 15, fontWeight: '700' }}>{t('common.cancel')}</Text>
-            </Pressable>
-            <Pressable onPress={save} disabled={!canSave} style={[styles.btn, styles.saveBtn, { backgroundColor: accent, opacity: canSave ? 1 : 0.4 }]}>
+            </Tap>
+            <Tap kind="button" radius={20} onPress={save} disabled={!canSave} style={[styles.btn, styles.saveBtn, { backgroundColor: accent, opacity: canSave ? 1 : 0.4 }]}>
               <Text style={{ color: onAccent, fontSize: 15, fontWeight: '800' }}>{t('profile.save')}</Text>
-            </Pressable>
+            </Tap>
           </View>
         </Animated.View>
       </KeyboardAvoidingView>
