@@ -492,7 +492,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     const note = (msg: string) => log('music', `thanh thời gian đĩa than: ${msg}`);
     const drop = () => {
       hold(-1);
-      log('music', 'thanh thời gian đĩa than: cử chỉ tua bị huỷ (không tua)');
+      log('music', 'thanh thời gian đĩa than: cử chỉ tua bị huỷ hoặc tay rời khỏi cung (không tua)');
     };
     const local = (x: number, y: number, k: number) => {
       'worklet';
@@ -519,6 +519,16 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
         scheduleOnRN(note, 'bắt đầu kéo');
       }
       if (!dragSV.value) return;
+      // The finger has left the arc (more than 60px off it): this is a swipe, not a seek. Drop the scrub so lifting the
+      // finger does not seek. Log 04/12 14:36 (OnePlus): touched the bar at 31% while swiping the player down, the angle
+      // clamped to 0 and the song jumped back to 0:00, which users read as "the song restarts after a pause"
+      const l = local(x, y, lp.value);
+      if (Math.abs(Math.hypot(l.lx, l.ly) - r) > 60) {
+        scrubSV.value = -1;
+        dragSV.value = 0;
+        scheduleOnRN(drop);
+        return;
+      }
       const v = at(x, y, lp.value);
       scrubSV.value = v;
       posSV.value = v;
