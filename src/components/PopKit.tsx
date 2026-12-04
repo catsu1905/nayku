@@ -59,6 +59,7 @@ export function PopButton({
   label,
   fill,
   onPress,
+  onLongPress,
   height = 40,
   square = false,
   disabled,
@@ -71,6 +72,7 @@ export function PopButton({
   label?: string;
   fill?: string;
   onPress?: () => void;
+  onLongPress?: () => void; // used by the reaction tiles (long-press opens the emoji picker)
   height?: number;
   square?: boolean;
   disabled?: boolean;
@@ -92,6 +94,8 @@ export function PopButton({
       disabled={disabled}
       hitSlop={8}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={300}
       style={({ pressed }) => [
         {
           height,
