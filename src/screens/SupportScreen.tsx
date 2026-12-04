@@ -198,12 +198,9 @@ export function SupportScreen() {
                   )}
                 </>
               )}
+              {/* Showing the cached copy but the refresh failed */}
+              {failed && <Row title={t('donate.retry')} onPress={load} right={<Ionicons name="refresh" size={18} color={textSecondary} />} />}
             </Group>
-            {failed && (
-              <Group label={t('donate.statement')} color={GROUP_COLORS.mint} style={{ marginTop: 14 }}>
-                <Row first title={t('donate.retry')} onPress={load} right={<Ionicons name="refresh" size={18} color={textSecondary} />} />
-              </Group>
-            )}
           </>
         )}
 

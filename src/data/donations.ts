@@ -1,6 +1,6 @@
 // Funding progress + public donation statement (04/12). Read-only: the app never writes to these tables
 // (supabase/014_donations.sql; rows are added by the admin).
-import { kvGet, kvSet } from './db';
+import { cacheGet, cacheSet } from './db';
 
 const sb = () => (require('../backend/supabase') as typeof import('../backend/supabase')).supabase;
 
@@ -42,7 +42,7 @@ export interface Funding {
 const CACHE_KEY = 'funding-cache';
 
 export function readFundingCache(): Funding | null {
-  return kvGet<Funding>(CACHE_KEY);
+  return cacheGet<Funding>(CACHE_KEY)?.value ?? null;
 }
 
 const num = (v: unknown): number => Number(v);
@@ -53,6 +53,7 @@ function build(milestones: Milestone[], donations: Donation[]): Funding {
   const byName = new Map<string, TopDonor & { cents: number }>();
   for (const d of donations) {
     const key = d.donorName.trim().toLowerCase();
+    if (key === 'anonymous') continue; // different people: counted in the total and the statement, not ranked as one donor
     const prev = byName.get(key);
     if (prev) prev.cents += Math.round(d.amountUsd * 100);
     else byName.set(key, { name: d.donorName.trim(), totalUsd: 0, cents: Math.round(d.amountUsd * 100) });
@@ -94,6 +95,6 @@ export async function fetchFunding(): Promise<Funding> {
     message: opt(r.message),
   }));
   const funding = build(milestones, donations);
-  kvSet(CACHE_KEY, funding);
+  cacheSet(CACHE_KEY, funding); // cacheSet, not kvSet: only this screen reads it, no need to wake every DB listener
   return funding;
 }
