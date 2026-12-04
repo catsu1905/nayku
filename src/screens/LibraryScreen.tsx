@@ -15,7 +15,7 @@ import { useContentInsets } from '../components/FloatingDock';
 import { LibraryLayout } from '../theme/types';
 import { FollowerStack } from '../components/FollowerStack';
 import { LibraryEntry, useLibrary } from '../data/library';
-import { createPlaylist, getPlaylists } from '../data/db';
+import { createPlaylist, dismissPublicSwitchNotice, getPlaylists, publicSwitchNotice } from '../data/db';
 import { SmartImage } from '../components/Cover';
 import { useNav } from '../nav/Nav';
 import { checkNameTag, ensureCoverTone, ImageSlot, PickedImage, pickProfileImage, removeProfileImage, saveCroppedCover, updateProfile, useProfile } from '../data/profile';
@@ -27,14 +27,14 @@ import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
 import { ProfileFeed } from '../components/ProfileFeed';
 import { StretchyBg } from '../components/Stretchy';
-import Animated, { FadeInDown, useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
 import { useDockCollapse } from '../components/dockCollapse';
 import { useRenderProbe } from '../components/JankMonitor';
 import { GlassFill, glassShadow, pressLook, solidShadow, squareRadius } from '../components/Glass';
 import { useDisplayFont } from '../theme/fonts';
 import { POP_ACCENTS, popEdge, popMode, popRow, popThumb } from '../theme/pop';
-import { PopButton, PopInput } from '../components/PopKit';
+import { PopButton, PopCard, PopInput } from '../components/PopKit';
 import { CreateRoomPopup } from '../components/CreateRoomPopup';
 import { currentAccount } from '../data/auth';
 
@@ -139,6 +139,7 @@ export function LibraryScreen() {
   const actions = useActionSheet();
   const [searchOpen, setSearchOpen] = useState(false);
   const [roomOpen, setRoomOpen] = useState(false);
+  const [publicNote, setPublicNote] = useState(() => publicSwitchNotice());
   const [query, setQuery] = useState('');
 
   const layout = theme.library.layout;
@@ -428,6 +429,27 @@ export function LibraryScreen() {
           />
           <PopButton square height={40} onPress={cycleLayout} accessibilityLabel="layout" icon={<Ionicons name={LAYOUT_ICON[layout]} size={20} color={text} />} />
         </View>
+        {/* One-time note: playlists became public by default (04/12) */}
+        {publicNote > 0 && (
+          <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(150)} style={{ paddingHorizontal: H_PAD, marginTop: 12 }}>
+            <PopCard radius={18} fill={POP_ACCENTS.sky} innerStyle={{ padding: 12, gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="earth" size={18} color={popMode.on ? '#111111' : text} />
+                <Text style={{ flex: 1, color: popMode.on ? '#111111' : text, fontSize: 14.5, fontWeight: '900' }}>{t('lib.publicNote.title')}</Text>
+              </View>
+              <Text style={{ color: popMode.on ? '#222222' : textSecondary, fontSize: 13, lineHeight: 18 }}>{t('lib.publicNote.body', { n: publicNote })}</Text>
+              <PopButton
+                height={38}
+                label={t('lib.publicNote.ok')}
+                style={{ alignSelf: 'flex-end' }}
+                onPress={() => {
+                  dismissPublicSwitchNotice();
+                  setPublicNote(0);
+                }}
+              />
+            </PopCard>
+          </Animated.View>
+        )}
         {/* Music room: online and signed in only */}
         {!offlineNow && !!currentAccount() && (
           <Animated.View entering={FadeInDown.duration(220)} style={{ paddingHorizontal: H_PAD, marginTop: 12 }}>

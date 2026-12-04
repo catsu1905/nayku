@@ -42,6 +42,7 @@ const enabled = Platform.OS !== 'web';
 type DB = import('expo-sqlite').SQLiteDatabase;
 let db: DB | null = null;
 
+const PUBLIC_DEFAULT_KEY = 'playlists:publicDefault';
 function open(): DB | null {
   if (!enabled) return null;
   if (db) return db;
@@ -61,7 +62,7 @@ function open(): DB | null {
     CREATE INDEX IF NOT EXISTS idx_history_time ON play_history (played_at DESC);
     CREATE TABLE IF NOT EXISTS liked (track_id TEXT PRIMARY KEY, liked_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS playlists (
-      id TEXT PRIMARY KEY, title TEXT NOT NULL, is_public INTEGER NOT NULL DEFAULT 0,
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, is_public INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS playlist_tracks (
@@ -85,7 +86,23 @@ function open(): DB | null {
   try {
     db.execSync('ALTER TABLE play_history ADD COLUMN secs REAL');
   } catch {}
+  // 04/12: playlists are public by default (Tyson's call). Once per phone, the playlists made before that become public
+  // too; the Library shows a one-time note saying so and how to make one private again (playlist › ⋯ › Make private).
+  try {
+    if (!db.getFirstSync('SELECT 1 FROM kv WHERE key = ?', [PUBLIC_DEFAULT_KEY])) {
+      const r = db.runSync('UPDATE playlists SET is_public = 1 WHERE is_public = 0');
+      db.runSync('INSERT OR REPLACE INTO kv (key, value, at) VALUES (?, ?, ?)', [PUBLIC_DEFAULT_KEY, JSON.stringify({ notice: r.changes }), Date.now()]);
+    }
+  } catch {}
   return db;
+}
+
+// How many playlists became public in the one-time switch, until the user closes the note (0 = no note)
+export function publicSwitchNotice(): number {
+  return cacheGet<{ notice: number }>(PUBLIC_DEFAULT_KEY)?.value?.notice ?? 0;
+}
+export function dismissPublicSwitchNotice() {
+  kvSet(PUBLIC_DEFAULT_KEY, { notice: 0 });
 }
 
 // ---- Báo cho màn hình biết dữ liệu vừa đổi (Home, Library tự tải lại)
@@ -325,7 +342,7 @@ export function getPlaylist(id: string): LocalPlaylist | null {
 export function createPlaylist(title: string): string {
   const id = newId();
   const now = Date.now();
-  safe(undefined, (d) => d.runSync('INSERT INTO playlists (id, title, is_public, created_at, updated_at) VALUES (?, ?, 0, ?, ?)', [id, title.trim() || 'Playlist mới', now, now]));
+  safe(undefined, (d) => d.runSync('INSERT INTO playlists (id, title, is_public, created_at, updated_at) VALUES (?, ?, 1, ?, ?)', [id, title.trim() || 'Playlist mới', now, now]));
   changed();
   return id;
 }
