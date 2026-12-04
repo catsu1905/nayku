@@ -12,7 +12,7 @@ import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, Styl
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import * as Clipboard from 'expo-clipboard';
+import { requireOptionalNativeModule } from 'expo';
 import * as Haptics from 'expo-haptics';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
@@ -36,8 +36,13 @@ export const colorFor = (s: string) => {
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 };
 
+// expo-clipboard is native and only exists from the build after 04/12. Builds before that get this code by OTA, where a
+// top-level import would crash at start-up, so the module is looked up first and loaded only when it is there.
+export const canCopy = () => !!requireOptionalNativeModule('ExpoClipboard');
 export async function copyText(text: string): Promise<boolean> {
+  if (!canCopy()) return false;
   try {
+    const Clipboard = require('expo-clipboard') as typeof import('expo-clipboard');
     await Clipboard.setStringAsync(text);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     return true;
