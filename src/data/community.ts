@@ -179,6 +179,25 @@ export async function findSharedPlaylist(userId: string, localId: string): Promi
   if (error) throw error;
   return (data?.id as string) ?? null;
 }
+// Cover of someone's public copy of a playlist, for a post that attaches it: the post keeps the poster's own
+// cover path, which is a file on their phone and can't load anywhere else. Cached per playlist; null = none
+const coverCache = new Map<string, Promise<string | null>>();
+export function sharedPlaylistCover(userId: string, localId: string): Promise<string | null> {
+  const key = `${userId}|${localId}`;
+  let p = coverCache.get(key);
+  if (!p) {
+    p = Promise.resolve(
+      sb().from('shared_playlists').select('cover_url, first:tracks->0->>thumb').eq('user_id', userId).eq('local_id', localId).maybeSingle(),
+    ).then(({ data, error }) => {
+      if (error) throw error;
+      const d = data as { cover_url?: string | null; first?: string | null } | null;
+      return d?.cover_url || d?.first || null;
+    });
+    p.catch(() => coverCache.delete(key));
+    coverCache.set(key, p);
+  }
+  return p;
+}
 export async function fetchSharedPlaylist(id: string): Promise<SharedPlaylist | null> {
   const { data, error } = await sb().from('shared_playlists').select('id, user_id, local_id, title, description, cover_url, tracks').eq('id', id).maybeSingle();
   if (error) throw error;

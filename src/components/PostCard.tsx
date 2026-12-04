@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -11,7 +11,7 @@ import { SmartImage } from './Cover';
 import { useActionSheet } from './ActionSheet';
 import { CommentsPopup } from './CommentsPopup';
 import { currentAccount } from '../data/auth';
-import { emitPostPatch, findSharedPlaylist, NeedAccount, setLike, setRepost } from '../data/community';
+import { emitPostPatch, findSharedPlaylist, NeedAccount, setLike, setRepost, sharedPlaylistCover } from '../data/community';
 import { getPlaylist } from '../data/db';
 import { popInner, popMode, POP_ACCENTS } from '../theme/pop';
 import { isPostRead, markPostRead, usePostRead } from '../data/readPosts';
@@ -23,8 +23,24 @@ const AVATAR = 38;
 export function AttachThumb({ a, size }: { a: Attachment; size: number }) {
   const { theme } = useTheme();
   const r = a.kind === 'artist' ? size / 2 : 6;
-  if (a.thumb) {
-    return <SmartImage url={a.thumb} size={Math.round(size * PixelRatio.get())} style={{ width: size, height: size, borderRadius: r, backgroundColor: theme.colors.surface }} />;
+  // A playlist from someone's phone: its cover path only works on that phone. Elsewhere use the cover of their
+  // public copy (shared playlist), else the icon
+  const foreign = a.source === 'local' && !!a.thumb && !/^https?:/i.test(a.thumb) && !getPlaylist(a.id);
+  const [alt, setAlt] = useState<string | null>(null);
+  useEffect(() => {
+    setAlt(null);
+    if (!foreign || !a.ownerId) return;
+    let live = true;
+    sharedPlaylistCover(a.ownerId, a.id)
+      .then((u) => live && setAlt(u))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [foreign, a.ownerId, a.id]);
+  const url = foreign ? alt : a.thumb;
+  if (url) {
+    return <SmartImage url={url} size={Math.round(size * PixelRatio.get())} style={{ width: size, height: size, borderRadius: r, backgroundColor: theme.colors.surface }} />;
   }
   const liked = a.source === 'liked';
   const icon = liked ? 'heart' : a.kind === 'song' ? 'musical-note' : a.kind === 'album' ? 'disc' : a.kind === 'artist' ? 'person' : 'musical-notes';
