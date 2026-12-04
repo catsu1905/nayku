@@ -6,10 +6,11 @@ import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, trendingId } from '../data/trending';
 import { PostCard } from '../components/PostCard';
 import { RoomsPanel } from '../components/RoomsPanel';
+import { HomeBento, HomeTabTiles } from '../components/HomeBento';
 import { feedKey, useFeed } from '../components/FeedList';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, LayoutChangeEvent, Modal, PixelRatio, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { setDockCollapsed, useDockCollapse } from '../components/dockCollapse';
 import { onHomeReselect } from '../nav/homeEvents';
 import { log } from '../data/applog';
@@ -142,37 +143,7 @@ async function loadTrending(range: TrendingRange, region: TrendingRegion): Promi
 // Portrait: a full list under the Home header, pull down to refresh, more posts load near the end.
 type HomeTab = 'forYou' | 'community' | 'rooms';
 let lastHomeTab: HomeTab = 'forYou'; // remembered while the app is open
-
-function HomeTabs({ value, onChange, compact, onLayout }: { value: HomeTab; onChange: (v: HomeTab) => void; compact?: boolean; onLayout?: (e: LayoutChangeEvent) => void }) {
-  const { theme } = useTheme();
-  const t = useT();
-  const pop = theme.style === 'pop';
-  const { accent, onAccent, text, border } = theme.colors;
-  const item = (id: HomeTab, label: string) => {
-    const on = value === id;
-    return (
-      <Pressable
-        key={id}
-        onPress={() => onChange(id)}
-        style={[
-          { flex: 1, alignItems: 'center', paddingVertical: compact ? 6 : 10, borderRadius: 12, borderCurve: 'continuous' },
-          on && { backgroundColor: accent },
-          on && pop && { borderWidth: 2, borderColor: border },
-        ]}
-      >
-        <Text style={{ color: on ? onAccent : text, fontWeight: '900', fontSize: compact ? 13 : 15 }}>{label}</Text>
-      </Pressable>
-    );
-  };
-  return (
-    <View onLayout={onLayout} style={[{ flexDirection: 'row', gap: 5, padding: 5, marginBottom: 22, borderRadius: 16, borderCurve: 'continuous' }, compact && { marginBottom: 0, width: 300 }, glassShadow(0.7, theme.colors.glassTint !== 'dark')]}>
-      <GlassFill radius={16} solid={0.45} slab />
-      {item('forYou', t('home.tab.forYou'))}
-      {item('community', t('home.tab.community'))}
-      {item('rooms', t('home.tab.rooms'))}
-    </View>
-  );
-}
+const HOME_TABS: HomeTab[] = ['forYou', 'community', 'rooms'];
 
 // Small copy of the For You / Community switch that fades in at the top once the full one has scrolled away, so the
 // tab can be changed from anywhere in the list. y = scroll offset, end = where the full switch ends (both shared values)
@@ -192,7 +163,7 @@ function StickyTabPill({ y, end, top, value, onChange }: { y: SharedValue<number
   const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * -8 }] }));
   return (
     <Animated.View pointerEvents={live ? 'box-none' : 'none'} style={[{ position: 'absolute', left: 0, right: 0, top, alignItems: 'center' }, style]}>
-      <HomeTabs compact value={value} onChange={onChange} />
+      <HomeTabTiles compact value={value} onChange={onChange} />
     </Animated.View>
   );
 }
@@ -916,7 +887,11 @@ export function HomeScreen() {
   const { push } = useNav();
   const [editing, setEditing] = useState(false);
   const [tab, setTabState] = useState<HomeTab>(lastHomeTab);
+  const tabChanged = useRef(false); // false until the first tab change, so opening the app does not slide
+  const tabDir = useRef<1 | -1>(1); // which way the last tab change went, so the new content slides in from that side
   const setTab = (v: HomeTab) => {
+    tabChanged.current = true;
+    tabDir.current = HOME_TABS.indexOf(v) >= HOME_TABS.indexOf(lastHomeTab) ? 1 : -1;
     lastHomeTab = v;
     setEditing(false);
     setTabState(v);
@@ -974,6 +949,21 @@ export function HomeScreen() {
       };
     };
   };
+  // Content under the bento when the tab changes: slides in from the side the tab sits on (slide only, no fade: the glass
+  // theme does not draw a card built while its parent is transparent, see the note on `enter`). Reduced motion: plain fade.
+  const switchEnter = () => {
+    if (!tabChanged.current) return undefined;
+    if (reducedMotion) return FadeIn.duration(160);
+    const dx = tabDir.current * 48;
+    return () => {
+      'worklet';
+      const ease = Easing.bezier(0.23, 1, 0.32, 1);
+      return {
+        initialValues: { transform: [{ translateX: dx }] },
+        animations: { transform: [{ translateX: withTiming(0, { duration: 220, easing: ease }) }] },
+      };
+    };
+  };
   // Offline: chỉ giữ các mục đọc được từ máy (playlist của mình, nghe gần đây), thêm "Nhạc đã tải" lên đầu
   const visible = theme.home.sections.filter((s) => !theme.home.hidden.includes(s) && (!offline || s === 'myPlaylists' || s === 'recent'));
 
@@ -1004,48 +994,26 @@ export function HomeScreen() {
 
   const header = (from: 'up' | 'left') => (
     <>
-      <Animated.View entering={enter(0, from)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.greeting, { color: theme.colors.text }, df]}>{t(greetingKey())}</Text>
-        {/* Donate: funding progress and statement (Support screen) */}
-        <Pressable onPress={() => push({ type: 'support' })} hitSlop={10} style={({ pressed }) => [styles.donateBtn, landscape && { width: 38, paddingHorizontal: 0 }, { marginRight: 10 }, pressLook(pressed, EDIT_R)]} accessibilityLabel={t('donate.button')}>
-          {({ pressed }) => (
-            <>
-              <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
-              <Ionicons name="cash-outline" size={19} color={theme.colors.text} />
-              {/* Landscape: the left pane is narrow, so icon only (the greeting broke into single letters, 04/12) */}
-              {!landscape && <Text style={{ color: theme.colors.text, fontSize: 14, fontWeight: '800' }}>{t('donate.button')}</Text>}
-            </>
-          )}
-        </Pressable>
-        {/* Thống kê nghe nhạc */}
-        <Pressable onPress={() => push({ type: 'stats' })} hitSlop={10} style={({ pressed }) => [styles.editBtn, { marginRight: 10 }, pressLook(pressed, EDIT_R)]} accessibilityLabel={t('stats.title')}>
-          {({ pressed }) => (
-            <>
-              <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
-              <Ionicons name="stats-chart" size={17} color={theme.colors.text} />
-            </>
-          )}
-        </Pressable>
-        <Pressable onPress={() => setEditing((v) => !v)} hitSlop={10} style={({ pressed }) => [styles.editBtn, pressLook(pressed, EDIT_R)]}>
-          {({ pressed }) => (
-            <>
-              <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
-              <Ionicons name="options-outline" size={20} color={theme.colors.text} />
-            </>
-          )}
-        </Pressable>
-      </Animated.View>
-      {/* For You (music) / Community (what other people share). Offline: no Community */}
-      {!offline && (
-        <HomeTabs
-          value={tab}
-          onChange={setTab}
-          onLayout={(e) => {
-            // the Community list adds its own top padding before the header; the For You scroll view already counts it in y
-            tabsEnd.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height + (tab === 'community' ? pad.top + 16 : 0);
-          }}
+      <Animated.View
+        entering={enter(0, from)}
+        style={{ marginBottom: 22 }}
+        onLayout={(e) => {
+          // the Community list adds its own top padding before the header; the For You scroll view already counts it in y
+          tabsEnd.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height + (tab === 'community' ? pad.top + 16 : 0);
+        }}
+      >
+        <HomeBento
+          greeting={t(greetingKey())}
+          landscape={landscape}
+          showTabs={!offline}
+          tab={tab}
+          onTab={setTab}
+          onDonate={() => push({ type: 'support' })}
+          onStats={() => push({ type: 'stats' })}
+          onEdit={() => setEditing((v) => !v)}
+          fontStyle={df}
         />
-      )}
+      </Animated.View>
       {editing && <EditHome onClose={() => setEditing(false)} />}
     </>
   );
@@ -1075,7 +1043,7 @@ export function HomeScreen() {
             {visible.length === 0 && <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>}
           </>
         }
-        right={<View style={{ paddingTop: 4 }}>{community ? <CommunityInline /> : rooms ? <RoomsPanel /> : blocks(rightList, 'right', 0)}</View>}
+        right={<Animated.View key={tab} entering={switchEnter()} style={{ paddingTop: 4 }}>{community ? <CommunityInline /> : rooms ? <RoomsPanel /> : blocks(rightList, 'right', 0)}</Animated.View>}
       />
     );
   }
@@ -1097,7 +1065,10 @@ export function HomeScreen() {
   if (community)
     return (
       <View style={{ flex: 1 }}>
-        <CommunityList header={header('up')} onScroll={dockScroll} listRef={feedRef} />
+        {/* the container slides, never the rows of the list */}
+        <Animated.View key="community" entering={switchEnter()} style={{ flex: 1 }}>
+          <CommunityList header={header('up')} onScroll={dockScroll} listRef={feedRef} />
+        </Animated.View>
         {pill}
       </View>
     );
@@ -1113,7 +1084,9 @@ export function HomeScreen() {
           contentContainerStyle={{ paddingTop: pad.top + 16, paddingBottom: pad.bottom + pad.endPadding, paddingLeft: pad.left + PAD, paddingRight: pad.right + PAD }}
         >
           {header('up')}
-          <RoomsPanel />
+          <Animated.View key="rooms" entering={switchEnter()}>
+            <RoomsPanel />
+          </Animated.View>
         </Animated.ScrollView>
         {pill}
       </View>
@@ -1135,19 +1108,21 @@ export function HomeScreen() {
     >
       {header('up')}
 
-      {offline && (
-        <View style={{ marginBottom: 30 }}>
-          <Downloaded />
-        </View>
-      )}
-      {visible.map((s, i) => (
-        <Animated.View key={s} entering={enter(i + 1, 'up')} style={{ marginTop: i === 0 ? 0 : 30 }}>
-          {render(s)}
-        </Animated.View>
-      ))}
-      {visible.length === 0 && (
-        <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>
-      )}
+      <Animated.View key="forYou" entering={switchEnter()}>
+        {offline && (
+          <View style={{ marginBottom: 30 }}>
+            <Downloaded />
+          </View>
+        )}
+        {visible.map((s, i) => (
+          <Animated.View key={s} entering={enter(i + 1, 'up')} style={{ marginTop: i === 0 ? 0 : 30 }}>
+            {render(s)}
+          </Animated.View>
+        ))}
+        {visible.length === 0 && (
+          <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>
+        )}
+      </Animated.View>
     </Animated.ScrollView>
     {pill}
     </View>
