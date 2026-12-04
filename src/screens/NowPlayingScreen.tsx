@@ -1,6 +1,6 @@
 import { useRenderProbe } from '../components/JankMonitor';
 import React, { useCallback, useMemo, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Platform, Pressable, Share, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -19,7 +19,8 @@ import { useSongMenu } from '../components/useSongMenu';
 import { liveSleepTimer, sleepLeftMinutes, useSleepTimerSheet } from '../components/sleepTimerSheet';
 import { useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet, useSheetOpen } from '../components/ActionSheet';
-import { FX_SPEEDS, FxMode, fxLogText, setFxMode, setFxSpeed, useFxMode, useFxSpeed } from '../player/fxEngine';
+import { useFxMode, useFxSpeed } from '../player/fxEngine';
+import { useSoundSheet } from '../components/SoundSheet';
 import { BlurView } from 'expo-blur';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -261,34 +262,12 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   return <ClassicNowPlaying onClose={onClose} />;
 }
 
-// Nút chọn chế độ âm thanh (dùng ở player Đĩa than)
+// Nút chọn chế độ âm thanh (dùng chung cho cả hai player): mở bảng âm thanh (SoundSheet)
 function useFxPicker() {
-  const sheet = useActionSheet();
-  const t = useT();
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
   const fxOn = fxMode !== 'off' || fxSpeed !== 'normal';
-  const pickFx = () => {
-    const opts: { id: FxMode; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
-      { id: 'off', label: t('fx.off'), icon: 'musical-note-outline' },
-      { id: '8d', label: t('fx.8d'), icon: 'sync-outline' },
-      { id: 'hall', label: t('fx.hall'), icon: 'business-outline' },
-    ];
-    sheet.openActions({ title: t('fx.title'), subtitle: t('fx.hint'), icon: 'headset-outline' }, [
-      ...opts.map((o) => ({ label: o.label, icon: fxMode === o.id ? 'checkmark-circle' : o.icon, on: fxMode === o.id, run: () => setFxMode(o.id) })),
-      {
-        label: t('fx.speed'),
-        icon: 'speedometer-outline' as const,
-        on: fxSpeed !== 'normal',
-        run: () => {},
-        chips: FX_SPEEDS.map((sp) => ({ label: t(`fx.speed.${sp}` as const), on: fxSpeed === sp, run: () => setFxSpeed(sp) })),
-      },
-      { label: t('fx.sendLog'), icon: 'bug-outline' as const, run: () => {
-          setTimeout(() => Share.share({ message: fxLogText() || '(trống)' }).catch(() => {}), 300);
-        },
-      },
-    ]);
-  };
+  const pickFx = useSoundSheet();
   const ref = useRef(pickFx);
   ref.current = pickFx;
   const stable = useCallback(() => ref.current(), []);
@@ -418,37 +397,8 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   // đè lên mọi thứ ở trên (hàng chờ, bảng "Thêm vào playlist"), kể cả khi các bảng đó nằm ở lớp trên
   const sheetOpen = useSheetOpen();
   const t = useT();
-  // Chế độ âm thanh: Bình thường / 8D / Phòng hoà nhạc
-  const fxMode = useFxMode();
-  const fxSpeed = useFxSpeed();
-  const fxOn = fxMode !== 'off' || fxSpeed !== 'normal';
-
-  const pickFx = () => {
-    const opts: { id: FxMode; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
-      { id: 'off', label: t('fx.off'), icon: 'musical-note-outline' },
-      { id: '8d', label: t('fx.8d'), icon: 'sync-outline' },
-      { id: 'hall', label: t('fx.hall'), icon: 'business-outline' },
-    ];
-    sheet.openActions(
-      { title: t('fx.title'), subtitle: t('fx.hint'), icon: 'headset-outline' },
-      [
-        ...opts.map((o) => ({ label: o.label, icon: fxMode === o.id ? 'checkmark-circle' : o.icon, on: fxMode === o.id, run: () => setFxMode(o.id) })),
-        // Tốc độ: Slowed + reverb / Slowed / Gốc / Sped up / Nightcore (đổi cả cao độ), dùng chung được với 8D / Hội trường
-        {
-          label: t('fx.speed'),
-          icon: 'speedometer-outline' as const,
-          on: fxSpeed !== 'normal',
-          run: () => {},
-          chips: FX_SPEEDS.map((sp) => ({ label: t(`fx.speed.${sp}` as const), on: fxSpeed === sp, run: () => setFxSpeed(sp) })),
-        },
-        // Gửi nhật ký bộ hiệu ứng (dò lỗi mất tiếng khi chạy nền)
-        { label: t('fx.sendLog'), icon: 'bug-outline' as const, run: () => {
-            setTimeout(() => Share.share({ message: fxLogText() || '(trống)' }).catch(() => {}), 300);
-          },
-        },
-      ]
-    );
-  };
+  // Chế độ âm thanh: bảng âm thanh dùng chung với player Đĩa than
+  const { fxOn, pickFx } = useFxPicker();
   const FxButton = (
     <Tap kind="button" radius={20} onPress={pickFx} hitSlop={10} style={styles.sideBtn}>
       <Ionicons name={fxOn ? 'headset' : 'headset-outline'} size={22} color={fxOn ? ON : SOFT} />
@@ -498,7 +448,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   // Đo thời gian vẽ lại + ghi lại giá trị nào đổi (log 13/11: player vẽ lại ~2 lần / giây "trang cha vẽ lại / state riêng",
   // cần biết cụ thể là giá trị nào)
   useRenderProbe('Player', {
-    theme, sheet, sheetOpen, t, fxMode, fxSpeed, track, isPlaying, duration, loading, failed, togglePlay, next, prev, seekTo,
+    theme, sheet, sheetOpen, t, fxOn, track, isPlaying, duration, loading, failed, togglePlay, next, prev, seekTo,
     shuffle, repeat, liked, pad, songMenu, moving: swipe.moving, active: swipe.active, win, insets, showLyrics, queueOpen,
   });
 
