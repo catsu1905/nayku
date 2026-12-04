@@ -1,6 +1,6 @@
 import { useRenderProbe } from '../components/JankMonitor';
 import { SplitPane } from '../components/SplitPane';
-import { GlassFill, glassShadow, solidShadow } from '../components/Glass';
+import { GlassFill, glassShadow, pressLook, solidShadow, squareRadius } from '../components/Glass';
 import { ScalePressable } from '../components/PressScale';
 import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, trendingId } from '../data/trending';
@@ -457,12 +457,16 @@ function Recent({ list }: { list?: boolean }) {
       title={t('home.section.recent')}
       right={
         items.length ? (
-          <Pressable onPress={reload} hitSlop={10} style={styles.editBtn}>
-            <GlassFill radius={19} solid={0.35} slab />
-            <Animated.View style={spinStyle}>
-              <Ionicons name="refresh" size={20} color={theme.colors.text} />
-            </Animated.View>
-            {stale && <View style={[styles.staleDot, { backgroundColor: theme.colors.accent }]} />}
+          <Pressable onPress={reload} hitSlop={10} style={({ pressed }) => [styles.editBtn, pressLook(pressed, EDIT_R)]}>
+            {({ pressed }) => (
+              <>
+                <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
+                <Animated.View style={spinStyle}>
+                  <Ionicons name="refresh" size={20} color={theme.colors.text} />
+                </Animated.View>
+                {stale && <View style={[styles.staleDot, { backgroundColor: theme.colors.accent }]} />}
+              </>
+            )}
           </Pressable>
         ) : undefined
       }
@@ -1001,13 +1005,21 @@ export function HomeScreen() {
       <Animated.View entering={enter(0, from)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
         <Text style={[styles.greeting, { color: theme.colors.text }, df]}>{t(greetingKey())}</Text>
         {/* Thống kê nghe nhạc */}
-        <Pressable onPress={() => push({ type: 'stats' })} hitSlop={10} style={[styles.editBtn, { marginRight: 10 }]} accessibilityLabel={t('stats.title')}>
-          <GlassFill radius={19} solid={0.35} slab />
-          <Ionicons name="stats-chart" size={17} color={theme.colors.text} />
+        <Pressable onPress={() => push({ type: 'stats' })} hitSlop={10} style={({ pressed }) => [styles.editBtn, { marginRight: 10 }, pressLook(pressed, EDIT_R)]} accessibilityLabel={t('stats.title')}>
+          {({ pressed }) => (
+            <>
+              <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
+              <Ionicons name="stats-chart" size={17} color={theme.colors.text} />
+            </>
+          )}
         </Pressable>
-        <Pressable onPress={() => setEditing((v) => !v)} hitSlop={10} style={styles.editBtn}>
-            <GlassFill radius={19} solid={0.35} slab />
-          <Ionicons name="options-outline" size={20} color={theme.colors.text} />
+        <Pressable onPress={() => setEditing((v) => !v)} hitSlop={10} style={({ pressed }) => [styles.editBtn, pressLook(pressed, EDIT_R)]}>
+          {({ pressed }) => (
+            <>
+              <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
+              <Ionicons name="options-outline" size={20} color={theme.colors.text} />
+            </>
+          )}
         </Pressable>
       </Animated.View>
       {/* For You (music) / Community (what other people share). Offline: no Community */}
@@ -1121,9 +1133,11 @@ const popIn = () => {
     animations: { opacity: withTiming(1, { duration: 160, easing: ease }), transform: [{ scale: withTiming(1, { duration: 160, easing: ease }) }] },
   };
 };
+const EDIT_R = squareRadius(38);
+
 const styles = StyleSheet.create({
   greeting: { flex: 1, fontSize: 26, fontWeight: '800' },
-  editBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  editBtn: { width: 38, height: 38, borderRadius: EDIT_R, alignItems: 'center', justifyContent: 'center' },
   editBox: { borderRadius: 12, padding: 14, marginBottom: 24 },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 },

@@ -19,8 +19,11 @@ import Animated from 'react-native-reanimated';
 import { StretchyBg, useStretchScroll } from '../components/Stretchy';
 import { useActionSheet } from '../components/ActionSheet';
 import { openComposer } from '../components/PostComposer';
+import { pressLook, squareRadius } from '../components/Glass';
 
 const PAD = 16;
+const BACK_R = squareRadius(38);
+const PLAY_R = squareRadius(56);
 const HERO_H = 340;
 const CARD = 140;
 
@@ -128,11 +131,11 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
             <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} locations={[0, 0.45]} style={StyleSheet.absoluteFill} />
             </FadeBottom>
           </StretchyBg>
-          <Pressable onPress={goBack} hitSlop={10} style={[styles.back, { top: pad.top + 8, left: PAD }]}>
+          <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.back, { top: pad.top + 8, left: PAD }, pressLook(pressed, BACK_R, false)]}>
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </Pressable>
           {/* Tuỳ chọn nghệ sĩ: đăng lên hồ sơ, chia sẻ link */}
-          <Pressable onPress={openMore} hitSlop={10} style={[styles.back, { top: pad.top + 8, right: PAD }]}>
+          <Pressable onPress={openMore} hitSlop={10} style={({ pressed }) => [styles.back, { top: pad.top + 8, right: PAD }, pressLook(pressed, BACK_R, false)]}>
             <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
           </Pressable>
           <Text numberOfLines={2} style={[styles.name, { color: text }]}>{name}</Text>
@@ -148,7 +151,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
             <Pressable onPress={() => playAll(true)} hitSlop={8} disabled={!songs.length}>
               <Ionicons name="shuffle" size={28} color={shuffle ? accentText : textSecondary} />
             </Pressable>
-            <Pressable onPress={() => playAll(false)} disabled={!songs.length} style={[styles.play, { backgroundColor: accent, opacity: songs.length ? 1 : 0.4 }]}>
+            <Pressable onPress={() => playAll(false)} disabled={!songs.length} style={({ pressed }) => [styles.play, { backgroundColor: accent, opacity: songs.length ? 1 : 0.4 }, pressLook(pressed, PLAY_R, false)]}>
               <Ionicons name="play" size={28} color={onAccent} style={{ marginLeft: 3 }} />
             </Pressable>
           </View>
@@ -212,13 +215,13 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
 
 const styles = StyleSheet.create({
   back: {
-    position: 'absolute', zIndex: 2, width: 38, height: 38, borderRadius: 19,
+    position: 'absolute', zIndex: 2, width: 38, height: 38, borderRadius: BACK_R,
     backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center',
   },
   name: { position: 'absolute', left: PAD, right: PAD, bottom: 12, fontSize: 38, fontWeight: '900' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 22, marginTop: 8, marginBottom: 4 },
   follow: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: 1 },
-  play: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  play: { width: 56, height: 56, borderRadius: PLAY_R, alignItems: 'center', justifyContent: 'center' },
   section: { fontSize: 20, fontWeight: '800', marginTop: 22, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   thumb: { width: 52, height: 52, borderRadius: 4 },

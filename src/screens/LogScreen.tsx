@@ -16,6 +16,7 @@ import { copyDay, sendDayFile, sendDayToDeveloper } from '../data/logShare';
 import { kvGet, kvSet } from '../data/db';
 import { useActionSheet } from '../components/ActionSheet';
 import { LogCalendar, LogDayList, ViewToggle } from './LogOverview';
+import { pressLook, squareRadius } from '../components/Glass';
 
 type Filter = 'all' | LogTag;
 const EMPTY: LogLine[] = [];
@@ -107,7 +108,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
   const header = (
     <View>
       <View style={styles.topBar}>
-        <Pressable onPress={goBack} hitSlop={10} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('common.back')}>
+        <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.circle, { backgroundColor: surface }, pressLook(pressed, CIRCLE_R, false)]} accessibilityLabel={t('common.back')}>
           <Ionicons name="chevron-back" size={24} color={text} />
         </Pressable>
         <View style={{ flex: 1, marginHorizontal: 12 }}>
@@ -121,13 +122,13 @@ export function LogScreen({ day = null }: { day?: string | null }) {
           )}
         </View>
         {day ? (
-          <Pressable onPress={share} hitSlop={8} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('log.share')}>
+          <Pressable onPress={share} hitSlop={8} style={({ pressed }) => [styles.circle, { backgroundColor: surface }, pressLook(pressed, CIRCLE_R, false)]} accessibilityLabel={t('log.share')}>
             <Ionicons name="share-outline" size={20} color={text} />
           </Pressable>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <ViewToggle value={view} onChange={setView} />
-            <Pressable onPress={clear} hitSlop={8} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('log.clear')}>
+            <Pressable onPress={clear} hitSlop={8} style={({ pressed }) => [styles.circle, { backgroundColor: surface }, pressLook(pressed, CIRCLE_R, false)]} accessibilityLabel={t('log.clear')}>
               <Ionicons name="trash-outline" size={20} color={text} />
             </Pressable>
           </View>
@@ -294,9 +295,11 @@ export function LogScreen({ day = null }: { day?: string | null }) {
   );
 }
 
+const CIRCLE_R = squareRadius(38);
+
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  circle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 38, height: 38, borderRadius: CIRCLE_R, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 20, fontWeight: '800' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
   dot: { width: 8, height: 8, borderRadius: 4 },

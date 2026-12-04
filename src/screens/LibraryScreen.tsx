@@ -31,7 +31,7 @@ import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
 import { useDockCollapse } from '../components/dockCollapse';
 import { useRenderProbe } from '../components/JankMonitor';
-import { GlassFill, glassShadow, solidShadow } from '../components/Glass';
+import { GlassFill, glassShadow, pressLook, solidShadow, squareRadius } from '../components/Glass';
 import { useDisplayFont } from '../theme/fonts';
 import { POP_ACCENTS, popEdge, popMode, popRow, popThumb } from '../theme/pop';
 
@@ -525,7 +525,7 @@ export function LibraryScreen() {
               </>
             ) : null}
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
-            <Pressable onPress={() => editImage('cover')} hitSlop={8} style={[styles.coverBtn, { top: 10, right: 10 }]}>
+            <Pressable onPress={() => editImage('cover')} hitSlop={8} style={({ pressed }) => [styles.coverBtn, { top: 10, right: 10 }, pressLook(pressed, SMALL_R, false)]}>
               <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
             </Pressable>
             <Pressable onPress={() => editImage('avatar')} style={[styles.avatar, { width: 84, height: 84, backgroundColor: profile.avatarColor }]}>
@@ -542,7 +542,7 @@ export function LibraryScreen() {
             <View style={styles.followersRow}>
               <FollowerStack size={28} ring="rgba(0,0,0,0.3)" />
               <View style={{ flex: 1 }} />
-              <Pressable onPress={() => setEditOpen(true)} hitSlop={8} style={styles.penBtn}>
+              <Pressable onPress={() => setEditOpen(true)} hitSlop={8} style={({ pressed }) => [styles.penBtn, pressLook(pressed, SMALL_R, false)]}>
                 <Ionicons name="pencil-outline" size={18} color="#FFFFFF" />
               </Pressable>
             </View>
@@ -623,7 +623,7 @@ export function LibraryScreen() {
         <Pressable
           onPress={() => editImage('cover')}
           hitSlop={8}
-          style={[styles.coverBtn, { top: pad.top + 10, right: pad.right + H_PAD }]}
+          style={({ pressed }) => [styles.coverBtn, { top: pad.top + 10, right: pad.right + H_PAD }, pressLook(pressed, SMALL_R, false)]}
         >
           <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
         </Pressable>
@@ -649,14 +649,14 @@ export function LibraryScreen() {
             </Text>
             <View style={styles.followersRow}>
               {/* + : import a playlist from Spotify */}
-              <Pressable onPress={() => push({ type: 'import' })} hitSlop={6} accessibilityLabel={t('import.title')} style={[styles.plusBtn, { borderColor: hero.sub }]}>
+              <Pressable onPress={() => push({ type: 'import' })} hitSlop={6} accessibilityLabel={t('import.title')} style={({ pressed }) => [styles.plusBtn, { borderColor: hero.sub }, pressLook(pressed, PLUS_R, false)]}>
                 <Ionicons name="add" size={18} color={hero.text} />
               </Pressable>
               <View style={{ marginLeft: 10 }}>
                 <FollowerStack ring={theme.background.color} />
               </View>
               {/* Nút bút (cùng cỡ với nút đổi ảnh bìa): mở popup sửa tên và hashtag */}
-              <Pressable onPress={() => setEditOpen(true)} hitSlop={8} style={[styles.penBtn, { marginLeft: 10 }]}>
+              <Pressable onPress={() => setEditOpen(true)} hitSlop={8} style={({ pressed }) => [styles.penBtn, { marginLeft: 10 }, pressLook(pressed, SMALL_R, false)]}>
                 <Ionicons name="pencil-outline" size={18} color="#FFFFFF" />
               </Pressable>
             </View>
@@ -694,27 +694,30 @@ export function LibraryScreen() {
   );
 }
 
+const SMALL_R = squareRadius(34);
+const PLUS_R = squareRadius(30);
+
 const styles = StyleSheet.create({
   popCover: { height: 180, borderRadius: 18, borderCurve: 'continuous' },
   popBtn: { width: 36, height: 36, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 112, height: 112, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarEdit: {
-    position: 'absolute', right: 6, bottom: 6, width: 26, height: 26, borderRadius: 13,
+    position: 'absolute', right: 6, bottom: 6, width: 26, height: 26, borderRadius: squareRadius(26),
     backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center',
   },
   // Cùng cỡ và kiểu với nút đổi ảnh bìa (coverBtn)
   penBtn: {
-    width: 34, height: 34, borderRadius: 17,
+    width: 34, height: 34, borderRadius: SMALL_R,
     backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',
   },
   coverBtn: {
-    position: 'absolute', zIndex: 2, width: 34, height: 34, borderRadius: 17,
+    position: 'absolute', zIndex: 2, width: 34, height: 34, borderRadius: SMALL_R,
     backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',
   },
   landCard: { borderRadius: 22, overflow: 'hidden', padding: 16, paddingTop: 22 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13, borderRadius: 14 },
   followersRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
-  plusBtn: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  plusBtn: { width: 30, height: 30, borderRadius: PLUS_R, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   follower: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderCurve: 'continuous' },
   searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 12 },

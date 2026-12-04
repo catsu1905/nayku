@@ -9,7 +9,7 @@ import { ActivityIndicator, Image, Keyboard, Platform, Pressable, ScrollView, St
 import RAnimated, { Easing as REasing, FadeInDown, FadeInUp, FadeOutDown, FadeOutUp, useAnimatedScrollHandler, useSharedValue as useRShared } from 'react-native-reanimated';
 import { useDockCollapse } from '../components/dockCollapse';
 import { BlurView } from 'expo-blur';
-import { useGlass, GlassFill, glassShadow } from '../components/Glass';
+import { useGlass, GlassFill, glassShadow, squareRadius } from '../components/Glass';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -879,7 +879,7 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 },
   sectionHead: { fontSize: 18, fontWeight: '800', marginTop: 14, marginBottom: 4 },
   topCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 10, marginBottom: 4 },
-  topPlay: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  topPlay: { width: 40, height: 40, borderRadius: squareRadius(40), alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   cover: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
 });

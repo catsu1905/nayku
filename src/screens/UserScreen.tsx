@@ -14,9 +14,11 @@ import { applyPatch, fetchPosts, fetchSharedPlaylists, getProfileCard, NeedAccou
 import { PlaylistRows } from '../components/PlaylistRows';
 import { currentAccount } from '../data/auth';
 import type { Post } from '../data/social';
+import { pressLook, squareRadius } from '../components/Glass';
 
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 const COVER_H = 230;
+const BTN_R = squareRadius(40);
 
 // Hồ sơ của một người dùng khác: ảnh bìa, avatar, Tên#tag, số bài / người theo dõi / đang theo dõi,
 // nút Theo dõi, và các bài đăng của họ (thích, bình luận được)
@@ -79,7 +81,7 @@ export function UserScreen({ page }: { page: UserPage }) {
   const c = card && card !== 'missing' ? card : null;
 
   const backBtn = (
-    <Pressable onPress={goBack} hitSlop={10} style={styles.roundBtn}>
+    <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.roundBtn, pressLook(pressed, BTN_R, false)]}>
       <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
     </Pressable>
   );
@@ -235,7 +237,7 @@ export function UserScreen({ page }: { page: UserPage }) {
 }
 
 const styles = StyleSheet.create({
-  roundBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  roundBtn: { width: 40, height: 40, borderRadius: BTN_R, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 96, height: 96, borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 10 },
   followBtn: { marginTop: 14, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, alignSelf: 'flex-start', minWidth: 150 },

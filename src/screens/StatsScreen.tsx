@@ -8,7 +8,7 @@ import { useContentInsets } from '../components/FloatingDock';
 import { useNav } from '../nav/Nav';
 import { useAnimatedBack, useEntered } from '../nav/SwipeBack';
 import { useT } from '../i18n';
-import { GlassFill, glassShadow, SQUIRCLE } from '../components/Glass';
+import { GlassFill, glassShadow, pressLook, squareRadius, SQUIRCLE } from '../components/Glass';
 import { SmartImage } from '../components/Cover';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { getListenStats, ListenStats } from '../data/db';
@@ -81,9 +81,13 @@ export function StatsScreen() {
         }}
       >
         <View style={styles.topBar}>
-          <Pressable onPress={goBack} hitSlop={10} style={styles.circle}>
-            <GlassFill radius={19} solid={0.35} slab />
-            <Ionicons name="chevron-back" size={24} color={text} />
+          <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.circle, pressLook(pressed, CIRCLE_R)]}>
+            {({ pressed }) => (
+              <>
+                <GlassFill radius={CIRCLE_R} solid={0.35} slab pressed={pressed} />
+                <Ionicons name="chevron-back" size={24} color={text} />
+              </>
+            )}
           </Pressable>
           <Text style={[styles.title, { color: text }]}>{t('stats.title')}</Text>
           <View style={{ width: 38 }} />
@@ -231,9 +235,11 @@ export function StatsScreen() {
 }
 
 const R = 22;
+const CIRCLE_R = squareRadius(38);
+
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  circle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 38, height: 38, borderRadius: CIRCLE_R, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 20, fontWeight: '800' },
   ranges: { flexDirection: 'row', gap: 8, marginTop: 18, marginBottom: 6 },
   range: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, ...SQUIRCLE },
