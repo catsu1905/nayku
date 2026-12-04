@@ -17,7 +17,8 @@ import { endLive, hostControl, leaveRoom, onReaction, useRoom } from '../data/ro
 import { usePlayerPick } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
 import { LyricsView } from '../components/LyricsView';
-import { ReactionRow } from '../components/EmojiPicker';
+import { ReactButton } from '../components/ReactButton';
+import { ReactionGlyph } from '../components/ReactIcons';
 import { Avatar, CoverBox, PopButton, PopCard, RollingNumber, alpha } from '../components/PopKit';
 import { ChatPanel, ChatPopup, PeoplePopup, QueuePopup } from '../components/RoomPopups';
 import { squareRadius } from '../components/Glass';
@@ -49,7 +50,7 @@ function FloatingEmoji({ emoji, x, onDone }: { emoji: string; x: number; onDone:
   });
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', bottom: 0, left: x }, style]}>
-      <Text style={{ fontSize: 30 }}>{emoji}</Text>
+      <ReactionGlyph emoji={emoji} size={34} />
     </Animated.View>
   );
 }
@@ -353,7 +354,7 @@ export function RoomScreen({ id }: { id: string }) {
       </Animated.View>
       {/* ROW D: 4 recent reactions + "+" */}
       <Animated.View entering={enter(3)}>
-        <ReactionRow roomId={id} disabled={ended} />
+        <ReactButton roomId={id} size={56} disabled={ended} />
       </Animated.View>
       {/* TILE E */}
       <Animated.View entering={enter(4)}>{queueTile}</Animated.View>
@@ -393,7 +394,7 @@ export function RoomScreen({ id }: { id: string }) {
             <PopButton height={48} style={{ width: '100%' }} onPress={() => setPopup('queue')} accessibilityLabel={t('room.queue')} icon={<Ionicons name="list" size={22} color={text} />} />
           </View>
         </View>
-        <ReactionRow roomId={id} disabled={ended} height={44} />
+        <ReactButton roomId={id} size={44} disabled={ended} />
       </ScrollView>
 
       <PopCard radius={24} solid={0.6} style={{ flex: 0.54, minWidth: 0, marginBottom: bottomGap }} innerStyle={{ flex: 1, overflow: 'hidden', borderRadius: 24 }}>
