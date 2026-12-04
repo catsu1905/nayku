@@ -1,0 +1,51 @@
+# ZYX feel pass (05/12/2026)
+
+Goal: every touch in the app answers the way the dock does — at once, soft, springy, on the UI thread.
+Target devices: iPhone, and Android from the high end down to recent mid-range (no tuning for old Android).
+
+Work through this list top to bottom. Tick an item only after it was checked on a real device.
+
+## 0. Rules (apply everywhere)
+
+- Press feedback starts on press-in, never on release. One component: `Tap` (`src/components/Tap.tsx`).
+  - `kind="button"` — Pop: face slides onto a still hard shadow; glass: shrink to 0.94.
+  - `kind="card"` — Pop: same slide; glass: shrink to 0.98.
+  - `kind="row"` — list rows: soft highlight only, no movement.
+  - Spring: `SQUISH` = stiffness 600, damping 28 (same as the dock). A quick tap still shows a full press.
+- Haptics only on important commits: play/pause, previous/next, like, send (chat, comment, post), follow,
+  add to playlist, tab / filter change (`select`), destructive confirm (`medium`). Never on every button, never on scroll.
+- Reduced motion: no movement; highlight or fade only.
+- Animate only `transform` and `opacity` (plus the short Pop shadow on press). No animated `height`/`width`/blur intensity.
+- No `PanResponder`, no `setState` per frame: gestures use Gesture Handler + Reanimated.
+
+## 1. Press feel
+
+- [x] `Tap` primitive; `PopButton`, `PopCard`, `GlassFill press` use it (Opus, 56137dc)
+- [ ] Batch 1 — Home, Library, Rooms, mini player, playlist rows, follower stack (Sonnet)
+- [ ] Batch 2 — Now Playing, Vinyl player, queue sheet, action sheet, lyrics, comments, posts, profile sheets (Sonnet)
+- [ ] Batch 3 — Search, Collection, Artist, Genre, User, Feed (Sonnet)
+- [ ] Batch 4 — Log, Log overview, Stats, Settings, Theme Studio, Admin, Auth, App icon, Import, app lock, onboarding;
+      remove `PressScale.tsx` and `pressLook` once unused (Sonnet)
+- [ ] Docks (Apple dock portrait + landscape, ZYX dock, floating dock) — already spring; Opus review only
+
+## 2. Gestures (move to the UI thread)
+
+- [ ] `Slider` (seek bar, volume): PanResponder → pan gesture, grows while dragged, haptic tick at the ends
+- [ ] `useDraggable` / `ReorderableScrollView` / `Reorderable`: drag to reorder on the UI thread, auto-scroll, drop spring
+- [ ] `CoverCropper`: pan + pinch on the UI thread, rubber-band at the edges
+- [ ] `VinylPlayer`: record scratch / drag on the UI thread, velocity carried into the spin
+- [ ] `QueueSheet`, `ActionSheet`: drag to dismiss by distance **or** velocity, rubber-band upwards
+- [ ] `Stretchy` headers and Home scroll: check they read scroll on the UI thread
+
+## 3. Transitions
+
+- [ ] `SwipeBack` (pushed pages): iOS sheet curve on open, release spring carries finger velocity,
+      page underneath slides a little (parallax) instead of only fading
+- [ ] `FloatPopup`: open spring from scale 0.95, close faster than open
+- [ ] `PlayerTransition` (mini player ↔ Now Playing): velocity handoff from the drag, no jump at the end
+- [ ] Tab switches: no slide (instant or short fade only)
+
+## 4. Android and final check
+
+- [ ] Android: no blur-intensity animation, no animated elevation, haptics silently absent on phones without a motor
+- [ ] Release-build check on one iPhone and one Android; feel-check list per batch
