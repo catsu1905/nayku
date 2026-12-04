@@ -103,6 +103,20 @@ export const SQUIRCLE = { borderCurve: 'continuous' as const };
 // smaller things (chips, small buttons) get a slightly shorter shadow
 const popShadowOffset = (radius: number) => Math.max(3, Math.round(popMode.offset * (radius <= 20 ? 0.75 : 1)));
 
+// Square buttons app-wide (Tyson 04/12): icon buttons are rounded squares, not circles. Corner radius for a button of this size
+export const squareRadius = (size: number) => Math.round(size * 0.3);
+// Press look for those buttons. Pop: the button drops by its shadow offset onto its hard shadow — pass the same `pressed`
+// to its GlassFill so the shadow is hidden while pressed. Glass (or a button without a Pop shadow): a small shrink.
+// Use with Pressable's style/children callbacks: style={({ pressed }) => [..., pressLook(pressed, radius)]}
+export function pressLook(pressed: boolean, radius: number, popShadow = true) {
+  if (!pressed) return null;
+  if (popMode.on && popShadow && popMode.offset) {
+    const o = popShadowOffset(radius);
+    return { transform: [{ translateX: o }, { translateY: o }] };
+  }
+  return { transform: [{ scale: 0.93 }] };
+}
+
 export function GlassFill({
   radius = 0,
   solid = 0,
@@ -111,7 +125,9 @@ export function GlassFill({
   noRim = false,
   material: forceMaterial,
   liquid,
+  pressed = false,
 }: {
+  pressed?: boolean; // Pop: hide the hard shadow while the button is held down (see pressLook)
   radius?: number;
   solid?: number;
   slab?: boolean;
@@ -142,7 +158,7 @@ export function GlassFill({
           StyleSheet.absoluteFill,
           { borderRadius: radius, borderCurve: 'circular', backgroundColor: fill, borderWidth: popMode.line, borderColor: ink },
           // hard shadow on this same view (see glassShadow). solid 0 = a highlight inside another card: no shadow
-          solid !== 0 && popMode.offset ? { boxShadow: `${popShadowOffset(radius)}px ${popShadowOffset(radius)}px 0px ${popMode.shadow}` } : null,
+          solid !== 0 && popMode.offset && !pressed ? { boxShadow: `${popShadowOffset(radius)}px ${popShadowOffset(radius)}px 0px ${popMode.shadow}` } : null,
         ]}
       />
     );
