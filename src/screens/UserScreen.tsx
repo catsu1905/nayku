@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import RNMaskedView from '@react-native-masked-view/masked-view';
@@ -14,7 +14,8 @@ import { applyPatch, fetchPosts, fetchSharedPlaylists, getProfileCard, NeedAccou
 import { PlaylistRows } from '../components/PlaylistRows';
 import { currentAccount } from '../data/auth';
 import type { Post } from '../data/social';
-import { pressLook, squareRadius } from '../components/Glass';
+import { squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 const COVER_H = 230;
@@ -81,9 +82,9 @@ export function UserScreen({ page }: { page: UserPage }) {
   const c = card && card !== 'missing' ? card : null;
 
   const backBtn = (
-    <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.roundBtn, pressLook(pressed, BTN_R, false)]}>
+    <Tap kind="button" radius={BTN_R} onPress={goBack} hitSlop={10} style={styles.roundBtn}>
       <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
-    </Pressable>
+    </Tap>
   );
 
   // Ảnh bìa: rõ ở phía trên, mờ dần xuống dưới, rồi hoà vào nền
@@ -128,12 +129,15 @@ export function UserScreen({ page }: { page: UserPage }) {
         ))}
       </View>
       {!isMe && (
-        <Pressable
+        <Tap
+          kind="button"
+          radius={20}
+          haptic="light"
           onPress={toggleFollow}
           style={[styles.followBtn, c.isFollowing ? { backgroundColor: 'transparent', borderColor: border, borderWidth: 1 } : { backgroundColor: accent }]}
         >
           <Text style={{ color: c.isFollowing ? text : onAccent, fontWeight: '800', fontSize: 15 }}>{t(c.isFollowing ? 'community.following' : 'community.follow')}</Text>
-        </Pressable>
+        </Tap>
       )}
     </>
   );
@@ -141,9 +145,9 @@ export function UserScreen({ page }: { page: UserPage }) {
   const tabBtn = (k: typeof tab, label: string) => {
     const on = tab === k;
     return (
-      <Pressable key={k} onPress={() => setTab(k)} style={[styles.tab, { borderBottomColor: on ? text : border }]}>
+      <Tap kind="button" radius={14} haptic="select" key={k} onPress={() => setTab(k)} style={[styles.tab, { borderBottomColor: on ? text : border }]}>
         <Text style={{ color: on ? text : textSecondary, fontWeight: on ? '800' : '600', fontSize: 15 }}>{label}</Text>
-      </Pressable>
+      </Tap>
     );
   };
   const tabs = (
@@ -197,9 +201,9 @@ export function UserScreen({ page }: { page: UserPage }) {
     card === 'missing' ? (
       <Text style={{ color: textSecondary, marginTop: 30, textAlign: 'center' }}>{t('community.notFound')}</Text>
     ) : failed ? (
-      <Pressable onPress={load} style={{ marginTop: 30, alignItems: 'center' }}>
+      <Tap kind="button" radius={12} onPress={load} style={{ marginTop: 30, alignItems: 'center' }}>
         <Text style={{ color: textSecondary }}>{t('community.loadFailed')}</Text>
-      </Pressable>
+      </Tap>
     ) : !c ? (
       <ActivityIndicator color={accentText} style={{ marginTop: 40 }} />
     ) : null;

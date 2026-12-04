@@ -6,7 +6,8 @@ import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, parseTrendingId } from '../data/trending';
 import { FadeBottom } from '../components/FadeBottom';
 import { ActivityIndicator, Image, PixelRatio, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { GlassFill, glassShadow, pressLook, squareRadius } from '../components/Glass';
+import { GlassFill, glassShadow, squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
@@ -28,7 +29,7 @@ import {
 import { useScreenSize } from '../components/ScreenSize';
 import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
-import Animated from 'react-native-reanimated';
+import Animated, { type SharedValue } from 'react-native-reanimated';
 import { useDockCollapse } from '../components/dockCollapse';
 import { StretchyBg, useStretchScroll } from '../components/Stretchy';
 import { deleteAppFile, pickSquareImage } from '../data/images';
@@ -68,7 +69,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const { text, textSecondary, accent, accentText, surface, border, bg } = theme.colors;
   // Nút tròn (trộn bài, lưu, đổi tên, back) là tấm kính giống dock
   const gs = glassShadow(0.6, theme.colors.glassTint !== 'dark');
-  const roundGlass = (pressed = false) => <GlassFill radius={ROUND_R} solid={0.45} slab pressed={pressed} />;
+  const roundGlass = (p: SharedValue<number>) => <GlassFill radius={ROUND_R} solid={0.45} slab press={p} />;
 
   const [allRows, setRows] = useState<Row[]>([]);
   // Nút "Đã tải" ở Thư viện đang bật: chỉ hiện (và chỉ phát) các bài đã tải về máy
@@ -311,17 +312,17 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       <View style={{ alignItems: 'center', marginTop: landscape ? 14 : -96, paddingHorizontal: 8 }}>
         <Text numberOfLines={2} style={[styles.title, { color: text }]}>{info.title}</Text>
         {!!info.owner && (
-          <Pressable onPress={openOwner} disabled={!info.owner.id} style={styles.owner}>
+          <Tap kind="button" radius={12} onPress={openOwner} disabled={!info.owner.id} style={styles.owner}>
             {!!info.owner.thumb && <Image source={{ uri: info.owner.thumb }} style={styles.ownerThumb} />}
             <Text numberOfLines={1} style={{ color: text, fontSize: 17, fontWeight: '600', opacity: 0.9 }}>{info.owner.name}</Text>
-          </Pressable>
+          </Tap>
         )}
         {!!meta && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 14, marginTop: 6 }}>{meta}</Text>}
         {/* Mô tả của playlist tự tạo (bấm để sửa) */}
         {(local || page.source === 'shared') && !!info.description && (
-          <Pressable onPress={editDescription} disabled={!local} style={{ marginTop: 8, paddingHorizontal: 12 }}>
+          <Tap kind="row" radius={12} onPress={editDescription} disabled={!local} style={{ marginTop: 8, paddingHorizontal: 12 }}>
             <Text numberOfLines={3} style={{ color: textSecondary, fontSize: 14, textAlign: 'center', lineHeight: 20 }}>{info.description}</Text>
-          </Pressable>
+          </Tap>
         )}
       </View>
 
@@ -331,28 +332,31 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     <>
       {/* Trộn bài | Phát | Lưu */}
       <View style={[styles.actions, landscape && { gap: 12 }]}>
-        <Pressable onPress={() => playAll(true)} disabled={!rows.length} style={({ pressed }) => [styles.roundBtn, gs, pressLook(pressed, ROUND_R)]}>
-          {({ pressed }) => (
+        <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={() => playAll(true)} disabled={!rows.length} style={[styles.roundBtn, gs]}>
+          {(p) => (
             <>
-              {roundGlass(pressed)}
+              {roundGlass(p)}
               <Ionicons name="shuffle" size={24} color={shuffle ? accentText : text} />
             </>
           )}
-        </Pressable>
-        <Pressable onPress={() => playAll(false)} disabled={!rows.length} style={[styles.playBtn, landscape && { width: undefined, flex: 1, maxWidth: 160 }, { backgroundColor: text, opacity: rows.length ? 1 : 0.4 }]}>
+        </Tap>
+        <Tap kind="button" radius={26} haptic="light" onPress={() => playAll(false)} disabled={!rows.length} style={[styles.playBtn, landscape && { width: undefined, flex: 1, maxWidth: 160 }, { backgroundColor: text, opacity: rows.length ? 1 : 0.4 }]}>
           <Ionicons name="play" size={22} color={bg} />
           <Text style={{ color: bg, fontSize: 18, fontWeight: '800' }}>{t('col.play')}</Text>
-        </Pressable>
+        </Tap>
         {/* Tải cả danh sách: chưa tải → mũi tên; đang tải → "đã xong/tổng" (chạm để dừng); tải hết → xanh lá (chạm để xoá bản tải) */}
-        <Pressable
+        <Tap
+          kind="button"
+          radius={ROUND_R}
+          shadow="fill"
           onPress={onDownloadAll}
           disabled={!allRows.length}
           accessibilityLabel={t(allDl ? 'col.dlDone' : batch ? 'col.dlStop' : 'col.dlAll')}
-          style={({ pressed }) => [styles.roundBtn, gs, allDl && { borderWidth: 1.5, borderColor: DL_GREEN }, { opacity: allRows.length ? 1 : 0.4 }, pressLook(pressed, ROUND_R)]}
+          style={[styles.roundBtn, gs, allDl && { borderWidth: 1.5, borderColor: DL_GREEN }, { opacity: allRows.length ? 1 : 0.4 }]}
         >
-          {({ pressed }) => (
+          {(p) => (
           <>
-          {roundGlass(pressed)}
+          {roundGlass(p)}
           {batch ? (
             <>
               <ActivityIndicator size="small" color={accentText} style={StyleSheet.absoluteFill} />
@@ -363,25 +367,25 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           )}
           </>
           )}
-        </Pressable>
+        </Tap>
         {yt ? (
-          <Pressable onPress={toggleSaved} style={({ pressed }) => [styles.roundBtn, gs, pressLook(pressed, ROUND_R)]}>
-            {({ pressed }) => (
+          <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={toggleSaved} style={[styles.roundBtn, gs]}>
+            {(p) => (
               <>
-                {roundGlass(pressed)}
+                {roundGlass(p)}
                 <Ionicons name={saved ? 'checkmark' : 'add'} size={28} color={saved ? accentText : text} />
               </>
             )}
-          </Pressable>
+          </Tap>
         ) : local ? (
-          <Pressable onPress={rename} style={({ pressed }) => [styles.roundBtn, gs, pressLook(pressed, ROUND_R)]}>
-            {({ pressed }) => (
+          <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={rename} style={[styles.roundBtn, gs]}>
+            {(p) => (
               <>
-                {roundGlass(pressed)}
+                {roundGlass(p)}
                 <Ionicons name="pencil" size={20} color={text} />
               </>
             )}
-          </Pressable>
+          </Tap>
         ) : null}
       </View>
 
@@ -393,16 +397,16 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, alignSelf: 'center' }}>
           <Ionicons name="arrow-down-circle" size={18} color={accentText} />
           <Text style={{ color: textSecondary, fontSize: 13 }}>{t('col.onlyDownloaded')}</Text>
-          <Pressable onPress={() => setOnlyDownloaded(false)} hitSlop={8}>
+          <Tap kind="button" radius={12} onPress={() => setOnlyDownloaded(false)} hitSlop={8}>
             <Text style={{ color: accentText, fontSize: 13, fontWeight: '700' }}>{t('col.showAll')}</Text>
-          </Pressable>
+          </Tap>
         </View>
       )}
       {status === 'loading' && <ActivityIndicator color={accentText} style={{ marginTop: 24 }} />}
       {status === 'error' && (
-        <Pressable onPress={() => setRetry((r) => r + 1)} style={{ marginTop: 24, alignItems: 'center' }}>
+        <Tap kind="button" radius={12} onPress={() => setRetry((r) => r + 1)} style={{ marginTop: 24, alignItems: 'center' }}>
           <Text style={{ color: textSecondary }}>{t('common.loadFailed')}</Text>
-        </Pressable>
+        </Tap>
       )}
       {status === 'done' && rows.length === 0 && (
         <Text style={{ color: textSecondary, marginTop: 24, textAlign: 'center' }}>
@@ -432,22 +436,22 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
         </FadeBottom>
         </StretchyBg>
         <View style={[styles.topBar, { top: pad.top + 6, left: pad.left + 16, right: pad.right + 16 }]}>
-          <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.glassBtn, glassShadow(0.5), pressLook(pressed, TOP_R)]}>
-            {({ pressed }) => (
+          <Tap kind="button" radius={TOP_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.glassBtn, glassShadow(0.5)]}>
+            {(p) => (
               <>
-                <GlassFill radius={TOP_R} dark pressed={pressed} />
+                <GlassFill radius={TOP_R} dark press={p} />
                 <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
               </>
             )}
-          </Pressable>
-          <Pressable onPress={openMore} hitSlop={10} style={({ pressed }) => [styles.glassBtn, glassShadow(0.5), pressLook(pressed, TOP_R)]}>
-            {({ pressed }) => (
+          </Tap>
+          <Tap kind="button" radius={TOP_R} shadow="fill" onPress={openMore} hitSlop={10} style={[styles.glassBtn, glassShadow(0.5)]}>
+            {(p) => (
               <>
-                <GlassFill radius={TOP_R} dark pressed={pressed} />
+                <GlassFill radius={TOP_R} dark press={p} />
                 <Ionicons name="ellipsis-horizontal" size={22} color="#FFFFFF" />
               </>
             )}
-          </Pressable>
+          </Tap>
         </View>
       </View>
 
@@ -499,22 +503,22 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
         <ScrollView style={{ width: leftW, flexGrow: 0 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: pad.top + 10, paddingBottom: pad.bottom + pad.endPadding, paddingHorizontal: 16 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.glassBtn, gs, pressLook(pressed, TOP_R)]}>
-              {({ pressed }) => (
+            <Tap kind="button" radius={TOP_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.glassBtn, gs]}>
+              {(p) => (
                 <>
-                  <GlassFill radius={TOP_R} solid={0.45} slab pressed={pressed} />
+                  <GlassFill radius={TOP_R} solid={0.45} slab press={p} />
                   <Ionicons name="chevron-back" size={24} color={text} />
                 </>
               )}
-            </Pressable>
-            <Pressable onPress={openMore} hitSlop={10} style={({ pressed }) => [styles.glassBtn, gs, pressLook(pressed, TOP_R)]}>
-              {({ pressed }) => (
+            </Tap>
+            <Tap kind="button" radius={TOP_R} shadow="fill" onPress={openMore} hitSlop={10} style={[styles.glassBtn, gs]}>
+              {(p) => (
                 <>
-                  <GlassFill radius={TOP_R} solid={0.45} slab pressed={pressed} />
+                  <GlassFill radius={TOP_R} solid={0.45} slab press={p} />
                   <Ionicons name="ellipsis-horizontal" size={22} color={text} />
                 </>
               )}
-            </Pressable>
+            </Tap>
           </View>
           <View style={{ alignSelf: 'center', width: art, height: art, borderRadius: 12, overflow: 'hidden', marginTop: -8, backgroundColor: surface }}>
             {info.thumb ? (
@@ -684,17 +688,17 @@ const SongRow = React.memo(function SongRow({
     );
   }
   return (
-    <Pressable onPress={() => handlers.current.play(item)} onLongPress={longPressMenu ? () => handlers.current.menu(item) : undefined} style={[styles.row, popRow(playing, colors.accent)]}>
+    <Tap kind="row" radius={12} onPress={() => handlers.current.play(item)} onLongPress={longPressMenu ? () => handlers.current.menu(item) : undefined} style={[styles.row, popRow(playing, colors.accent)]}>
       {inner}
       {showHeart && (
-        <Pressable onPress={() => handlers.current.like(item)} hitSlop={10} style={styles.heart} accessibilityRole="button" accessibilityLabel={isLiked ? 'Unlike' : 'Like'} accessibilityState={{ selected: isLiked }}>
+        <Tap kind="button" radius={16} haptic="light" onPress={() => handlers.current.like(item)} hitSlop={10} style={styles.heart} accessibilityLabel={isLiked ? 'Unlike' : 'Like'} accessibilityState={{ selected: isLiked }}>
           <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={22} color={isLiked ? colors.accentText : colors.textSecondary} />
-        </Pressable>
+        </Tap>
       )}
-      <Pressable onPress={() => handlers.current.menu(item)} hitSlop={12} style={styles.more}>
+      <Tap kind="button" radius={16} onPress={() => handlers.current.menu(item)} hitSlop={12} style={styles.more}>
         <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
-      </Pressable>
-    </Pressable>
+      </Tap>
+    </Tap>
   );
 });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, PixelRatio, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
@@ -15,7 +15,8 @@ import type { Card, Shelf } from '../music/ytmusic';
 import { cachedGenre, GENRE_CARD, loadGenre } from '../music/genreCache';
 import Animated from 'react-native-reanimated';
 import { StretchyBg, useStretchScroll } from '../components/Stretchy';
-import { pressLook, squareRadius } from '../components/Glass';
+import { squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 
 const PAD = 16;
 const BACK_R = squareRadius(40);
@@ -99,30 +100,33 @@ export function GenreScreen({ page }: { page: GenrePage }) {
           <StretchyBg scrollY={scrollY} height={HERO_H + pad.top}>
             <LinearGradient colors={[page.color, page.color + 'AA', page.color.slice(0, 7) + '00']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
           </StretchyBg>
-          <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.back, { top: pad.top + 6, left: PAD }, pressLook(pressed, BACK_R, false)]}>
+          <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { top: pad.top + 6, left: PAD }]}>
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
-          </Pressable>
+          </Tap>
           <View style={styles.heroBottom}>
             <Text numberOfLines={2} style={[styles.title, { color: text }]}>{page.title}</Text>
-            <Pressable
+            <Tap
+              kind="button"
+              radius={PLAY_R}
+              haptic="light"
               onPress={playGenre}
               disabled={!shelves || starting}
-              style={({ pressed }) => [styles.play, { backgroundColor: accent, opacity: shelves ? 1 : 0.4 }, pressLook(pressed, PLAY_R, false)]}
+              style={[styles.play, { backgroundColor: accent, opacity: shelves ? 1 : 0.4 }]}
             >
               {starting ? (
                 <ActivityIndicator color={theme.colors.onAccent} />
               ) : (
                 <Ionicons name="shuffle" size={26} color={theme.colors.onAccent} />
               )}
-            </Pressable>
+            </Tap>
           </View>
         </View>
 
         {status === 'loading' && <ActivityIndicator color={accentText} style={{ marginTop: 24 }} />}
         {status === 'error' && (
-          <Pressable onPress={() => setRetry((r) => r + 1)} style={{ marginTop: 24, alignItems: 'center' }}>
+          <Tap kind="button" radius={12} onPress={() => setRetry((r) => r + 1)} style={{ marginTop: 24, alignItems: 'center' }}>
             <Text style={{ color: textSecondary }}>{t('common.loadFailed')}</Text>
-          </Pressable>
+          </Tap>
         )}
 
         {(shelves ?? []).slice(0, entered ? undefined : 1).map((shelf, si) => (
@@ -132,7 +136,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
               {shelf.cards.map((c) => {
                 const round = c.kind === 'artist';
                 return (
-                  <Pressable key={`${c.kind}:${c.id}`} onPress={() => openCard(c)} style={{ width: CARD }}>
+                  <Tap kind="card" radius={8} key={`${c.kind}:${c.id}`} onPress={() => openCard(c)} style={{ width: CARD }}>
                     {c.thumb ? (
                       <SmartImage url={c.thumb} size={Math.round(CARD * PixelRatio.get())} style={{ width: CARD, height: CARD, borderRadius: round ? CARD / 2 : 8, backgroundColor: surface }} />
                     ) : (
@@ -142,7 +146,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
                     {!!c.subtitle && (
                       <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12, marginTop: 2 }}>{c.subtitle}</Text>
                     )}
-                  </Pressable>
+                  </Tap>
                 );
               })}
             </ScrollView>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FadeBottom } from '../components/FadeBottom';
-import { ActivityIndicator, PixelRatio, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, PixelRatio, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
@@ -19,7 +19,8 @@ import Animated from 'react-native-reanimated';
 import { StretchyBg, useStretchScroll } from '../components/Stretchy';
 import { useActionSheet } from '../components/ActionSheet';
 import { openComposer } from '../components/PostComposer';
-import { pressLook, squareRadius } from '../components/Glass';
+import { squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 
 const PAD = 16;
 const BACK_R = squareRadius(38);
@@ -131,42 +132,42 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
             <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} locations={[0, 0.45]} style={StyleSheet.absoluteFill} />
             </FadeBottom>
           </StretchyBg>
-          <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.back, { top: pad.top + 8, left: PAD }, pressLook(pressed, BACK_R, false)]}>
+          <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { top: pad.top + 8, left: PAD }]}>
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
-          </Pressable>
+          </Tap>
           {/* Tuỳ chọn nghệ sĩ: đăng lên hồ sơ, chia sẻ link */}
-          <Pressable onPress={openMore} hitSlop={10} style={({ pressed }) => [styles.back, { top: pad.top + 8, right: PAD }, pressLook(pressed, BACK_R, false)]}>
+          <Tap kind="button" radius={BACK_R} onPress={openMore} hitSlop={10} style={[styles.back, { top: pad.top + 8, right: PAD }]}>
             <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
-          </Pressable>
+          </Tap>
           <Text numberOfLines={2} style={[styles.name, { color: text }]}>{name}</Text>
         </View>
 
         <View style={{ paddingHorizontal: PAD }}>
           {/* Theo dõi, trộn bài, phát */}
           <View style={styles.actions}>
-            <Pressable onPress={toggleFollow} style={[styles.follow, { borderColor: following ? accent : border, backgroundColor: following ? accent + '22' : 'transparent' }]}>
+            <Tap kind="button" radius={16} haptic="light" onPress={toggleFollow} style={[styles.follow, { borderColor: following ? accent : border, backgroundColor: following ? accent + '22' : 'transparent' }]}>
               <Text style={{ color: following ? accentText : text, fontWeight: '700', fontSize: 13 }}>{t(following ? 'artist.following' : 'artist.follow')}</Text>
-            </Pressable>
+            </Tap>
             <View style={{ flex: 1 }} />
-            <Pressable onPress={() => playAll(true)} hitSlop={8} disabled={!songs.length}>
+            <Tap kind="button" radius={16} haptic="select" onPress={() => playAll(true)} hitSlop={8} disabled={!songs.length}>
               <Ionicons name="shuffle" size={28} color={shuffle ? accentText : textSecondary} />
-            </Pressable>
-            <Pressable onPress={() => playAll(false)} disabled={!songs.length} style={({ pressed }) => [styles.play, { backgroundColor: accent, opacity: songs.length ? 1 : 0.4 }, pressLook(pressed, PLAY_R, false)]}>
+            </Tap>
+            <Tap kind="button" radius={PLAY_R} haptic="light" onPress={() => playAll(false)} disabled={!songs.length} style={[styles.play, { backgroundColor: accent, opacity: songs.length ? 1 : 0.4 }]}>
               <Ionicons name="play" size={28} color={onAccent} style={{ marginLeft: 3 }} />
-            </Pressable>
+            </Tap>
           </View>
 
           {status === 'loading' && <ActivityIndicator color={accentText} style={{ marginTop: 24 }} />}
           {status === 'error' && (
-            <Pressable onPress={() => setRetry((r) => r + 1)} style={{ marginTop: 24, alignItems: 'center' }}>
+            <Tap kind="button" radius={12} onPress={() => setRetry((r) => r + 1)} style={{ marginTop: 24, alignItems: 'center' }}>
               <Text style={{ color: textSecondary }}>{t('common.loadFailed')}</Text>
-            </Pressable>
+            </Tap>
           )}
 
           {/* Bài hát nổi bật */}
           {songs.length > 0 && <Text style={[styles.section, { color: text }]}>{t('artist.topSongs')}</Text>}
           {songs.map((s, i) => (
-            <Pressable key={s.id} onPress={() => playTrack(s, songs, ctx)} onLongPress={() => songMenu(s)} style={styles.row}>
+            <Tap kind="row" radius={12} key={s.id} onPress={() => playTrack(s, songs, ctx)} onLongPress={() => songMenu(s)} style={styles.row}>
               <Text style={{ width: 22, color: textSecondary, fontSize: 15, textAlign: 'center' }}>{i + 1}</Text>
               {s.thumb ? (
                 <SmartImage url={s.thumb} size={156} style={[styles.thumb, { backgroundColor: surface }]} />
@@ -177,10 +178,10 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
                 <Text numberOfLines={1} style={{ color: s.id === track.id ? accentText : text, fontSize: 16, fontWeight: '600' }}>{s.title}</Text>
                 <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>{s.album || s.artist}</Text>
               </View>
-              <Pressable onPress={() => songMenu(s)} hitSlop={10}>
+              <Tap kind="button" radius={12} onPress={() => songMenu(s)} hitSlop={10}>
                 <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-              </Pressable>
-            </Pressable>
+              </Tap>
+            </Tap>
           ))}
         </View>
 
@@ -192,7 +193,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
               {shelf.cards.map((c) => {
                 const round = c.kind === 'artist';
                 return (
-                  <Pressable key={`${c.kind}:${c.id}`} onPress={() => openCard(c)} style={{ width: CARD }}>
+                  <Tap kind="card" radius={8} key={`${c.kind}:${c.id}`} onPress={() => openCard(c)} style={{ width: CARD }}>
                     {c.thumb ? (
                       <SmartImage url={c.thumb} size={Math.round(CARD * PixelRatio.get())} style={{ width: CARD, height: CARD, borderRadius: round ? CARD / 2 : 8, backgroundColor: surface }} />
                     ) : (
@@ -202,7 +203,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
                     {!!c.subtitle && (
                       <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12, marginTop: 2, textAlign: round ? 'center' : 'left' }}>{c.subtitle}</Text>
                     )}
-                  </Pressable>
+                  </Tap>
                 );
               })}
             </ScrollView>

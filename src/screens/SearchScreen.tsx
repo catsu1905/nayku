@@ -2,7 +2,7 @@ import { SplitPane } from '../components/SplitPane';
 import { useRotateEnter } from '../components/rotateEnter';
 import { onSearchFocusRequest } from './searchFocus';
 import { useRenderProbe } from '../components/JankMonitor';
-import { ScalePressable } from '../components/PressScale';
+import { Tap } from '../components/Tap';
 import { Stagger } from '../components/Stagger';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -346,7 +346,9 @@ export function SearchScreen() {
 
   // Kết quả hàng đầu: thẻ lớn
   const renderTop = (top: Card, playable: Track[]) => (
-                    <Pressable
+                    <Tap
+                      kind="card"
+                      radius={10}
                       onPress={() => (top.song ? playTrack(toTrack(top.song), [toTrack(top.song), ...playable]) : openCard(top))}
                       onLongPress={top.song ? () => songMenu(toTrack(top.song!)) : undefined}
                       style={[styles.topCard, { backgroundColor: theme.colors.surface }]}
@@ -365,7 +367,7 @@ export function SearchScreen() {
                           <Ionicons name="play" size={20} color={theme.colors.onAccent} style={{ marginLeft: 2 }} />
                         </View>
                       )}
-                    </Pressable>
+                    </Tap>
                   );
 
   const searchBox = (
@@ -393,9 +395,9 @@ export function SearchScreen() {
           />
           {(suggestBusy || resultsBusy) && searching && <ActivityIndicator size="small" color={text} />}
           {searching && (
-            <Pressable onPress={clear} hitSlop={8}>
+            <Tap kind="button" radius={12} onPress={clear} hitSlop={8}>
               <Ionicons name="close" size={20} color={text} />
-            </Pressable>
+            </Tap>
           )}
         </View>
 
@@ -449,19 +451,21 @@ export function SearchScreen() {
           <View style={{ marginTop: 12 }}>
             {!musicSupported && <Text style={{ color: textSecondary }}>{tr('search.phoneOnly')}</Text>}
             {(suggest?.queries ?? []).slice(0, 6).map((q) => (
-              <Pressable key={`q-${q}`} onPress={() => runSearch(q)} style={styles.queryRow}>
+              <Tap kind="row" radius={12} key={`q-${q}`} onPress={() => runSearch(q)} style={styles.queryRow}>
                 <Ionicons name="search" size={18} color={textSecondary} />
                 <Text numberOfLines={1} style={{ flex: 1, color: text, fontSize: 15 }}>
                   {q}
                 </Text>
                 {/* Chép từ khoá lên ô tìm kiếm để gõ tiếp */}
-                <Pressable onPress={() => onChangeText(q + ' ')} hitSlop={10}>
+                <Tap kind="button" radius={12} onPress={() => onChangeText(q + ' ')} hitSlop={10}>
                   <Ionicons name="arrow-up" size={18} color={textSecondary} style={{ transform: [{ rotate: '-45deg' }] }} />
-                </Pressable>
-              </Pressable>
+                </Tap>
+              </Tap>
             ))}
             {(suggest?.items ?? []).map((it) => (
-              <Pressable
+              <Tap
+                kind="row"
+                radius={12}
                 key={`s-${it.kind}-${it.id}`}
                 onPress={() => onSuggestItem(it)}
                 onLongPress={it.song ? () => songMenu(toTrack(it.song!)) : undefined}
@@ -484,11 +488,11 @@ export function SearchScreen() {
                   </Text>
                 </View>
                 {it.song && (
-                  <Pressable onPress={() => songMenu(toTrack(it.song!))} hitSlop={12} style={{ paddingLeft: 6 }}>
+                  <Tap kind="button" radius={12} onPress={() => songMenu(toTrack(it.song!))} hitSlop={12} style={{ paddingLeft: 6 }}>
                     <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-                  </Pressable>
+                  </Tap>
                 )}
-              </Pressable>
+              </Tap>
             ))}
           </View>
   );
@@ -497,7 +501,11 @@ export function SearchScreen() {
               {KINDS.map((k) => {
                 const on = !userMode && k === kind;
                 return (
-                  <Pressable
+                  <Tap
+                    kind="button"
+                    radius={18}
+                    haptic="select"
+                    shadow="self"
                     key={k}
                     onPress={() => {
                       if (on) return;
@@ -507,13 +515,13 @@ export function SearchScreen() {
                     style={[styles.chip, { backgroundColor: on ? accent : theme.colors.surface }, popEdge(true)]}
                   >
                     <Text style={{ color: on ? theme.colors.onAccent : text, fontWeight: '700', fontSize: 13 }}>{tr(`search.filter.${k}`)}</Text>
-                  </Pressable>
+                  </Tap>
                 );
               })}
               {/* Người dùng: chỉ khi bấm vào mục này mới tìm các tài khoản khớp với từ khoá */}
-              <Pressable onPress={() => !userMode && runUsers(query)} style={[styles.chip, { backgroundColor: userMode ? accent : theme.colors.surface }]}>
+              <Tap kind="button" radius={18} haptic="select" onPress={() => !userMode && runUsers(query)} style={[styles.chip, { backgroundColor: userMode ? accent : theme.colors.surface }]}>
                 <Text style={{ color: userMode ? theme.colors.onAccent : text, fontWeight: '700', fontSize: 13 }}>{tr('search.filter.users')}</Text>
-              </Pressable>
+              </Tap>
             </ScrollView>
   );
   // Kết quả mục Người dùng: avatar, Tên#tag, số người theo dõi. Bấm vào để mở hồ sơ
@@ -521,16 +529,16 @@ export function SearchScreen() {
     <View style={{ marginTop: 6 }}>
       <Text style={{ color: textSecondary, fontSize: 13, marginBottom: 6 }}>{tr('community.searchHint')}</Text>
       {usersFailed ? (
-        <Pressable onPress={() => runUsers(query)}>
+        <Tap kind="button" radius={12} onPress={() => runUsers(query)}>
           <Text style={{ color: textSecondary }}>{tr('community.loadFailed')}</Text>
-        </Pressable>
+        </Tap>
       ) : usersFor !== query.trim() || !users ? (
         <ActivityIndicator color={accentText} style={{ marginTop: 20 }} />
       ) : users.length === 0 ? (
         <Text style={{ color: textSecondary, marginTop: 10 }}>{tr('community.noUsers')}</Text>
       ) : (
         users.map((u) => (
-          <Pressable key={u.id} onPress={() => push({ type: 'user', id: u.id })} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+          <Tap kind="row" radius={12} key={u.id} onPress={() => push({ type: 'user', id: u.id })} style={styles.row}>
             <View style={[styles.cover, { borderRadius: 28, backgroundColor: u.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
               {u.avatar ? <Image source={{ uri: u.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 20 }}>{u.name.slice(0, 1).toUpperCase()}</Text>}
             </View>
@@ -543,7 +551,7 @@ export function SearchScreen() {
                 {u.followers} {tr('community.followers')}
               </Text>
             </View>
-          </Pressable>
+          </Tap>
         ))
       )}
     </View>
@@ -554,20 +562,20 @@ export function SearchScreen() {
     <View style={{ marginTop: 22 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
         <Text style={{ flex: 1, color: text, fontSize: 18, fontWeight: '700' }}>{tr('search.recent')}</Text>
-        <Pressable onPress={() => kvSet(HISTORY, [])} hitSlop={8}>
+        <Tap kind="button" radius={12} onPress={() => kvSet(HISTORY, [])} hitSlop={8}>
           <Text style={{ color: accentText, fontWeight: '700', fontSize: 14 }}>{tr('search.clearHistory')}</Text>
-        </Pressable>
+        </Tap>
       </View>
       {history.map((h, i) => (
         // từng dòng lịch sử trượt xuống từ ô tìm kiếm, nối đuôi nhau (dòng sau trễ hơn dòng trước một chút)
         <RAnimated.View key={h} entering={searchAnim.current ? FadeInDown.duration(240).delay(70 + Math.min(i, 8) * 28).easing(EASE_OUT) : undefined}>
-        <Pressable onPress={() => runSearch(h)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }, pressed && { opacity: 0.6 }]}>
+        <Tap kind="row" radius={12} onPress={() => runSearch(h)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }}>
           <Ionicons name="time-outline" size={20} color={textSecondary} />
           <Text numberOfLines={1} style={{ flex: 1, color: text, fontSize: 16 }}>{h}</Text>
-          <Pressable onPress={() => removeHistory(h)} hitSlop={10}>
+          <Tap kind="button" radius={12} onPress={() => removeHistory(h)} hitSlop={10}>
             <Ionicons name="close" size={18} color={textSecondary} />
-          </Pressable>
-        </Pressable>
+          </Tap>
+        </Tap>
         </RAnimated.View>
       ))}
     </View>
@@ -603,7 +611,7 @@ export function SearchScreen() {
               if (!vids.length) return <Text style={{ color: textSecondary }}>{tr('search.nothing', { q: query.trim() })}</Text>;
               return vids.map((t, i) => (
                 <Stagger key={`ytv-${t.id}`} i={i}>
-                  <Pressable onPress={() => playTrack(t, vids)} onLongPress={() => songMenu(t)} style={styles.row}>
+                  <Tap kind="row" radius={12} onPress={() => playTrack(t, vids)} onLongPress={() => songMenu(t)} style={styles.row}>
                     <Image source={{ uri: t.thumb }} style={[styles.ytThumb, { backgroundColor: theme.colors.surface }]} />
                     <View style={{ flex: 1 }}>
                       <Text numberOfLines={2} style={{ color: t.id === track.id ? accentText : text, fontSize: 15, fontWeight: '600' }}>{t.title}</Text>
@@ -612,10 +620,10 @@ export function SearchScreen() {
                         {t.artist}
                       </Text>
                     </View>
-                    <Pressable onPress={() => songMenu(t)} hitSlop={12} style={{ paddingLeft: 6 }}>
+                    <Tap kind="button" radius={12} onPress={() => songMenu(t)} hitSlop={12} style={{ paddingLeft: 6 }}>
                       <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-                    </Pressable>
-                  </Pressable>
+                    </Tap>
+                  </Tap>
                 </Stagger>
               ));
             })()}
@@ -640,7 +648,7 @@ export function SearchScreen() {
               // Tiêu đề nhóm: ở Tất cả thì nhóm nào cũng có; ở Bài hát chỉ cần tiêu đề "Video" để tách khỏi bài hát
               const head = (label: string, force = false) => (all || force) && <Text style={[styles.sectionHead, { color: text }]}>{label}</Text>;
               const songRow = (t: Track, label: string) => (
-                <Pressable key={`yt-${t.id}`} onPress={() => playTrack(t, playable)} onLongPress={() => songMenu(t)} style={styles.row}>
+                <Tap kind="row" radius={12} key={`yt-${t.id}`} onPress={() => playTrack(t, playable)} onLongPress={() => songMenu(t)} style={styles.row}>
                   <Image source={{ uri: t.thumb }} style={[styles.cover, { backgroundColor: theme.colors.surface, borderRadius: 4 }]} />
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={{ color: t.id === track.id ? accentText : text, fontSize: 16, fontWeight: '600' }}>
@@ -651,13 +659,13 @@ export function SearchScreen() {
                     </Text>
                   </View>
                   {/* Nút ... : mở bảng thao tác của bài */}
-                  <Pressable onPress={() => songMenu(t)} hitSlop={12} style={{ paddingLeft: 6 }}>
+                  <Tap kind="button" radius={12} onPress={() => songMenu(t)} hitSlop={12} style={{ paddingLeft: 6 }}>
                     <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-                  </Pressable>
-                </Pressable>
+                  </Tap>
+                </Tap>
               );
               const cardRow = (c: Card) => (
-                <Pressable key={`${c.kind}-${c.id}`} onPress={() => openCard(c)} style={styles.row}>
+                <Tap kind="row" radius={12} key={`${c.kind}-${c.id}`} onPress={() => openCard(c)} style={styles.row}>
                   {c.thumb ? (
                     <Image source={{ uri: c.thumb }} style={[styles.cover, { borderRadius: c.kind === 'artist' ? 28 : 4, backgroundColor: theme.colors.surface }]} />
                   ) : (
@@ -673,7 +681,7 @@ export function SearchScreen() {
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={textSecondary} />
-                </Pressable>
+                </Tap>
               );
               return (
                 <>
@@ -692,7 +700,7 @@ export function SearchScreen() {
                   {albums.map(cardRow)}
                   {libs.length > 0 && head(tr('search.inLibrary'))}
                   {libs.map((r) => (
-                    <Pressable key={`lib-${r.key}`} onPress={() => openLib(r)} style={styles.row}>
+                    <Tap kind="row" radius={12} key={`lib-${r.key}`} onPress={() => openLib(r)} style={styles.row}>
                       {r.thumb ? (
                         <Image source={{ uri: r.thumb }} style={[styles.cover, { borderRadius: r.kind === 'artist' ? 28 : 4, backgroundColor: theme.colors.surface }]} />
                       ) : (
@@ -706,7 +714,7 @@ export function SearchScreen() {
                           {r.kind === 'artist' ? tr('kind.artist') : r.kind === 'album' ? tr('kind.album') : tr('kind.playlist')}
                         </Text>
                       </View>
-                    </Pressable>
+                    </Tap>
                   ))}
                 </>
               );
@@ -824,10 +832,12 @@ function GenreTile({ title, color, width, height, onPress }: { title: string; co
   const rgb = rgbOf(color);
   const dark = theme.colors.glassTint === 'dark';
   return (
-    <ScalePressable onPress={onPress} style={[styles.tile, { width, height }, glassShadow(1, !dark)]}>
+    <Tap kind="card" radius={TILE_R} shadow="fill" onPress={onPress} style={[styles.tile, { width, height }, glassShadow(1, !dark)]}>
+      {(p) => (
+      <>
       {/* tấm kính như dock (nổi trên nền, có bóng đổ), màu thể loại loang nhẹ từ góc trên trái thay vì phủ đặc
           → vẫn thấy chất kính, nhận ra thể loại qua sắc màu + viền + biểu tượng */}
-      <GlassFill radius={TILE_R} solid={0.5} slab />
+      <GlassFill radius={TILE_R} solid={0.5} slab press={p} />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: TILE_R, borderCurve: 'continuous', overflow: 'hidden' }]}>
         <LinearGradient
           colors={[`rgba(${rgb},${glass.alpha(dark ? 0.42 : 0.5, dark ? 0.58 : 0.66).toFixed(2)})`, `rgba(${rgb},${dark ? 0.1 : 0.14})`, `rgba(${rgb},0)`]}
@@ -845,7 +855,9 @@ function GenreTile({ title, color, width, height, onPress }: { title: string; co
         color={dark ? `rgb(${rgb})` : '#FFFFFF'}
         style={{ position: 'absolute', right: 12, bottom: 10, textShadowColor: `rgba(${rgb},0.9)`, textShadowRadius: 12 }}
       />
-    </ScalePressable>
+      </>
+      )}
+    </Tap>
   );
 }
 

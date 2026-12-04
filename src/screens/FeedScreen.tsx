@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
@@ -8,7 +8,8 @@ import { useAnimatedBack } from '../nav/SwipeBack';
 import { useContentInsets } from '../components/FloatingDock';
 import { PostCard } from '../components/PostCard';
 import { feedKey, useFeed } from '../components/FeedList';
-import { pressLook, squareRadius } from '../components/Glass';
+import { squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 
 // Bảng tin đầy đủ (bấm >> ở mục Bảng tin trên Home): kéo xuống ở đầu trang để làm mới,
 // cuộn tới cuối tự tải thêm bài cũ hơn. Không có thanh cuộn
@@ -33,9 +34,9 @@ export function FeedScreen() {
         contentContainerStyle={{ paddingTop: pad.top + 8, paddingBottom: pad.bottom + pad.endPadding, paddingHorizontal: 16 }}
         ListHeaderComponent={
           <View style={styles.head}>
-            <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.back, { backgroundColor: surface }, pressLook(pressed, BACK_R, false)]}>
+            <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { backgroundColor: surface }]}>
               <Ionicons name="chevron-back" size={22} color={text} />
-            </Pressable>
+            </Tap>
             <Text style={{ color: text, fontSize: 28, fontWeight: '800' }}>{t('community.feed')}</Text>
           </View>
         }
@@ -43,9 +44,9 @@ export function FeedScreen() {
           posts === null && !error ? (
             <ActivityIndicator color={accentText} style={{ marginTop: 30 }} />
           ) : error ? (
-            <Pressable onPress={() => refresh()}>
+            <Tap kind="button" radius={12} onPress={() => refresh()}>
               <Text style={{ color: textSecondary, marginTop: 20 }}>{t('community.loadFailed')}</Text>
-            </Pressable>
+            </Tap>
           ) : (
             <Text style={{ color: textSecondary, marginTop: 20 }}>{t('community.feedEmpty')}</Text>
           )
