@@ -81,8 +81,12 @@ export function Slider({
     grow.value = withSpring(on ? 1 : 0, SPRING);
   };
 
+  // Plain keys only: the worklets Babel plugin rejects a spread inside a gesture config object (bundle failed, 05/12)
   const pan = usePanGesture({
-    ...(vertical ? { activeOffsetY: [-4, 4] as [number, number], failOffsetX: [-14, 14] as [number, number] } : { activeOffsetX: [-4, 4] as [number, number], failOffsetY: [-14, 14] as [number, number] }),
+    activeOffsetX: vertical ? undefined : [-4, 4],
+    failOffsetY: vertical ? undefined : [-14, 14],
+    activeOffsetY: vertical ? [-4, 4] : undefined,
+    failOffsetX: vertical ? [-14, 14] : undefined,
     onActivate: (e) => {
       'worklet';
       hold(true);
