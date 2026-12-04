@@ -35,6 +35,8 @@ export async function coverUrl(uid: string, localId: string, cover?: string, fal
   return url;
 }
 
+const SHARED_MAX = 1000; // same limit as the shared_playlists_tracks_check constraint
+
 export async function syncSharedPlaylists() {
   const uid = currentAccount()?.id;
   if (!uid) return;
@@ -47,8 +49,11 @@ export async function syncSharedPlaylists() {
     const saved = kvGet<Record<string, string>>(HASHES(uid)) ?? {};
     const hashes = { ...saved };
     const pub = getPlaylists().filter((p) => p.isPublic);
+    let failed: unknown = null;
     for (const p of pub) {
-      const tracks = getPlaylistTracks(p.id).map(({ id, title, artist, color, duration, thumb, album }) => ({ id, title, artist, color, duration, thumb, album }));
+      // The server keeps at most 1000 songs per shared playlist (log 05/12: a 1000+ song playlist failed the check
+      // constraint on every sync, and its error stopped every playlist after it). Share the first 1000
+      const tracks = getPlaylistTracks(p.id).slice(0, SHARED_MAX).map(({ id, title, artist, color, duration, thumb, album }) => ({ id, title, artist, color, duration, thumb, album }));
       const h = hashOf(JSON.stringify([p.title, p.description ?? '', p.cover ?? '', tracks.map((t) => t.id)]));
       if (hashes[p.id] === h) continue;
       const cover_url = await coverUrl(uid, p.id, p.cover, tracks[0]?.thumb).catch(() => null);
@@ -58,7 +63,11 @@ export async function syncSharedPlaylists() {
           { local_id: p.id, title: p.title.slice(0, 100), description: p.description?.slice(0, 500) ?? null, cover_url, tracks, updated_at: new Date().toISOString() },
           { onConflict: 'user_id,local_id' }
         );
-      if (error) throw error;
+      // One playlist failing must not block the others: remember the error, go on, report it once at the end
+      if (error) {
+        failed = failed ?? error;
+        continue;
+      }
       hashes[p.id] = h;
     }
     // Playlist đã tắt Công khai hoặc đã xoá: gỡ khỏi server
@@ -71,6 +80,7 @@ export async function syncSharedPlaylists() {
     }
     // Chỉ ghi khi có thay đổi (ghi vào bộ nhớ làm cả app tưởng dữ liệu đổi → lại gọi đồng bộ → lặp mãi)
     if (JSON.stringify(saved) !== JSON.stringify(hashes)) kvSet(HASHES(uid), hashes);
+    if (failed) throw failed;
   } catch (e) {
     console.warn('[shared] sync', e);
   } finally {

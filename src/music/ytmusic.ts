@@ -605,7 +605,7 @@ export async function getCollection(kind: 'playlist' | 'album', id: string, maxS
     title: str(h?.title),
     subtitle: str(h?.subtitle) || str(h?.second_subtitle),
     thumb: lastThumb(h?.thumbnail),
-    songs,
+    songs: songs.slice(0, maxSongs), // the last page can run past the limit
     owner: ownerOf(h),
   };
 }
