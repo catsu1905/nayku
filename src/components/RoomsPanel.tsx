@@ -63,9 +63,9 @@ export function RoomsPanel() {
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       const key = `room.err.${e?.message}` as StringKey;
-      const known = ['not_found', 'too_many_attempts', 'ended'].includes(e?.message);
+      const known = ['not_found', 'too_many_attempts', 'ended', 'full'].includes(e?.message);
       setErr(t(known ? key : 'room.err.generic'));
-      if (e?.message === 'ended') load();
+      if (fromList) load(); // the list was out of date
     }
     setBusy(false);
   };

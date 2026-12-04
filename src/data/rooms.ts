@@ -1,12 +1,18 @@
-// MOCK: in-memory, replaced by the Supabase backend (Opus)
-// Music rooms (04/12). Everything here lives in memory and is gone when the app closes. The exported names and types
-// are the contract for the screens; the real backend keeps them and swaps what is inside.
+// Music rooms (04/12), backed by Supabase (supabase/015_music_rooms.sql).
+// The exported names and types are the contract the screens were built on (they first ran on an in-memory mock).
+//
+// How a room stays in sync: the host's phone writes what is playing (song, position, paused) with room_set_playing;
+// the server stamps the time. Every phone in the room listens to that one row over Realtime and plays the song from
+// YouTube itself (RoomSync follows it). Chat rows arrive the same way. Reactions go over a broadcast channel and are
+// batched (free plan: 100 Realtime messages per second for the whole project, each message counts once per receiver).
 import { useEffect, useState } from 'react';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { Track } from './mock';
-import { tracks as MOCK_TRACKS } from './mock';
 import { currentAccount } from './auth';
-import { getProfile } from './profile';
-import { getLikedTracks, getPlaylistTracks } from './db';
+import { cacheGet, cacheSet, getLikedTracks, getPlaylistTracks } from './db';
+import { log } from './applog';
+
+const sb = () => (require('../backend/supabase') as typeof import('../backend/supabase')).supabase;
 
 export type RoomPrivacy = 'public' | 'private';
 export interface RoomPlaylist {
@@ -27,6 +33,7 @@ export interface Room {
   playlists: RoomPlaylist[];
   live: boolean;
   listenerCount: number;
+  // at = when positionMs was true, on THIS phone's clock (converted from the server clock)
   nowPlaying?: { track: Track; positionMs: number; at: number; paused: boolean; playlistId: string };
   createdAt: number;
 }
@@ -46,252 +53,390 @@ export interface RoomMessage {
   kind: 'text' | 'join' | 'leave' | 'nowPlaying';
 }
 
-interface State {
-  room: Room;
+// ---------------------------------------------------------------------------------------------------------------
+// Server clock: server time − phone time, from the last room_json the server sent (server_now)
+let clockOffset = 0;
+const learnClock = (serverNow?: number) => {
+  if (typeof serverNow === 'number' && serverNow > 0) clockOffset = serverNow - Date.now();
+};
+
+const slimTrack = (t: Track): Track => ({ id: t.id, title: t.title, artist: t.artist, color: t.color, duration: t.duration, thumb: t.thumb, album: t.album });
+
+function toRoom(r: any): Room {
+  if (r.server_now) learnClock(Number(r.server_now));
+  const np = r.now_playing;
+  return {
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    privacy: r.privacy === 'private' ? 'private' : 'public',
+    hostId: r.host_id,
+    hostName: r.host_name,
+    hostAvatar: r.host_avatar ?? undefined,
+    playlists: Array.isArray(r.playlists) ? r.playlists : [],
+    live: !r.ended_at,
+    listenerCount: Number(r.listener_count) || 0,
+    nowPlaying:
+      np && np.track
+        ? { track: np.track, positionMs: Number(np.positionMs) || 0, at: Number(np.at) - clockOffset, paused: !!np.paused, playlistId: np.playlistId ?? '' }
+        : undefined,
+    createdAt: Date.parse(r.created_at) || Date.now(),
+  };
+}
+const toMessage = (m: any): RoomMessage => ({
+  id: String(m.id),
+  userId: m.user_id,
+  name: m.name,
+  avatar: m.avatar ?? undefined,
+  text: m.body ?? '',
+  at: Date.parse(m.created_at) || Date.now(),
+  kind: m.kind,
+});
+const toMember = (m: any): RoomMember => ({ userId: m.user_id, name: m.name, avatar: m.avatar ?? undefined, isHost: !!m.is_host });
+
+// ---------------------------------------------------------------------------------------------------------------
+// The room this phone is in (kept across app restarts, so a crash brings you back into the same room)
+type Active = { id: string; host: boolean; start?: boolean } | null;
+const ACTIVE_KEY = 'rooms:active';
+let active: Active = null;
+let activeLoaded = false;
+const activeSubs = new Set<() => void>();
+function setActive(a: Active) {
+  active = a;
+  activeLoaded = true;
+  try {
+    cacheSet(ACTIVE_KEY, a ? { id: a.id, host: a.host } : null);
+  } catch {
+    // no database (web)
+  }
+  activeSubs.forEach((f) => f());
+}
+export function getActiveRoom(): Active {
+  if (!activeLoaded) {
+    activeLoaded = true;
+    try {
+      active = cacheGet<Active>(ACTIVE_KEY)?.value ?? null;
+    } catch {
+      active = null;
+    }
+  }
+  return active;
+}
+export function useActiveRoom(): Active {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const f = () => force((v) => v + 1);
+    activeSubs.add(f);
+    return () => {
+      activeSubs.delete(f);
+    };
+  }, []);
+  return getActiveRoom();
+}
+// RoomSync clears `start` once it has started the host's first song
+export function markRoomStarted() {
+  if (active?.start) active = { ...active, start: false };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// One entry per open room: data, the Realtime channel, heartbeat, reactions
+type Status = 'loading' | 'live' | 'ended' | 'error';
+interface Entry {
+  room: Room | null;
   members: RoomMember[];
   messages: RoomMessage[];
+  status: Status;
   subs: Set<() => void>;
-  reactionSubs: Set<(emoji: string, userId: string) => void>;
-  timer?: ReturnType<typeof setInterval>;
-  joiners: string[];
-  mine: boolean;
+  rx: Set<(emoji: string, userId: string) => void>;
+  ch?: RealtimeChannel;
+  hb?: ReturnType<typeof setInterval>;
+  rxOut: Record<string, number>;
+  rxTimer?: ReturnType<typeof setTimeout>;
+  tracks: Map<string, Track[]>;
 }
+const entries = new Map<string, Entry>();
+const notify = (e: Entry) => e.subs.forEach((f) => f());
+const MAX_MESSAGES = 200;
+const REACTIONS = ['🔥', '❤️', '😂', '👏', '💜'];
 
-const rooms = new Map<string, State>();
-const usedCodes = new Set<string>();
-let seq = 1;
-const wrong: number[] = []; // times of wrong codes, for 'too_many_attempts'
-
-const me = () => {
-  const acc = currentAccount();
-  const p = getProfile();
-  return { id: acc?.id ?? 'me', name: p.name, avatar: p.avatar };
-};
-const notify = (s: State) => s.subs.forEach((f) => f());
-const pad4 = (n: number) => String(n).padStart(4, '0');
-
-export async function reserveRoomCode(): Promise<string> {
-  let code = '';
-  do code = pad4(Math.floor(Math.random() * 10000));
-  while (usedCodes.has(code));
-  return code;
-}
-
-const toTrack = (t: { id: string; title: string; artist: string; color: string; duration: number; thumb?: string; album?: string }): Track => ({
-  id: t.id,
-  title: t.title,
-  artist: t.artist,
-  color: t.color,
-  duration: t.duration,
-  thumb: t.thumb,
-  album: t.album,
-});
-
-function tracksOf(p: RoomPlaylist): Track[] {
-  let list: Track[] = [];
-  try {
-    list = p.id === 'liked' ? getLikedTracks() : getPlaylistTracks(p.id).map(toTrack);
-  } catch {
-    list = [];
+function entry(roomId: string, seed?: Room): Entry {
+  let e = entries.get(roomId);
+  if (e) {
+    if (seed && !e.room) {
+      e.room = seed;
+      e.status = seed.live ? 'live' : 'ended';
+    }
+    return e;
   }
-  return list.length ? list : MOCK_TRACKS;
+  e = { room: seed ?? null, members: [], messages: [], status: seed ? (seed.live ? 'live' : 'ended') : 'loading', subs: new Set(), rx: new Set(), rxOut: {}, tracks: new Map() };
+  entries.set(roomId, e);
+  open(roomId, e);
+  return e;
 }
 
-function addMessage(s: State, m: Omit<RoomMessage, 'id' | 'at'>) {
-  s.messages = [...s.messages, { ...m, id: `m${seq++}`, at: Date.now() }].slice(-200);
-  notify(s);
+async function loadMembers(roomId: string, e: Entry) {
+  const { data } = await sb().from('room_members').select('user_id, name, avatar, is_host').eq('room_id', roomId).order('joined_at');
+  if (data) {
+    e.members = data.map(toMember);
+    notify(e);
+  }
 }
 
-function startPlaying(s: State, playlistId: string, index: number) {
-  const pl = s.room.playlists.find((p) => p.id === playlistId) ?? s.room.playlists[0];
-  const list = tracksOf(pl);
-  const track = list[((index % list.length) + list.length) % list.length];
-  s.room = { ...s.room, nowPlaying: { track, positionMs: 0, at: Date.now(), paused: false, playlistId: pl.id } };
-  addMessage(s, { userId: 'sys', name: '', text: `${track.title} · ${track.artist}`, kind: 'nowPlaying' });
+function roomEnded(roomId: string, e: Entry) {
+  e.status = 'ended';
+  if (e.room) e.room = { ...e.room, live: false };
+  if (e.hb) clearInterval(e.hb);
+  e.hb = undefined;
+  if (active?.id === roomId) setActive(null);
+  notify(e);
 }
 
-function startFakeActivity(s: State) {
-  if (s.timer) return;
-  s.timer = setInterval(() => {
-    // a fake listener joins every 20 s (so the count animation can be seen)
-    const name = s.joiners.shift();
-    if (name && s.room.live) {
-      s.members = [...s.members, { userId: `f_${name}`, name, isHost: false }];
-      s.room = { ...s.room, listenerCount: s.members.length };
-      addMessage(s, { userId: `f_${name}`, name, text: '', kind: 'join' });
-    }
-    // the playing track ends: next one
-    const np = s.room.nowPlaying;
-    if (np && !np.paused && s.room.live) {
-      const pos = np.positionMs + (Date.now() - np.at);
-      if (pos >= np.track.duration * 1000) {
-        const list = tracksOf(s.room.playlists.find((p) => p.id === np.playlistId) ?? s.room.playlists[0]);
-        const i = list.findIndex((t) => t.id === np.track.id);
-        startPlaying(s, np.playlistId, i + 1);
+async function open(roomId: string, e: Entry) {
+  try {
+    // Already a member (joined, or the app was closed while in the room): rejoin refreshes my "last seen"
+    const { data: row, error } = await sb().rpc('rejoin_room', { p_room: roomId });
+    if (error) throw error;
+    if (row) e.room = toRoom(row);
+    else {
+      const { data } = await sb().from('rooms').select('*').eq('id', roomId).maybeSingle();
+      if (!data) {
+        e.status = 'error';
+        if (active?.id === roomId) setActive(null);
+        notify(e);
+        return;
       }
+      e.room = toRoom(data);
     }
-  }, 20000);
+    e.status = e.room.live ? 'live' : 'ended';
+    if (!e.room.live) {
+      roomEnded(roomId, e);
+      return;
+    }
+    const { data: msgs } = await sb().from('room_messages').select('*').eq('room_id', roomId).order('id', { ascending: false }).limit(50);
+    e.messages = (msgs ?? []).reverse().map(toMessage);
+    await loadMembers(roomId, e);
+    notify(e);
+  } catch (err) {
+    log('ui', `phòng nhạc: không mở được ${roomId}: ${String((err as any)?.message ?? err)}`);
+    e.status = 'error';
+    notify(e);
+    return;
+  }
+  if (!entries.has(roomId)) return; // closed while loading
+
+  // Realtime: my room's row (song, play/pause, listener count, ended) + new chat rows + reactions
+  e.ch = sb()
+    .channel(`room:${roomId}`, { config: { broadcast: { self: false } } })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` }, (p: any) => {
+      const before = e.room;
+      e.room = toRoom(p.new);
+      if (!e.room.live) return roomEnded(roomId, e);
+      if (before?.listenerCount !== e.room.listenerCount) loadMembers(roomId, e);
+      notify(e);
+    })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_messages', filter: `room_id=eq.${roomId}` }, (p: any) => {
+      const m = toMessage(p.new);
+      if (e.messages.some((x) => x.id === m.id)) return;
+      e.messages = [...e.messages.slice(-(MAX_MESSAGES - 1)), m];
+      notify(e);
+    })
+    .on('broadcast', { event: 'rx' }, ({ payload }: any) => {
+      const counts = payload?.c as Record<string, number> | undefined;
+      if (!counts) return;
+      let delay = 0;
+      for (const [emoji, n] of Object.entries(counts)) {
+        if (!REACTIONS.includes(emoji)) continue;
+        for (let i = 0; i < Math.min(4, Number(n) || 0); i++) {
+          setTimeout(() => e.rx.forEach((f) => f(emoji, String(payload?.u ?? ''))), delay);
+          delay += 220;
+        }
+      }
+    })
+    .subscribe((status: string) => {
+      // after a dropped connection the row may have changed while we were away
+      if (status !== 'SUBSCRIBED' || !e.room) return;
+      sb()
+        .from('rooms')
+        .select('*')
+        .eq('id', roomId)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          e.room = toRoom(data);
+          if (!e.room.live) roomEnded(roomId, e);
+          else notify(e);
+        });
+    });
+
+  // "still here" every 60 s (the server lets listeners go after 3 minutes, ends the room 15 minutes after the host)
+  e.hb = setInterval(async () => {
+    const { data, error } = await sb().rpc('room_heartbeat', { p_room: roomId });
+    if (!error && data === false) roomEnded(roomId, e);
+  }, 60000);
 }
 
-function build(room: Room, mine: boolean, host: { id: string; name: string; avatar?: string }, extraMembers: string[]): State {
-  const members: RoomMember[] = [
-    { userId: host.id, name: host.name, avatar: host.avatar, isHost: true },
-    ...(mine ? [] : [{ userId: me().id, name: me().name, avatar: me().avatar, isHost: false }]),
-    ...extraMembers.map((n) => ({ userId: `f_${n}`, name: n, isHost: false })),
-  ];
-  const s: State = {
-    room: { ...room, listenerCount: members.length },
-    members,
-    messages: [],
-    subs: new Set(),
-    reactionSubs: new Set(),
-    joiners: ['Hà', 'Linh', 'Quân', 'Vy', 'Bảo', 'Chi'],
-    mine,
-  };
-  rooms.set(room.id, s);
-  usedCodes.add(room.code);
-  addMessage(s, { userId: host.id, name: host.name, text: '', kind: 'join' });
-  if (extraMembers[0]) addMessage(s, { userId: `f_${extraMembers[0]}`, name: extraMembers[0], text: 'bài này hay quá 😭', kind: 'text' });
-  startPlaying(s, room.playlists[0].id, 0);
-  startFakeActivity(s);
-  return s;
+// Close the channel when no screen uses the room and this phone is not in it any more
+function release(roomId: string) {
+  const e = entries.get(roomId);
+  if (!e || e.subs.size || active?.id === roomId) return;
+  if (e.hb) clearInterval(e.hb);
+  if (e.rxTimer) clearTimeout(e.rxTimer);
+  if (e.ch) sb().removeChannel(e.ch);
+  entries.delete(roomId);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The contract used by the screens
+export async function reserveRoomCode(): Promise<string> {
+  const { data, error } = await sb().rpc('free_room_code');
+  if (error) throw error;
+  return String(data);
+}
+
+function tracksOfLocal(id: string): Track[] {
+  try {
+    return (id === 'liked' ? getLikedTracks() : getPlaylistTracks(id)).slice(0, 500).map(slimTrack);
+  } catch {
+    return [];
+  }
 }
 
 export async function createRoom(p: { code: string; name: string; privacy: RoomPrivacy; playlists: RoomPlaylist[] }): Promise<Room> {
-  const u = me();
-  const room: Room = {
-    id: `room${seq++}`,
-    code: p.code,
-    name: p.name.trim() || `${u.name}`,
-    privacy: p.privacy,
-    hostId: u.id,
-    hostName: u.name,
-    hostAvatar: u.avatar,
-    playlists: p.playlists,
-    live: true,
-    listenerCount: 1,
-    createdAt: Date.now(),
-  };
-  return build(room, true, u, ['Minh', 'An', 'Khoa']).room;
+  const payload = p.playlists.slice(0, 10).map((pl) => ({ source: pl.source, id: pl.id, title: pl.title, thumb: pl.thumb ?? null, tracks: tracksOfLocal(pl.id) }));
+  const { data, error } = await sb().rpc('create_room', { p_code: p.code, p_name: p.name, p_privacy: p.privacy, p_playlists: payload });
+  if (error) throw error;
+  const room = toRoom(data);
+  // a listener who opens their own room leaves the room they were in
+  const prev = getActiveRoom();
+  if (prev && prev.id !== room.id && !prev.host) leaveRoom(prev.id);
+  const e = entry(room.id, room);
+  for (const pl of payload) e.tracks.set(pl.id, pl.tracks);
+  setActive({ id: room.id, host: true, start: true });
+  log('ui', `phòng nhạc: tạo phòng ${room.code} (${room.privacy}, ${payload.length} playlist)`);
+  return room;
 }
 
-// Two public rooms by other people, so the Home list is not empty
-function seedRooms() {
-  if (rooms.size) return;
-  const mk = (name: string, code: string, host: string, extra: string[], titles: string[]) => {
-    const pls: RoomPlaylist[] = titles.map((t, i) => ({ source: 'shared', id: `seed_${code}_${i}`, title: t, count: 4 + i * 3 }));
-    build(
-      { id: `room${seq++}`, code, name, privacy: 'public', hostId: `h_${host}`, hostName: host, playlists: pls, live: true, listenerCount: 0, createdAt: Date.now() - 600000 },
-      false,
-      { id: `h_${host}`, name: host },
-      extra,
-    );
-  };
-  mk('Lofi học bài', '2468', 'Minh', ['Hà', 'Quân', 'Vy', 'Bảo', 'Chi', 'Linh', 'An', 'Khoa'], ['Lofi Girl', 'Rainy Study']);
-  mk('Rap Việt 2026', '1357', 'An', ['Khoa', 'Linh'], ['Rap Việt Top 50']);
-}
-
+// Errors (Error.message): not_found, too_many_attempts, full, not_signed_in
 export async function joinRoomByCode(code: string): Promise<Room> {
-  seedRooms();
-  const now = Date.now();
-  while (wrong.length && now - wrong[0] > 60000) wrong.shift();
-  if (wrong.length >= 5) throw new Error('too_many_attempts');
-  const s = [...rooms.values()].find((r) => r.room.code === code);
-  if (!s) {
-    wrong.push(now);
-    throw new Error('not_found');
+  const { data, error } = await sb().rpc('join_room', { p_code: code });
+  if (error) throw error;
+  if (data?.error) throw new Error(String(data.error));
+  const room = toRoom(data);
+  entry(room.id, room);
+  const mine = room.hostId === currentAccount()?.id;
+  const prev = getActiveRoom();
+  if (prev && prev.id !== room.id) {
+    // a host keeps their own room running and only looks in; a listener moves to the new room
+    if (prev.host && !mine) return room;
+    if (!prev.host) leaveRoom(prev.id);
   }
-  if (!s.room.live) throw new Error('ended');
-  return s.room;
+  setActive({ id: room.id, host: mine });
+  return room;
 }
 
 export async function listPublicRooms(): Promise<Room[]> {
-  seedRooms();
-  return [...rooms.values()].filter((s) => s.room.privacy === 'public' && s.room.live).map((s) => s.room).sort((a, b) => b.listenerCount - a.listenerCount);
+  const { data, error } = await sb().from('rooms').select('*').eq('privacy', 'public').is('ended_at', null).order('listener_count', { ascending: false }).limit(30);
+  if (error) throw error;
+  return (data ?? []).map(toRoom);
 }
 
 export async function roomPlaylistTracks(roomId: string, playlistId: string): Promise<Track[]> {
-  const s = rooms.get(roomId);
-  const pl = s?.room.playlists.find((p) => p.id === playlistId);
-  if (!pl) return [];
-  return tracksOf(pl);
+  const e = entries.get(roomId);
+  const hit = e?.tracks.get(playlistId);
+  if (hit) return hit;
+  const { data, error } = await sb().from('room_tracks').select('tracks').eq('room_id', roomId).eq('playlist_id', playlistId).maybeSingle();
+  if (error || !data) return [];
+  const list = (data.tracks as Track[]) ?? [];
+  e?.tracks.set(playlistId, list);
+  return list;
 }
 
-export function useRoom(roomId: string): { room: Room | null; members: RoomMember[]; messages: RoomMessage[]; status: 'loading' | 'live' | 'ended' | 'error' } {
+export function useRoom(roomId: string): { room: Room | null; members: RoomMember[]; messages: RoomMessage[]; status: Status } {
   const [, force] = useState(0);
   useEffect(() => {
-    const s = rooms.get(roomId);
-    if (!s) return;
+    const e = entry(roomId);
     const f = () => force((v) => v + 1);
-    s.subs.add(f);
+    e.subs.add(f);
+    f();
     return () => {
-      s.subs.delete(f);
+      e.subs.delete(f);
+      setTimeout(() => release(roomId), 0);
     };
   }, [roomId]);
-  const s = rooms.get(roomId);
-  if (!s) return { room: null, members: [], messages: [], status: 'error' };
-  return { room: s.room, members: s.members, messages: s.messages, status: s.room.live ? 'live' : 'ended' };
+  const e = entries.get(roomId);
+  if (!e) return { room: null, members: [], messages: [], status: 'loading' };
+  return { room: e.room, members: e.members, messages: e.messages, status: e.status };
 }
 
+// Errors (Error.message): slow_down (more than 5 messages in 10 s), not_member
 export async function sendMessage(roomId: string, text: string): Promise<void> {
-  const s = rooms.get(roomId);
   const body = text.trim().slice(0, 300);
-  if (!s || !body) return;
-  const u = me();
-  addMessage(s, { userId: u.id, name: u.name, avatar: u.avatar, text: body, kind: 'text' });
-  // a fake listener answers
-  const other = s.members.find((m) => m.userId.startsWith('f_'));
-  if (other) setTimeout(() => addMessage(s, { userId: other.userId, name: other.name, text: '🔥', kind: 'text' }), 1800);
+  if (!body) return;
+  const { error } = await sb().rpc('send_room_message', { p_room: roomId, p_body: body });
+  if (error) throw new Error(error.message?.includes('slow_down') ? 'slow_down' : error.message);
 }
 
+// Shown on my phone at once; sent to the others in one batch at most every 2.5 s
 export function sendReaction(roomId: string, emoji: string): void {
-  const s = rooms.get(roomId);
-  if (!s) return;
-  const u = me();
-  s.reactionSubs.forEach((f) => f(emoji, u.id));
-  // someone else reacts back
-  setTimeout(() => s.reactionSubs.forEach((f) => f(emoji, 'f_x')), 700);
+  const e = entries.get(roomId);
+  if (!e || !REACTIONS.includes(emoji)) return;
+  const me = currentAccount()?.id ?? 'me';
+  e.rx.forEach((f) => f(emoji, me));
+  e.rxOut[emoji] = (e.rxOut[emoji] ?? 0) + 1;
+  if (e.rxTimer) return;
+  e.rxTimer = setTimeout(() => {
+    e.rxTimer = undefined;
+    const c = e.rxOut;
+    e.rxOut = {};
+    if (Object.keys(c).length) e.ch?.send({ type: 'broadcast', event: 'rx', payload: { c, u: me } });
+  }, 2500);
 }
 
 export function onReaction(roomId: string, cb: (emoji: string, userId: string) => void): () => void {
-  const s = rooms.get(roomId);
-  if (!s) return () => {};
-  s.reactionSubs.add(cb);
+  const e = entry(roomId);
+  e.rx.add(cb);
   return () => {
-    s.reactionSubs.delete(cb);
+    e.rx.delete(cb);
   };
 }
 
-export async function hostControl(roomId: string, action: 'play' | 'pause' | 'next' | 'prev'): Promise<void> {
-  const s = rooms.get(roomId);
-  const np = s?.room.nowPlaying;
-  if (!s || !np || !s.mine) return;
-  if (action === 'play' || action === 'pause') {
-    const pos = np.positionMs + (np.paused ? 0 : Date.now() - np.at);
-    s.room = { ...s.room, nowPlaying: { ...np, positionMs: pos, at: Date.now(), paused: action === 'pause' } };
-    notify(s);
-    return;
-  }
-  const list = tracksOf(s.room.playlists.find((p) => p.id === np.playlistId) ?? s.room.playlists[0]);
-  const i = list.findIndex((t) => t.id === np.track.id);
-  startPlaying(s, np.playlistId, action === 'next' ? i + 1 : i - 1);
+// The host's controls drive the host's own player; RoomSync then writes the new state to the room
+type Bridge = { togglePlay: () => void; next: () => void; prev: () => void; isPlaying: () => boolean };
+let bridge: Bridge | null = null;
+export function setRoomPlayerBridge(b: Bridge | null) {
+  bridge = b;
+}
+export async function hostControl(_roomId: string, action: 'play' | 'pause' | 'next' | 'prev'): Promise<void> {
+  if (!bridge) return;
+  if (action === 'next') bridge.next();
+  else if (action === 'prev') bridge.prev();
+  else if ((action === 'play') !== bridge.isPlaying()) bridge.togglePlay();
+}
+
+// Host only: what my player is playing now
+export async function publishNowPlaying(roomId: string, np: { track: Track; positionMs: number; paused: boolean; playlistId: string }) {
+  const { error } = await sb().rpc('room_set_playing', { p_room: roomId, p_np: { ...np, track: slimTrack(np.track) } });
+  if (error) log('ui', `phòng nhạc: không cập nhật được bài đang phát: ${error.message}`);
 }
 
 export async function endLive(roomId: string): Promise<void> {
-  const s = rooms.get(roomId);
-  if (!s || !s.mine) return;
-  s.room = { ...s.room, live: false };
-  if (s.timer) clearInterval(s.timer);
-  usedCodes.delete(s.room.code);
-  notify(s);
+  const { error } = await sb().rpc('end_room', { p_room: roomId });
+  if (error) throw error;
+  const e = entries.get(roomId);
+  if (e) roomEnded(roomId, e);
+  else if (active?.id === roomId) setActive(null);
 }
 
+// Listeners leave; the host leaving the page keeps the room going (it ends with "End live", or 15 minutes after the
+// host's phone was last seen)
 export function leaveRoom(roomId: string): void {
-  const s = rooms.get(roomId);
-  if (!s) return;
-  const u = me();
-  s.members = s.members.filter((m) => m.userId !== u.id || m.isHost);
-  s.room = { ...s.room, listenerCount: s.members.length };
-  if (!s.mine) addMessage(s, { userId: u.id, name: u.name, text: '', kind: 'leave' });
-  notify(s);
+  const a = getActiveRoom();
+  if (a?.id === roomId && a.host) return;
+  if (a?.id === roomId) setActive(null);
+  sb()
+    .rpc('leave_room', { p_room: roomId })
+    .then(({ error }) => {
+      if (error) log('ui', `phòng nhạc: rời phòng lỗi: ${error.message}`);
+    });
+  setTimeout(() => release(roomId), 0);
 }

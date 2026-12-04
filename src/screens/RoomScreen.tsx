@@ -1,10 +1,10 @@
 // Music room page (04/12): now-playing card with LIVE badge, listeners, chat, reactions and the host's queue.
 // Host only controls the music. Chat / Queue / People are floating popups (RoomPopups).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, FadeInDown, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { useNav } from '../nav/Nav';
@@ -57,18 +57,8 @@ function LiveDot() {
   const v = useSharedValue(1);
   useEffect(() => {
     if (reduced) return;
-    let on = true;
-    const loop = () => {
-      if (!on) return;
-      v.set(withTiming(0.25, { duration: 700 }));
-      setTimeout(() => on && v.set(withTiming(1, { duration: 700 })), 700);
-    };
-    loop();
-    const id = setInterval(loop, 1400);
-    return () => {
-      on = false;
-      clearInterval(id);
-    };
+    v.set(withRepeat(withTiming(0.25, { duration: 700 }), -1, true));
+    return () => cancelAnimation(v);
   }, [reduced, v]);
   const style = useAnimatedStyle(() => ({ opacity: v.get() }));
   return <Animated.View style={[{ width: 9, height: 9, borderRadius: 3, backgroundColor: '#E5484D' }, style]} />;
@@ -139,6 +129,13 @@ export function RoomScreen({ id }: { id: string }) {
     <PopButton square height={42} onPress={goBack} accessibilityLabel={t('room.back')} icon={<Ionicons name="chevron-back" size={22} color={text} />} />
   );
 
+  if (!room && status === 'loading') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={textSecondary} />
+      </View>
+    );
+  }
   if (!room) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
@@ -320,6 +317,17 @@ export function RoomScreen({ id }: { id: string }) {
             </Text>
           </View>
         </View>
+        {ended && (
+          <Animated.View entering={FadeIn.duration(reduced ? 80 : 200)}>
+            <PopCard radius={18} fill={POP_ACCENTS.yellow} innerStyle={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Ionicons name="stop-circle" size={22} color={pop ? '#111111' : text} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: pop ? '#111111' : text, fontSize: 15, fontWeight: '900' }}>{t('room.ended')}</Text>
+                <Text style={{ color: pop ? '#333333' : textSecondary, fontSize: 12.5, fontWeight: '600' }}>{t('room.endedHint')}</Text>
+              </View>
+            </PopCard>
+          </Animated.View>
+        )}
         {landscape ? (
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
             {nowCard}

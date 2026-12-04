@@ -61,6 +61,7 @@ import { AppIconScreen } from './src/screens/AppIconScreen';
 import { AdminDeviceScreen, AdminScreen } from './src/screens/AdminScreen';
 import { SupportScreen } from './src/screens/SupportScreen';
 import { RoomScreen } from './src/screens/RoomScreen';
+import { RoomSync } from './src/components/RoomSync';
 import { ImportScreen } from './src/screens/ImportScreen';
 import { loadFonts } from './src/theme/fonts';
 import { installDeviceReport } from './src/data/deviceReport';
@@ -376,6 +377,7 @@ function Root() {
       <AmbientEffect paused={ambientOff} />
       {Platform.OS !== 'web' && <JankMonitor />}
       <CoverTintSync />
+      <RoomSync />
       <UpdateNotice />
       <View style={{ flex: 1 }}>
         <ContentArea>

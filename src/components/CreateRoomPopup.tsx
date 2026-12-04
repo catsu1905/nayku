@@ -13,7 +13,7 @@ import { useProfile } from '../data/profile';
 import { getLikedTracks, getPlaylists } from '../data/db';
 import { createRoom, reserveRoomCode, RoomPlaylist, RoomPrivacy } from '../data/rooms';
 import { useActionSheet } from './ActionSheet';
-import { copyText, FloatPopup, PopButton, PopCard, PopInput, PopupHeader } from './PopKit';
+import { canCopy, copyText, FloatPopup, PopButton, PopCard, PopInput, PopupHeader } from './PopKit';
 import { squareRadius } from './Glass';
 
 // Liked Songs first, then the playlists made on this phone
@@ -44,10 +44,14 @@ export function CreateRoomPopup({ onClose }: { onClose: () => void }) {
   const [code, setCode] = useState('');
   const [picked, setPicked] = useState<string[]>(() => (list[0] ? [list[0].id] : []));
   const [busy, setBusy] = useState(false);
+  const [codeFailed, setCodeFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    reserveRoomCode().then((c) => alive && setCode(c));
+    // no code (network hiccup): the room still gets one when it is created
+    reserveRoomCode()
+      .then((c) => alive && setCode(c))
+      .catch(() => alive && setCodeFailed(true));
     return () => {
       alive = false;
     };
@@ -59,7 +63,7 @@ export function CreateRoomPopup({ onClose }: { onClose: () => void }) {
   };
 
   const create = async (close: () => void) => {
-    if (busy || !code || !picked.length) return;
+    if (busy || (!code && !codeFailed) || !picked.length) return;
     setBusy(true);
     try {
       const room = await createRoom({ code, name, privacy, playlists: list.filter((p) => picked.includes(p.id)) });
@@ -134,7 +138,9 @@ export function CreateRoomPopup({ onClose }: { onClose: () => void }) {
                   gap: 10,
                 }}
               >
-                {code ? (
+                {codeFailed && !code ? (
+                  <Text style={{ color: textSecondary, fontSize: 22, fontWeight: '900', letterSpacing: 5 }}>----</Text>
+                ) : code ? (
                   <Animated.Text entering={FadeIn.duration(reduced ? 80 : 220)} style={{ color: text, fontSize: 22, fontWeight: '900', letterSpacing: 5 }}>
                     {code}
                   </Animated.Text>
@@ -145,6 +151,7 @@ export function CreateRoomPopup({ onClose }: { onClose: () => void }) {
                   {t('room.codeHint')}
                 </Text>
               </View>
+              {canCopy() && (
               <PopButton
                 square
                 height={46}
@@ -155,6 +162,7 @@ export function CreateRoomPopup({ onClose }: { onClose: () => void }) {
                   if (await copyText(code)) sheet.toast(t('room.copied'));
                 }}
               />
+              )}
             </View>
 
             {label(t('room.pickPlaylists'), t('room.selected', { n: picked.length }))}
@@ -203,7 +211,7 @@ export function CreateRoomPopup({ onClose }: { onClose: () => void }) {
               height={54}
               fill={POP_ACCENTS.lime}
               label={t('room.createGo')}
-              disabled={!code || !picked.length || busy}
+              disabled={(!code && !codeFailed) || !picked.length || busy}
               onPress={() => create(close)}
               style={{ marginTop: 14 }}
               icon={busy ? <ActivityIndicator color={pop ? '#111111' : text} /> : undefined}

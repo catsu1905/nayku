@@ -24,6 +24,7 @@ export function ChatPopup({ roomId, members, messages, onClose }: { roomId: stri
   const pop = popMode.on;
   const { text, textSecondary } = theme.colors;
   const [draft, setDraft] = useState('');
+  const sheet = useActionSheet();
   const list = useRef<FlatList<RoomMessage>>(null);
 
   useEffect(() => {
@@ -36,7 +37,10 @@ export function ChatPopup({ roomId, members, messages, onClose }: { roomId: stri
     if (!body) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setDraft('');
-    sendMessage(roomId, body);
+    sendMessage(roomId, body).catch((e) => {
+      setDraft(body);
+      sheet.toast(t(e?.message === 'slow_down' ? 'room.slowDown' : 'room.err.generic'));
+    });
   };
 
   const row = ({ item }: { item: RoomMessage }) => {
@@ -210,7 +214,7 @@ export function PeoplePopup({ members, myId, onOpenUser, onClose }: { members: R
   const { text, textSecondary } = theme.colors;
   const [following, setFollowing] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const real = (m: RoomMember) => m.userId !== myId && !m.userId.startsWith('f_');
+  const real = (m: RoomMember) => m.userId !== myId;
 
   useEffect(() => {
     let alive = true;
