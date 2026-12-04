@@ -14,11 +14,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { requireOptionalNativeModule } from 'expo';
 import * as Haptics from 'expo-haptics';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_ACCENTS } from '../theme/pop';
 import { SmartImage } from './Cover';
-import { GlassFill, glassShadow, popShadowOffset, pressLook, squareRadius } from './Glass';
+import { GlassFill, glassShadow, squareRadius } from './Glass';
+import { Tap, type TapHaptic } from './Tap';
 
 export const EASE = Easing.bezier(0.23, 1, 0.32, 1);
 
@@ -67,7 +68,9 @@ export function PopButton({
   children,
   accessibilityLabel,
   badge,
+  haptic,
 }: {
+  haptic?: TapHaptic; // only for important actions (play/pause, like, send, tab change); never on every button
   icon?: React.ReactNode;
   label?: string;
   fill?: string;
@@ -85,18 +88,20 @@ export function PopButton({
   const pop = popMode.on;
   const R = squareRadius(height);
   const line = Math.min(popMode.line, 2.5);
-  const o = popShadowOffset(R);
   const face = fill ?? theme.colors.surface;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Tap
+      kind="button"
+      radius={R}
+      shadow={pop ? 'self' : 'none'}
+      haptic={haptic}
       accessibilityLabel={accessibilityLabel ?? label}
       disabled={disabled}
       hitSlop={8}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={300}
-      style={({ pressed }) => [
+      style={[
         {
           height,
           minWidth: square ? height : undefined,
@@ -110,32 +115,25 @@ export function PopButton({
           paddingHorizontal: square ? 0 : 14,
           opacity: disabled ? 0.4 : 1,
         },
-        pop
-          ? { backgroundColor: face, borderWidth: line, borderColor: popMode.ink, boxShadow: !pressed && popMode.offset ? `${o}px ${o}px 0px ${popMode.shadow}` : undefined }
-          : glassShadow(0.6, theme.colors.glassTint !== 'dark'),
-        pressLook(pressed, R),
+        pop ? { backgroundColor: face, borderWidth: line, borderColor: popMode.ink } : glassShadow(0.6, theme.colors.glassTint !== 'dark'),
         style,
       ]}
     >
-      {({ pressed }) => (
-        <>
-          {!pop && <GlassFill radius={R} solid={0.4} slab pressed={pressed} />}
-          {!pop && !!fill && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: R, backgroundColor: alpha(fill, 0.4) }]} />}
-          {icon}
-          {!!label && (
-            <Text numberOfLines={1} style={{ color: pop && fill ? '#111111' : theme.colors.text, fontSize: height >= 50 ? 16 : 14, fontWeight: '800' }}>
-              {label}
-            </Text>
-          )}
-          {children}
-          {!!badge && (
-            <View style={[styles.badge, { borderColor: pop ? popMode.ink : 'rgba(255,255,255,0.6)' }]}>
-              <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{badge > 99 ? '99+' : badge}</Text>
-            </View>
-          )}
-        </>
+      {!pop && <GlassFill radius={R} solid={0.4} slab />}
+      {!pop && !!fill && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: R, backgroundColor: alpha(fill, 0.4) }]} />}
+      {icon}
+      {!!label && (
+        <Text numberOfLines={1} style={{ color: pop && fill ? '#111111' : theme.colors.text, fontSize: height >= 50 ? 16 : 14, fontWeight: '800' }}>
+          {label}
+        </Text>
       )}
-    </Pressable>
+      {children}
+      {!!badge && (
+        <View style={[styles.badge, { borderColor: pop ? popMode.ink : 'rgba(255,255,255,0.6)' }]}>
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{badge > 99 ? '99+' : badge}</Text>
+        </View>
+      )}
+    </Tap>
   );
 }
 
@@ -162,19 +160,19 @@ export function PopCard({
 }) {
   const { theme } = useTheme();
   const pop = popMode.on;
-  const inner = (pressed: boolean) => (
+  const inner = (press?: SharedValue<number>) => (
     <>
-      <GlassFill radius={radius} solid={solid} slab pressed={pressed} />
+      <GlassFill radius={radius} solid={solid} slab press={press} />
       {!!fill && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: pop ? fill : alpha(fill, 0.35) }]} />}
       <View style={innerStyle}>{children}</View>
     </>
   );
   const base = [{ borderRadius: radius }, glassShadow(0.8, theme.colors.glassTint !== 'dark')];
-  if (!onPress) return <View style={[...base, style]}>{inner(false)}</View>;
+  if (!onPress) return <View style={[...base, style]}>{inner()}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [...base, pressLook(pressed, radius), style]}>
-      {({ pressed }) => inner(pressed)}
-    </Pressable>
+    <Tap kind="card" radius={radius} shadow="fill" accessibilityLabel={accessibilityLabel} onPress={onPress} style={[...base, style]}>
+      {(p) => inner(p)}
+    </Tap>
   );
 }
 

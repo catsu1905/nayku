@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import RNMaskedView from '@react-native-masked-view/masked-view';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 import { useTheme } from '../theme/ThemeProvider';
@@ -117,6 +118,23 @@ export function pressLook(pressed: boolean, radius: number, popShadow = true) {
   return { transform: [{ scale: 0.93 }] };
 }
 
+// Pop fill whose hard shadow follows a Tap press: the parent slides by o·p, the shadow offset shrinks to o·(1−p),
+// so on screen the shadow never moves and the face lands on it
+function PopPressFill({ press, radius, fill, ink }: { press: SharedValue<number>; radius: number; fill: string; ink: string }) {
+  const o = popShadowOffset(radius);
+  const color = popMode.shadow;
+  const sh = useAnimatedStyle(() => {
+    const d = o * (1 - press.get());
+    return { boxShadow: `${d}px ${d}px 0px ${color}` };
+  });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'circular', backgroundColor: fill, borderWidth: popMode.line, borderColor: ink }, sh]}
+    />
+  );
+}
+
 export function GlassFill({
   radius = 0,
   solid = 0,
@@ -126,8 +144,10 @@ export function GlassFill({
   material: forceMaterial,
   liquid,
   pressed = false,
+  press,
 }: {
   pressed?: boolean; // Pop: hide the hard shadow while the button is held down (see pressLook)
+  press?: SharedValue<number>; // from <Tap shadow="fill">: the shadow shrinks as the face slides onto it (0 up … 1 down)
   radius?: number;
   solid?: number;
   slab?: boolean;
@@ -151,6 +171,7 @@ export function GlassFill({
   if (theme.style === 'pop' && !forceMaterial) {
     const fill = forceDark ? POP_DARK.surface : theme.colors.surface;
     const ink = forceDark ? POP_DARK.border : theme.colors.border;
+    if (press && solid !== 0 && popMode.offset) return <PopPressFill press={press} radius={radius} fill={fill} ink={ink} />;
     return (
       <View
         pointerEvents="none"
