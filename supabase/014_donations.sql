@@ -37,3 +37,6 @@ grant select on public.donation_milestones, public.donations to anon, authentica
 insert into public.donation_milestones (sort, amount_usd, title_en, title_vi, note_en, note_vi) values
   (1, 99, 'ZYX on the App Store', 'ZYX lên App Store', 'Pays for the Apple Developer membership (one year).', 'Trả phí tài khoản Apple Developer (một năm).'),
   (2, 1000, 'Big goal: $1,000', 'Mục tiêu lớn: $1.000', null, null);
+
+-- 05/12: the receive date is optional (the maintainer may leave it out)
+alter table public.donations alter column received_on drop not null;

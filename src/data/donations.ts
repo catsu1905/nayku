@@ -17,7 +17,7 @@ export interface Milestone {
 
 export interface Donation {
   id: number;
-  receivedOn: string; // YYYY-MM-DD
+  receivedOn?: string; // YYYY-MM-DD; left empty when the maintainer does not record the date
   amountUsd: number;
   originalAmount?: number;
   originalCurrency?: string;
@@ -69,7 +69,7 @@ function build(milestones: Milestone[], donations: Donation[]): Funding {
 export async function fetchFunding(): Promise<Funding> {
   const [m, d] = await Promise.all([
     sb().from('donation_milestones').select('*').order('sort', { ascending: true }),
-    sb().from('donations').select('*').order('received_on', { ascending: false }).order('id', { ascending: false }),
+    sb().from('donations').select('*').order('received_on', { ascending: false, nullsFirst: false }).order('id', { ascending: false }),
   ]);
   if (m.error) throw m.error;
   if (d.error) throw d.error;
@@ -85,7 +85,7 @@ export async function fetchFunding(): Promise<Funding> {
   }));
   const donations: Donation[] = (d.data ?? []).map((r: any) => ({
     id: num(r.id),
-    receivedOn: r.received_on,
+    receivedOn: opt(r.received_on),
     amountUsd: num(r.amount_usd),
     originalAmount: r.original_amount == null ? undefined : num(r.original_amount),
     originalCurrency: opt(r.original_currency),

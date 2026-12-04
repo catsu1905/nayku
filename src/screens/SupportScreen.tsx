@@ -84,7 +84,8 @@ export function SupportScreen() {
   const donations = funding?.donations ?? [];
   const shown = showAll ? donations : donations.slice(0, STATEMENT_PAGE);
   const statementHint = (d: Donation) => {
-    const lines = [`${d.receivedOn} · ${t(CHANNEL_KEY[d.channel] ?? 'donate.channel.other')}`];
+    const channel = t(CHANNEL_KEY[d.channel] ?? 'donate.channel.other');
+    const lines = [d.receivedOn ? `${d.receivedOn} · ${channel}` : channel];
     if (d.originalCurrency && d.originalCurrency !== 'USD' && d.originalAmount != null) {
       const rate = d.fxRate != null ? ` · ${t('donate.rate', { rate: plain(d.fxRate), cur: d.originalCurrency })}` : '';
       lines.push(`${plain(d.originalAmount)} ${d.originalCurrency}${rate}`);
