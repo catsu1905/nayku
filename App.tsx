@@ -40,6 +40,7 @@ import { useSession } from './src/data/auth';
 import { PlayerTransition } from './src/components/PlayerTransition';
 import { BackdropBlur } from './src/components/BackdropBlur';
 import { NavProvider, Page, useNav, useNavStack } from './src/nav/Nav';
+import { emitHomeReselect } from './src/nav/homeEvents';
 import { CollectionScreen } from './src/screens/CollectionScreen';
 import { ArtistScreen } from './src/screens/ArtistScreen';
 import { FadeLayer, SwipeBack } from './src/nav/SwipeBack';
@@ -257,6 +258,8 @@ function Root() {
     }
   }, [depth, tabFade]);
   const go = (t: TabId) => {
+    // Home pressed while Home is already showing (no page open on top): Home scrolls itself to the top
+    if (t === 'home' && tab === 'home' && depth === 0) emitHomeReselect();
     if (t !== 'player') {
       setLastTab(t);
       nav.reset(); // đổi tab thì đóng các trang đang mở (playlist, album...)

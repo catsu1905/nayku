@@ -7,9 +7,11 @@ import { loadTrendingSummed, trendingId } from '../data/trending';
 import { PostCard } from '../components/PostCard';
 import { feedKey, useFeed } from '../components/FeedList';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, PixelRatio, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeOut, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
-import { useDockCollapse } from '../components/dockCollapse';
+import { ActivityIndicator, Image, LayoutChangeEvent, Modal, PixelRatio, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, FadeOut, SharedValue, useAnimatedProps, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { setDockCollapsed, useDockCollapse } from '../components/dockCollapse';
+import { onHomeReselect } from '../nav/homeEvents';
+import { log } from '../data/applog';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
@@ -140,7 +142,7 @@ async function loadTrending(range: TrendingRange, region: TrendingRegion): Promi
 type HomeTab = 'forYou' | 'community';
 let lastHomeTab: HomeTab = 'forYou'; // remembered while the app is open
 
-function HomeTabs({ value, onChange }: { value: HomeTab; onChange: (v: HomeTab) => void }) {
+function HomeTabs({ value, onChange, compact, onLayout }: { value: HomeTab; onChange: (v: HomeTab) => void; compact?: boolean; onLayout?: (e: LayoutChangeEvent) => void }) {
   const { theme } = useTheme();
   const t = useT();
   const pop = theme.style === 'pop';
@@ -152,21 +154,40 @@ function HomeTabs({ value, onChange }: { value: HomeTab; onChange: (v: HomeTab) 
         key={id}
         onPress={() => onChange(id)}
         style={[
-          { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, borderCurve: 'continuous' },
+          { flex: 1, alignItems: 'center', paddingVertical: compact ? 6 : 10, borderRadius: 12, borderCurve: 'continuous' },
           on && { backgroundColor: accent },
           on && pop && { borderWidth: 2, borderColor: border },
         ]}
       >
-        <Text style={{ color: on ? onAccent : text, fontWeight: '900', fontSize: 15 }}>{label}</Text>
+        <Text style={{ color: on ? onAccent : text, fontWeight: '900', fontSize: compact ? 13 : 15 }}>{label}</Text>
       </Pressable>
     );
   };
   return (
-    <View style={[{ flexDirection: 'row', gap: 5, padding: 5, marginBottom: 22, borderRadius: 16, borderCurve: 'continuous' }, glassShadow(0.7, theme.colors.glassTint !== 'dark')]}>
+    <View onLayout={onLayout} style={[{ flexDirection: 'row', gap: 5, padding: 5, marginBottom: 22, borderRadius: 16, borderCurve: 'continuous' }, compact && { marginBottom: 0, width: 220 }, glassShadow(0.7, theme.colors.glassTint !== 'dark')]}>
       <GlassFill radius={16} solid={0.45} slab />
       {item('forYou', t('home.tab.forYou'))}
       {item('community', t('home.tab.community'))}
     </View>
+  );
+}
+
+// Small copy of the For You / Community switch that fades in at the top once the full one has scrolled away, so the
+// tab can be changed from anywhere in the list. y = scroll offset, end = where the full switch ends (both shared values)
+function StickyTabPill({ y, end, top, value, onChange }: { y: SharedValue<number>; end: SharedValue<number>; top: number; value: HomeTab; onChange: (v: HomeTab) => void }) {
+  const p = useSharedValue(0);
+  useAnimatedReaction(
+    () => end.value > 0 && y.value > end.value,
+    (on, prev) => {
+      if (on !== prev) p.value = withTiming(on ? 1 : 0, { duration: 180, easing: Easing.bezier(0.23, 1, 0.32, 1) });
+    }
+  );
+  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * -8 }] }));
+  const props = useAnimatedProps(() => ({ pointerEvents: p.value > 0.5 ? 'box-none' : 'none' }) as any);
+  return (
+    <Animated.View animatedProps={props} style={[{ position: 'absolute', left: 0, right: 0, top, alignItems: 'center' }, style]}>
+      <HomeTabs compact value={value} onChange={onChange} />
+    </Animated.View>
   );
 }
 
@@ -896,6 +917,24 @@ export function HomeScreen() {
     homeY.value = e.contentOffset.y;
   });
   useDockCollapse(homeY);
+  const tabsEnd = useSharedValue(0); // y where the full For You / Community switch ends, inside the scrolling content
+  const scrollRef = useRef<any>(null); // For You list
+  const feedRef = useRef<any>(null); // Community list
+  // Another tab: the new list starts at the top, so the stored offset (and the small pill) must reset too
+  useEffect(() => {
+    homeY.value = 0;
+  }, [tab, homeY]);
+  // Home pressed again on the dock: scroll to the top and show the dock
+  useEffect(
+    () =>
+      onHomeReselect(() => {
+        log('ui', 'bấm Home lần nữa: cuộn về đầu');
+        scrollRef.current?.scrollTo?.({ y: 0, animated: true });
+        feedRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+        setDockCollapsed(false);
+      }),
+    []
+  );
   const offline = useOffline();
   useRenderProbe('Home', { theme, landscape, t, pad, push, offline });
   // Xoay máy (dọc ⇄ ngang): bố cục Home đổi hẳn (một cột ⇄ hai cột) nên dựng lại từ đầu → trước đây các khối "nhảy" sang
@@ -968,7 +1007,16 @@ export function HomeScreen() {
         </Pressable>
       </Animated.View>
       {/* For You (music) / Community (what other people share). Offline: no Community */}
-      {!offline && <HomeTabs value={tab} onChange={setTab} />}
+      {!offline && (
+        <HomeTabs
+          value={tab}
+          onChange={setTab}
+          onLayout={(e) => {
+            // the Community list adds its own top padding before the header; the For You scroll view already counts it in y
+            tabsEnd.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height + (tab === 'community' ? pad.top + 16 : 0);
+          }}
+        />
+      )}
       {editing && <EditHome onClose={() => setEditing(false)} />}
     </>
   );
@@ -1002,10 +1050,32 @@ export function HomeScreen() {
     );
   }
 
-  if (community) return <CommunityList header={header('up')} onScroll={dockScroll} />;
+  // Small switch that appears at the top after scrolling past the full one (portrait, online only)
+  const pill = offline ? null : (
+    <StickyTabPill
+      y={homeY}
+      end={tabsEnd}
+      top={pad.top + 6}
+      value={tab}
+      onChange={(v) => {
+        log('ui', `bấm thanh tab dính: → ${v}`);
+        setTab(v);
+      }}
+    />
+  );
+
+  if (community)
+    return (
+      <View style={{ flex: 1 }}>
+        <CommunityList header={header('up')} onScroll={dockScroll} listRef={feedRef} />
+        {pill}
+      </View>
+    );
 
   return (
+    <View style={{ flex: 1 }}>
     <Animated.ScrollView
+      ref={scrollRef}
       onScroll={dockScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
@@ -1032,6 +1102,8 @@ export function HomeScreen() {
         <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>
       )}
     </Animated.ScrollView>
+    {pill}
+    </View>
   );
 }
 
@@ -1076,13 +1148,14 @@ const styles = StyleSheet.create({
 });
 
 // Portrait Community tab: Home's header + tabs on top, then every post. Pull to refresh, older posts load near the end
-function CommunityList({ header, onScroll }: { header: React.ReactNode; onScroll: ReturnType<typeof useAnimatedScrollHandler> }) {
+function CommunityList({ header, onScroll, listRef }: { header: React.ReactNode; onScroll: ReturnType<typeof useAnimatedScrollHandler>; listRef?: React.Ref<any> }) {
   const { theme } = useTheme();
   const pad = useContentInsets();
   const { posts, error, refreshing, more, refresh, loadMore } = useFeed(20);
   const { accent, accentText } = theme.colors;
   return (
     <Animated.FlatList
+      ref={listRef}
       data={posts ?? []}
       keyExtractor={feedKey}
       onScroll={onScroll}
