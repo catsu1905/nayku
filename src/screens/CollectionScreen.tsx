@@ -35,7 +35,7 @@ import { deleteAppFile, pickSquareImage } from '../data/images';
 import { openComposer } from '../components/PostComposer';
 import { currentAccount } from '../data/auth';
 import { fetchSharedPlaylist } from '../data/community';
-import { popMode, popRow, popThumb } from '../theme/pop';
+import { popMode, popRow, popThumb, POP_ACCENTS } from '../theme/pop';
 
 type Row = Track & { position?: number };
 const DL_GREEN = '#34C759'; // xanh lá kiểu iOS: cả danh sách đã tải về máy
@@ -639,8 +639,8 @@ const SongRow = React.memo(function SongRow({
 }) {
   // In a user playlist, holding a row lifts it for drag-to-reorder, so the menu is only on the "…" button there
   const pop = popMode.on;
-  return (
-    <Pressable onPress={() => handlers.current.play(item)} onLongPress={longPressMenu ? () => handlers.current.menu(item) : undefined} style={[styles.row, popRow(playing, colors.accent)]}>
+  const inner = (
+    <>
       {/* Album: các bài cùng ảnh bìa nên bỏ ảnh đi (giống Spotify); playlist thì giữ ảnh từng bài */}
       {showThumb &&
         (item.thumb ? (
@@ -655,6 +655,37 @@ const SongRow = React.memo(function SongRow({
           <Text numberOfLines={1} style={{ flex: 1, color: pop && playing ? colors.onAccent ?? '#111111' : colors.textSecondary, fontSize: 14 }}>{item.artist}</Text>
         </View>
       </View>
+    </>
+  );
+  if (pop) {
+    // Pop (Tyson 04/12, option B): three separate blocks — the song card, a heart box and a "…" box, both boxes as tall
+    // as the row. Each has its own hard shadow; a pressed box drops onto its shadow
+    const o = popMode.offset ? Math.max(3, Math.round(popMode.offset * 0.75)) : 0;
+    const shadow = o ? { boxShadow: `${o}px ${o}px 0px ${popMode.shadow}` } : null;
+    const side = (pressed: boolean) => [
+      styles.popSide,
+      { borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, backgroundColor: popMode.fill },
+      pressed ? (o ? { transform: [{ translateX: o }, { translateY: o }] } : { transform: [{ scale: 0.93 }] }) : shadow,
+    ];
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8, marginVertical: 4, marginRight: o }}>
+        <Pressable onPress={() => handlers.current.play(item)} onLongPress={longPressMenu ? () => handlers.current.menu(item) : undefined} style={[styles.row, popRow(playing, colors.accent), { flex: 1, marginVertical: 0 }, shadow]}>
+          {inner}
+        </Pressable>
+        {showHeart && (
+          <Pressable onPress={() => handlers.current.like(item)} style={({ pressed }) => [side(pressed), isLiked && { backgroundColor: POP_ACCENTS.pink }]} accessibilityRole="button" accessibilityLabel={isLiked ? 'Unlike' : 'Like'} accessibilityState={{ selected: isLiked }}>
+            <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={22} color={popMode.ink} />
+          </Pressable>
+        )}
+        <Pressable onPress={() => handlers.current.menu(item)} style={({ pressed }) => side(pressed)} accessibilityRole="button">
+          <Ionicons name="ellipsis-horizontal" size={20} color={popMode.ink} />
+        </Pressable>
+      </View>
+    );
+  }
+  return (
+    <Pressable onPress={() => handlers.current.play(item)} onLongPress={longPressMenu ? () => handlers.current.menu(item) : undefined} style={[styles.row, popRow(playing, colors.accent)]}>
+      {inner}
       {showHeart && (
         <Pressable onPress={() => handlers.current.like(item)} hitSlop={10} style={styles.heart} accessibilityRole="button" accessibilityLabel={isLiked ? 'Unlike' : 'Like'} accessibilityState={{ selected: isLiked }}>
           <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={22} color={isLiked ? colors.accentText : colors.textSecondary} />
@@ -686,5 +717,6 @@ const styles = StyleSheet.create({
   thumb: { width: 48, height: 48, borderRadius: 4 },
   more: { width: 32, alignItems: 'flex-end' },
   heart: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
+  popSide: { width: 46, borderRadius: 14, borderCurve: 'circular', alignItems: 'center', justifyContent: 'center' },
   dlDot: { width: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
 });
