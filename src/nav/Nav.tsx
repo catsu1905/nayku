@@ -21,7 +21,7 @@ export type GenrePage = { type: 'genre'; title: string; params: string; color: s
 // Hồ sơ của một người dùng khác (mở từ Tìm kiếm → Người dùng, hoặc bấm vào tên / avatar trong bài đăng)
 export type UserPage = { type: 'user'; id: string };
 // Bảng tin đầy đủ (bấm >> ở mục Bảng tin trên Home)
-export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'dock' } /* Settings → Dock */ | { type: 'appIcon' } /* Settings → App icon */ | { type: 'support' } /* Settings → Support ZYX */ | { type: 'import' } /* Import from Spotify */ | { type: 'admin' } | { type: 'adminDevice'; id: string } /* admin dashboard */;
+export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'dock' } /* Settings → Dock */ | { type: 'appIcon' } /* Settings → App icon */ | { type: 'support' } /* Settings → Support ZYX */ | { type: 'import' } /* Import from Spotify */ | { type: 'admin' } | { type: 'adminDevice'; id: string } /* admin dashboard */ | { type: 'room'; id: string } /* music room */;
 
 interface NavValue {
   push: (p: Page) => void;
