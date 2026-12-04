@@ -157,7 +157,9 @@ interface Entry {
 const entries = new Map<string, Entry>();
 const notify = (e: Entry) => e.subs.forEach((f) => f());
 const MAX_MESSAGES = 200;
-const REACTIONS = ['🔥', '❤️', '😂', '👏', '💜'];
+// Any one emoji is a reaction (the picker offers the whole keyboard set). Checked loosely: short, no spaces, no letters,
+// so a broadcast cannot carry a message
+export const isReaction = (s: unknown): s is string => typeof s === 'string' && s.length > 0 && s.length <= 16 && !/[\sA-Za-z<>]/.test(s);
 
 function entry(roomId: string, seed?: Room): Entry {
   let e = entries.get(roomId);
@@ -244,9 +246,10 @@ async function open(roomId: string, e: Entry) {
       const counts = payload?.c as Record<string, number> | undefined;
       if (!counts) return;
       let delay = 0;
+      let shown = 0;
       for (const [emoji, n] of Object.entries(counts)) {
-        if (!REACTIONS.includes(emoji)) continue;
-        for (let i = 0; i < Math.min(4, Number(n) || 0); i++) {
+        if (!isReaction(emoji)) continue;
+        for (let i = 0; i < Math.min(4, Number(n) || 0) && shown < 12; i++, shown++) {
           setTimeout(() => e.rx.forEach((f) => f(emoji, String(payload?.u ?? ''))), delay);
           delay += 220;
         }
@@ -379,7 +382,7 @@ export async function sendMessage(roomId: string, text: string): Promise<void> {
 // Shown on my phone at once; sent to the others in one batch at most every 2.5 s
 export function sendReaction(roomId: string, emoji: string): void {
   const e = entries.get(roomId);
-  if (!e || !REACTIONS.includes(emoji)) return;
+  if (!e || !isReaction(emoji)) return;
   const me = currentAccount()?.id ?? 'me';
   e.rx.forEach((f) => f(emoji, me));
   e.rxOut[emoji] = (e.rxOut[emoji] ?? 0) + 1;
