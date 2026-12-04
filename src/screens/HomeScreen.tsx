@@ -5,6 +5,7 @@ import { ScalePressable } from '../components/PressScale';
 import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, trendingId } from '../data/trending';
 import { PostCard } from '../components/PostCard';
+import { RoomsPanel } from '../components/RoomsPanel';
 import { feedKey, useFeed } from '../components/FeedList';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, LayoutChangeEvent, Modal, PixelRatio, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -139,7 +140,7 @@ async function loadTrending(range: TrendingRange, region: TrendingRegion): Promi
 // Home → Community (27/11, replaces the Feed box): what other people share, newest first (people you follow and
 // people you don't). Like / comment right here, tap a name or avatar to open that profile.
 // Portrait: a full list under the Home header, pull down to refresh, more posts load near the end.
-type HomeTab = 'forYou' | 'community';
+type HomeTab = 'forYou' | 'community' | 'rooms';
 let lastHomeTab: HomeTab = 'forYou'; // remembered while the app is open
 
 function HomeTabs({ value, onChange, compact, onLayout }: { value: HomeTab; onChange: (v: HomeTab) => void; compact?: boolean; onLayout?: (e: LayoutChangeEvent) => void }) {
@@ -164,10 +165,11 @@ function HomeTabs({ value, onChange, compact, onLayout }: { value: HomeTab; onCh
     );
   };
   return (
-    <View onLayout={onLayout} style={[{ flexDirection: 'row', gap: 5, padding: 5, marginBottom: 22, borderRadius: 16, borderCurve: 'continuous' }, compact && { marginBottom: 0, width: 220 }, glassShadow(0.7, theme.colors.glassTint !== 'dark')]}>
+    <View onLayout={onLayout} style={[{ flexDirection: 'row', gap: 5, padding: 5, marginBottom: 22, borderRadius: 16, borderCurve: 'continuous' }, compact && { marginBottom: 0, width: 300 }, glassShadow(0.7, theme.colors.glassTint !== 'dark')]}>
       <GlassFill radius={16} solid={0.45} slab />
       {item('forYou', t('home.tab.forYou'))}
       {item('community', t('home.tab.community'))}
+      {item('rooms', t('home.tab.rooms'))}
     </View>
   );
 }
@@ -1048,6 +1050,7 @@ export function HomeScreen() {
     </>
   );
   const community = tab === 'community' && !offline;
+  const rooms = tab === 'rooms' && !offline;
   const blocks = (list: HomeSection[], from: 'up' | 'left' | 'right', first = 1) =>
     list.map((s, i) => (
       <Animated.View key={s} entering={enter(i + first, from)} style={{ marginTop: i === 0 ? 0 : 30 }}>
@@ -1068,11 +1071,11 @@ export function HomeScreen() {
           <>
             {header('left')}
             {offline && <Downloaded />}
-            {!community && blocks(leftList, 'left')}
+            {!community && !rooms && blocks(leftList, 'left')}
             {visible.length === 0 && <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>}
           </>
         }
-        right={<View style={{ paddingTop: 4 }}>{community ? <CommunityInline /> : blocks(rightList, 'right', 0)}</View>}
+        right={<View style={{ paddingTop: 4 }}>{community ? <CommunityInline /> : rooms ? <RoomsPanel /> : blocks(rightList, 'right', 0)}</View>}
       />
     );
   }
@@ -1095,6 +1098,23 @@ export function HomeScreen() {
     return (
       <View style={{ flex: 1 }}>
         <CommunityList header={header('up')} onScroll={dockScroll} listRef={feedRef} />
+        {pill}
+      </View>
+    );
+
+  if (rooms)
+    return (
+      <View style={{ flex: 1 }}>
+        <Animated.ScrollView
+          onScroll={dockScroll}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingTop: pad.top + 16, paddingBottom: pad.bottom + pad.endPadding, paddingLeft: pad.left + PAD, paddingRight: pad.right + PAD }}
+        >
+          {header('up')}
+          <RoomsPanel />
+        </Animated.ScrollView>
         {pill}
       </View>
     );
