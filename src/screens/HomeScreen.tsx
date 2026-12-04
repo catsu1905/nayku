@@ -1004,6 +1004,16 @@ export function HomeScreen() {
     <>
       <Animated.View entering={enter(0, from)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
         <Text style={[styles.greeting, { color: theme.colors.text }, df]}>{t(greetingKey())}</Text>
+        {/* Donate: funding progress and statement (Support screen) */}
+        <Pressable onPress={() => push({ type: 'support' })} hitSlop={10} style={({ pressed }) => [styles.donateBtn, { marginRight: 10 }, pressLook(pressed, EDIT_R)]} accessibilityLabel={t('donate.button')}>
+          {({ pressed }) => (
+            <>
+              <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
+              <Ionicons name="cash-outline" size={19} color={theme.colors.text} />
+              <Text style={{ color: theme.colors.text, fontSize: 14, fontWeight: '800' }}>{t('donate.button')}</Text>
+            </>
+          )}
+        </Pressable>
         {/* Thống kê nghe nhạc */}
         <Pressable onPress={() => push({ type: 'stats' })} hitSlop={10} style={({ pressed }) => [styles.editBtn, { marginRight: 10 }, pressLook(pressed, EDIT_R)]} accessibilityLabel={t('stats.title')}>
           {({ pressed }) => (
@@ -1137,6 +1147,7 @@ const EDIT_R = squareRadius(38);
 
 const styles = StyleSheet.create({
   greeting: { flex: 1, fontSize: 26, fontWeight: '800' },
+  donateBtn: { height: 38, paddingHorizontal: 12, borderRadius: EDIT_R, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   editBtn: { width: 38, height: 38, borderRadius: EDIT_R, alignItems: 'center', justifyContent: 'center' },
   editBox: { borderRadius: 12, padding: 14, marginBottom: 24 },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
