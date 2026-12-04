@@ -38,10 +38,15 @@ export function ChatPanel({ roomId, members, messages }: { roomId: string; membe
   const list = useRef<FlatList<RoomMessage>>(null);
   const myId = currentAccount()?.id;
   // Only bubbles that arrive while the panel is open animate; the ones already there (or scrolled back into view) do not
+  // (my message is shown first with a temporary id and then swapped for the saved one: the swap must not animate again)
   const known = useRef<Set<string> | null>(null);
-  if (known.current === null) known.current = new Set(messages.map((m) => m.id));
+  const sig = (m: RoomMessage) => `${m.userId}|${m.text}`;
+  if (known.current === null) known.current = new Set(messages.flatMap((m) => [m.id, sig(m)]));
   useEffect(() => {
-    messages.forEach((m) => known.current!.add(m.id));
+    messages.forEach((m) => {
+      known.current!.add(m.id);
+      if (m.id.startsWith('tmp:')) known.current!.add(sig(m));
+    });
   });
 
   useEffect(() => {
@@ -63,7 +68,7 @@ export function ChatPanel({ roomId, members, messages }: { roomId: string; membe
   const sameGroup = (a?: RoomMessage, b?: RoomMessage) => !!a && !!b && a.kind === 'text' && b.kind === 'text' && a.userId === b.userId && Math.abs(b.at - a.at) <= GROUP_MS;
 
   const row = ({ item, index }: { item: RoomMessage; index: number }) => {
-    const fresh = !known.current!.has(item.id);
+    const fresh = !known.current!.has(item.id) && !(item.kind === 'text' && !item.id.startsWith('tmp:') && known.current!.has(sig(item)));
     if (item.kind !== 'text') {
       const line =
         item.kind === 'join'
@@ -110,6 +115,7 @@ export function ChatPanel({ roomId, members, messages }: { roomId: string; membe
               corners,
               fill ? { backgroundColor: fill } : null,
               pop ? { borderWidth: 2, borderColor: popMode.ink } : null,
+              item.id.startsWith('tmp:') ? { opacity: 0.65 } : null, // still on its way to the server
             ]}
           >
             {!mine && !pop && <GlassFill radius={R} solid={0.5} slab />}

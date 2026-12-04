@@ -11,7 +11,7 @@ import { useT } from '../i18n';
 import { useSession } from '../data/auth';
 import { popShadowOffset, squareRadius } from './Glass';
 import { EASE, PopButton, PopCard } from './PopKit';
-import { FeedIcon, RoomIcon } from './ZyxIcons';
+import { FeedIcon, ForYouIcon, RoomIcon } from './ZyxIcons';
 
 export type HomeTabId = 'forYou' | 'community' | 'rooms';
 
@@ -27,7 +27,7 @@ export const HOME_TAB_ORDER: HomeTabId[] = TABS.map((x) => x.id);
 function TabIcon({ id, size, color }: { id: HomeTabId; size: number; color: string }) {
   if (id === 'community') return <FeedIcon size={size} color={color} />;
   if (id === 'rooms') return <RoomIcon size={size} color={color} />;
-  return <Ionicons name="musical-notes" size={size} color={color} />;
+  return <ForYouIcon size={size} color={color} />;
 }
 
 // One tab tile. The selected one is yellow and lifted: it moves up-left by 2 px and (Pop) gets a longer hard shadow.
