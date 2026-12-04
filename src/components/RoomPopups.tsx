@@ -1,6 +1,6 @@
 // Music room popups (04/12): Chat, Host queue, People. All three float over the room and close on a tap outside.
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, LinearTransition, useReducedMotion } from 'react-native-reanimated';
@@ -165,10 +165,11 @@ export function ChatPanel({ roomId, members, messages }: { roomId: string; membe
 
 export function ChatPopup({ roomId, members, messages, onClose }: { roomId: string; members: RoomMember[]; messages: RoomMessage[]; onClose: () => void }) {
   const t = useT();
+  const { height: winH } = useWindowDimensions();
   return (
-    <FloatPopup onClose={onClose} align="bottom" keyboard maxWidth={560}>
+    <FloatPopup onClose={onClose} align="center" keyboard maxWidth={560}>
       {(close) => (
-        <PopCard radius={26} solid={0.6} style={{ height: 460, maxHeight: '100%' }} innerStyle={{ flex: 1 }}>
+        <PopCard radius={26} solid={0.6} style={{ height: Math.min(520, winH * 0.72), maxHeight: '100%' }} innerStyle={{ flex: 1 }}>
           <PopupHeader title={t('room.chatTitle', { n: members.length })} onClose={close} />
           <ChatPanel roomId={roomId} members={members} messages={messages} />
         </PopCard>
