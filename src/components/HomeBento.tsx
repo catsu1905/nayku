@@ -11,17 +11,27 @@ import { useT } from '../i18n';
 import { useSession } from '../data/auth';
 import { popShadowOffset, squareRadius } from './Glass';
 import { EASE, PopButton, PopCard } from './PopKit';
+import { FeedIcon, RoomIcon } from './ZyxIcons';
 
 export type HomeTabId = 'forYou' | 'community' | 'rooms';
 
-const TABS: { id: HomeTabId; icon: 'musical-notes' | 'people' | 'radio'; key: 'home.tab.forYou' | 'home.tab.community' | 'home.tab.rooms' }[] = [
-  { id: 'forYou', icon: 'musical-notes', key: 'home.tab.forYou' },
-  { id: 'community', icon: 'people', key: 'home.tab.community' },
-  { id: 'rooms', icon: 'radio', key: 'home.tab.rooms' },
+// Row 3 of the bento, lined up under row 2: Music rooms is wide like Donate (its label is long), For You and Community
+// are icon-only squares like stats / edit (Tyson 04/12)
+const TABS: { id: HomeTabId; flex: number; showLabel: boolean; key: 'home.tab.forYou' | 'home.tab.community' | 'home.tab.rooms' }[] = [
+  { id: 'rooms', flex: 2, showLabel: true, key: 'home.tab.rooms' },
+  { id: 'forYou', flex: 1, showLabel: false, key: 'home.tab.forYou' },
+  { id: 'community', flex: 1, showLabel: false, key: 'home.tab.community' },
 ];
+export const HOME_TAB_ORDER: HomeTabId[] = TABS.map((x) => x.id);
+
+function TabIcon({ id, size, color }: { id: HomeTabId; size: number; color: string }) {
+  if (id === 'community') return <FeedIcon size={size} color={color} />;
+  if (id === 'rooms') return <RoomIcon size={size} color={color} />;
+  return <Ionicons name="musical-notes" size={size} color={color} />;
+}
 
 // One tab tile. The selected one is yellow and lifted: it moves up-left by 2 px and (Pop) gets a longer hard shadow.
-function TabTile({ id, icon, label, on, height, row, onPress }: { id: HomeTabId; icon: string; label: string; on: boolean; height: number; row: boolean; onPress: (v: HomeTabId) => void }) {
+function TabTile({ id, label, showLabel, flex, on, height, compact, onPress }: { id: HomeTabId; label: string; showLabel: boolean; flex: number; on: boolean; height: number; compact: boolean; onPress: (v: HomeTabId) => void }) {
   const { theme } = useTheme();
   const reduced = useReducedMotion();
   const lift = useSharedValue(on ? 1 : 0);
@@ -33,7 +43,7 @@ function TabTile({ id, icon, label, on, height, row, onPress }: { id: HomeTabId;
   const o = popShadowOffset(R);
   const ink = on && popMode.on ? '#111111' : theme.colors.text;
   return (
-    <Animated.View style={[{ flex: 1, minWidth: 0 }, liftStyle]}>
+    <Animated.View style={[{ flex, minWidth: 0 }, liftStyle]}>
       <PopButton
         height={height}
         fill={on ? POP_ACCENTS.yellow : undefined}
@@ -43,27 +53,29 @@ function TabTile({ id, icon, label, on, height, row, onPress }: { id: HomeTabId;
           onPress(id);
         }}
         style={[
-          { width: '100%', flexDirection: row ? 'row' : 'column', gap: row ? 6 : 4, paddingHorizontal: 6 },
+          { width: '100%', gap: 8, paddingHorizontal: 8 },
           on && popMode.on && popMode.offset ? { boxShadow: `${o + 3}px ${o + 3}px 0px ${popMode.shadow}` } : null,
         ]}
       >
-        <Ionicons name={icon as any} size={row ? 18 : 24} color={ink} />
-        <Text numberOfLines={1} style={{ color: ink, fontSize: row ? 13 : 13.5, fontWeight: '800', flexShrink: 1 }}>
-          {label}
-        </Text>
+        <TabIcon id={id} size={compact ? 19 : 24} color={ink} />
+        {showLabel && (
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: ink, fontSize: compact ? 13.5 : 16, fontWeight: '800', flexShrink: 1 }}>
+            {label}
+          </Text>
+        )}
       </PopButton>
     </Animated.View>
   );
 }
 
-// The three tab tiles alone. compact = the small sticky version (height 40, icon and label on one row).
-export function HomeTabTiles({ value, onChange, compact, height = 76, gap = 12 }: { value: HomeTabId; onChange: (v: HomeTabId) => void; compact?: boolean; height?: number; gap?: number }) {
+// The three tab tiles alone. compact = the small sticky version (height 40).
+export function HomeTabTiles({ value, onChange, compact, height = 56, gap = 12 }: { value: HomeTabId; onChange: (v: HomeTabId) => void; compact?: boolean; height?: number; gap?: number }) {
   const t = useT();
   const h = compact ? 40 : height;
   return (
     <View style={[{ flexDirection: 'row', gap: compact ? 8 : gap }, compact && { maxWidth: 330, width: '100%', alignSelf: 'center' }]}>
       {TABS.map((x) => (
-        <TabTile key={x.id} id={x.id} icon={x.icon} label={t(x.key)} on={value === x.id} height={h} row={!!compact} onPress={onChange} />
+        <TabTile key={x.id} id={x.id} label={t(x.key)} showLabel={x.showLabel} flex={x.flex} on={value === x.id} height={h} compact={!!compact} onPress={onChange} />
       ))}
     </View>
   );
@@ -122,7 +134,7 @@ export function HomeBento({
           <PopButton height={rowH} accessibilityLabel={t('home.edit.title')} onPress={onEdit} style={{ width: '100%' }} icon={<Ionicons name="options-outline" size={21} color={iconColor()} />} />
         </View>
       </View>
-      {showTabs && <HomeTabTiles value={tab} onChange={onTab} height={landscape ? 64 : 76} gap={gap} />}
+      {showTabs && <HomeTabTiles value={tab} onChange={onTab} height={rowH} gap={gap} />}
     </View>
   );
 }

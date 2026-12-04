@@ -6,7 +6,7 @@ import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, trendingId } from '../data/trending';
 import { PostCard } from '../components/PostCard';
 import { RoomsPanel } from '../components/RoomsPanel';
-import { HomeBento, HomeTabTiles } from '../components/HomeBento';
+import { HOME_TAB_ORDER, HomeBento, HomeTabTiles } from '../components/HomeBento';
 import { feedKey, useFeed } from '../components/FeedList';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, LayoutChangeEvent, Modal, PixelRatio, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -143,7 +143,7 @@ async function loadTrending(range: TrendingRange, region: TrendingRegion): Promi
 // Portrait: a full list under the Home header, pull down to refresh, more posts load near the end.
 type HomeTab = 'forYou' | 'community' | 'rooms';
 let lastHomeTab: HomeTab = 'forYou'; // remembered while the app is open
-const HOME_TABS: HomeTab[] = ['forYou', 'community', 'rooms'];
+const HOME_TABS: HomeTab[] = HOME_TAB_ORDER; // left to right as the tiles sit on screen
 
 // Small copy of the For You / Community switch that fades in at the top once the full one has scrolled away, so the
 // tab can be changed from anywhere in the list. y = scroll offset, end = where the full switch ends (both shared values)
