@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { resetVinylFlags, setVinylFlag, useVinylFlags, VINYL_FLAGS } from '../debug/vinylFlags';
 import { isStableBuild } from '../data/channel';
 import { GlassLab } from '../debug/GlassLab';
@@ -16,7 +16,8 @@ import { copyDay, sendDayFile, sendDayToDeveloper } from '../data/logShare';
 import { kvGet, kvSet } from '../data/db';
 import { useActionSheet } from '../components/ActionSheet';
 import { LogCalendar, LogDayList, ViewToggle } from './LogOverview';
-import { pressLook, squareRadius } from '../components/Glass';
+import { squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 
 type Filter = 'all' | LogTag;
 const EMPTY: LogLine[] = [];
@@ -108,9 +109,9 @@ export function LogScreen({ day = null }: { day?: string | null }) {
   const header = (
     <View>
       <View style={styles.topBar}>
-        <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.circle, { backgroundColor: surface }, pressLook(pressed, CIRCLE_R, false)]} accessibilityLabel={t('common.back')}>
+        <Tap kind="button" radius={CIRCLE_R} onPress={goBack} hitSlop={10} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('common.back')}>
           <Ionicons name="chevron-back" size={24} color={text} />
-        </Pressable>
+        </Tap>
         <View style={{ flex: 1, marginHorizontal: 12 }}>
           <Text numberOfLines={1} style={[styles.title, { color: text }]}>{day ? dayLabel(day) : t('log.title')}</Text>
           {meta && (
@@ -122,15 +123,15 @@ export function LogScreen({ day = null }: { day?: string | null }) {
           )}
         </View>
         {day ? (
-          <Pressable onPress={share} hitSlop={8} style={({ pressed }) => [styles.circle, { backgroundColor: surface }, pressLook(pressed, CIRCLE_R, false)]} accessibilityLabel={t('log.share')}>
+          <Tap kind="button" radius={CIRCLE_R} onPress={share} hitSlop={8} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('log.share')}>
             <Ionicons name="share-outline" size={20} color={text} />
-          </Pressable>
+          </Tap>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <ViewToggle value={view} onChange={setView} />
-            <Pressable onPress={clear} hitSlop={8} style={({ pressed }) => [styles.circle, { backgroundColor: surface }, pressLook(pressed, CIRCLE_R, false)]} accessibilityLabel={t('log.clear')}>
+            <Tap kind="button" radius={CIRCLE_R} onPress={clear} hitSlop={8} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('log.clear')}>
               <Ionicons name="trash-outline" size={20} color={text} />
-            </Pressable>
+            </Tap>
           </View>
         )}
       </View>
@@ -139,12 +140,12 @@ export function LogScreen({ day = null }: { day?: string | null }) {
           Ẩn ở bản ổn định cho người dùng (kênh production) */}
       {!day && !isStableBuild() && (
       <View style={[styles.debugBox, { borderColor: border, backgroundColor: surface }]}>
-        <Pressable onPress={() => setDebugOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Tap kind="button" radius={14} onPress={() => setDebugOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Ionicons name="bug-outline" size={18} color={text} />
           <Text style={{ flex: 1, color: text, fontWeight: '800', fontSize: 15 }}>Dò lỗi player đĩa than</Text>
           <Text style={{ color: textSecondary, fontSize: 12 }}>{offCount ? `tắt ${offCount}` : 'đủ'}</Text>
           <Ionicons name={debugOpen ? 'chevron-up' : 'chevron-down'} size={18} color={textSecondary} />
-        </Pressable>
+        </Tap>
         {debugOpen && (
           <View style={{ marginTop: 8 }}>
             <Text style={{ color: textSecondary, fontSize: 12, marginBottom: 6 }}>
@@ -153,28 +154,28 @@ export function LogScreen({ day = null }: { day?: string | null }) {
             {VINYL_FLAGS.map(([k, name]) => (
               // Chạm cả dòng để bật / tắt. (Trước dùng Switch của iOS nhưng gạt không ăn trên màn này — log không có dòng
               // "dò lỗi: TẮT" nào; nút Pressable "Bật lại tất cả" thì ăn → dùng Pressable cho chắc)
-              <Pressable key={k} onPress={() => setVinylFlag(k, !vflags[k])} style={styles.debugRow} hitSlop={4}>
+              <Tap kind="row" radius={12} key={k} onPress={() => setVinylFlag(k, !vflags[k])} style={styles.debugRow} hitSlop={4}>
                 <Text style={{ flex: 1, color: vflags[k] ? text : textSecondary, fontSize: 14 }}>{name}</Text>
                 <View style={[styles.pill, { backgroundColor: vflags[k] ? accent : border }]}>
                   <Text style={{ color: vflags[k] ? onAccent : text, fontWeight: '800', fontSize: 12 }}>{vflags[k] ? 'BẬT' : 'TẮT'}</Text>
                 </View>
-              </Pressable>
+              </Tap>
             ))}
-            <Pressable onPress={resetVinylFlags} style={{ alignSelf: 'flex-start', marginTop: 6 }}>
+            <Tap kind="button" radius={14} onPress={resetVinylFlags} style={{ alignSelf: 'flex-start', marginTop: 6 }}>
               <Text style={{ color: accentText, fontWeight: '700' }}>Bật lại tất cả</Text>
-            </Pressable>
+            </Tap>
           </View>
         )}
         {/* Glass Lab (beta): compare every glass material, dock vs in-page */}
-        <Pressable onPress={() => setLabOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+        <Tap kind="button" radius={14} onPress={() => setLabOpen((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
           <Ionicons name="color-filter-outline" size={18} color={text} />
           <Text style={{ flex: 1, color: text, fontWeight: '800', fontSize: 15 }}>Glass Lab</Text>
           <Ionicons name={labOpen ? 'chevron-up' : 'chevron-down'} size={18} color={textSecondary} />
-        </Pressable>
+        </Tap>
         {labOpen && <GlassLab text={text} sub={textSecondary} />}
         {/* Black box tests (beta): send a log snapshot now, or crash the app natively to test the next-launch report */}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          <Pressable
+          <Tap kind="button" radius={14}
             onPress={() => {
               blackBoxSnapshot('test', 'manual test from the Log screen');
               Alert.alert('Black box', 'Log snapshot sent to Sentry.');
@@ -182,8 +183,8 @@ export function LogScreen({ day = null }: { day?: string | null }) {
             style={{ flex: 1, minHeight: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: textSecondary, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text style={{ color: text, fontWeight: '700' }}>Send log now</Text>
-          </Pressable>
-          <Pressable
+          </Tap>
+          <Tap kind="button" radius={14}
             onPress={() =>
               Alert.alert('Crash the app?', 'ZYX closes immediately. Open it again: the log before the crash is sent to Sentry.', [
                 { text: 'Cancel', style: 'cancel' },
@@ -193,20 +194,20 @@ export function LogScreen({ day = null }: { day?: string | null }) {
             style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: '#c0392b', alignItems: 'center', justifyContent: 'center' }}
           >
             <Text style={{ color: '#fff', fontWeight: '700' }}>Simulate crash</Text>
-          </Pressable>
+          </Tap>
         </View>
       </View>
       )}
       {day && (
         <View style={styles.topActions}>
-          <Pressable onPress={() => copyDay(day, all)} style={[styles.barBtn, { backgroundColor: surface, borderColor: border }]}>
+          <Tap kind="button" radius={14} onPress={() => copyDay(day, all)} style={[styles.barBtn, { backgroundColor: surface, borderColor: border }]}>
             <Ionicons name="copy-outline" size={18} color={text} />
             <Text style={{ color: text, fontWeight: '700', fontSize: 15 }}>{t('log.copy')}</Text>
-          </Pressable>
-          <Pressable onPress={share} style={[styles.barBtn, { backgroundColor: accent, borderColor: accent }]}>
+          </Tap>
+          <Tap kind="button" radius={14} onPress={share} style={[styles.barBtn, { backgroundColor: accent, borderColor: accent }]}>
             <Ionicons name="paper-plane-outline" size={18} color={onAccent} />
             <Text style={{ color: onAccent, fontWeight: '800', fontSize: 15 }}>{t('log.send')}</Text>
-          </Pressable>
+          </Tap>
         </View>
       )}
       {day && meta?.crashes ? (
@@ -222,12 +223,12 @@ export function LogScreen({ day = null }: { day?: string | null }) {
         {FILTERS.map((f) => {
           const on = f === filter;
           return (
-            <Pressable key={f} onPress={() => setFilter(f)} style={[styles.chip, { backgroundColor: on ? accent : surface, borderColor: border }]}>
+            <Tap kind="button" radius={14} haptic="select" key={f} onPress={() => setFilter(f)} style={[styles.chip, { backgroundColor: on ? accent : surface, borderColor: border }]}>
               {f !== 'all' && <View style={[styles.dot, { backgroundColor: TAG_COLOR[f] }]} />}
               <Text style={{ color: on ? onAccent : text, fontWeight: '700', fontSize: 13 }}>
                 {label(f)} {counts[f] ? `· ${counts[f]}` : ''}
               </Text>
-            </Pressable>
+            </Tap>
           );
         })}
       </ScrollView>
@@ -236,7 +237,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
   );
 
   const renderItem = ({ item }: { item: LogLine }) => (
-    <Pressable
+    <Tap kind="row" radius={12}
       onLongPress={() => Share.share({ message: logToText([item]) }).catch(() => {})}
       style={[styles.row, { borderColor: border }]}
     >
@@ -249,7 +250,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
       <Text style={[styles.msg, { color: item.tag === 'error' ? TAG_COLOR.error : text }]} selectable>
         {item.msg}
       </Text>
-    </Pressable>
+    </Tap>
   );
 
   const contentStyle = {

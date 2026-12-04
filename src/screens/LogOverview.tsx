@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { dayOf, getDayLines, type DayMeta } from '../data/applog';
+import { Tap } from '../components/Tap';
 
 // Settings › Log overview: the days that have a log, as a list (A) or a month calendar (B).
 const CRASH = '#E5484D';
@@ -17,9 +18,9 @@ export function ViewToggle({ value, onChange }: { value: 'list' | 'calendar'; on
   const t = useT();
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: withTiming(value === 'list' ? 0 : 44, { duration: 180 }) }] }));
   const Seg = ({ v, icon, label }: { v: 'list' | 'calendar'; icon: React.ComponentProps<typeof Ionicons>['name']; label: string }) => (
-    <Pressable onPress={() => onChange(v)} style={styles.seg} accessibilityRole="button" accessibilityState={{ selected: value === v }} accessibilityLabel={label}>
+    <Tap kind="button" radius={14} haptic="select" onPress={() => onChange(v)} style={styles.seg} accessibilityRole="button" accessibilityState={{ selected: value === v }} accessibilityLabel={label}>
       <Ionicons name={icon} size={18} color={value === v ? onAccent : text} />
-    </Pressable>
+    </Tap>
   );
   return (
     <View style={[styles.toggle, { backgroundColor: surface, borderColor: border }]}>
@@ -56,25 +57,25 @@ export function LogDayList({ days, label, onOpen, onSend }: Props) {
   return (
     <View style={{ gap: 10 }}>
       {recentCrash && (
-        <Pressable onPress={() => onOpen(recentCrash.day)} style={[styles.banner, { borderColor: CRASH }]}>
+        <Tap kind="row" radius={12} onPress={() => onOpen(recentCrash.day)} style={[styles.banner, { borderColor: CRASH }]}>
           <Ionicons name="warning-outline" size={20} color={CRASH} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: text, fontWeight: '700', fontSize: 14 }}>{t('log.crashBanner', { day: label(recentCrash.day) })}</Text>
             <Text style={{ color: textSecondary, fontSize: 12, marginTop: 2 }}>{t('log.crashBannerSub')}</Text>
           </View>
-        </Pressable>
+        </Tap>
       )}
       {days.map((m) => (
-        <Pressable key={m.day} onPress={() => onOpen(m.day)} style={[styles.card, { backgroundColor: surface, borderColor: m.crashes ? CRASH : border }]}>
+        <Tap kind="row" radius={12} key={m.day} onPress={() => onOpen(m.day)} style={[styles.card, { backgroundColor: surface, borderColor: m.crashes ? CRASH : border }]}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: text, fontWeight: '700', fontSize: 16 }}>{label(m.day)}</Text>
             <Badges m={m} />
           </View>
-          <Pressable onPress={() => onSend(m)} hitSlop={6} style={[styles.sendBtn, { borderColor: border }]} accessibilityLabel={t('log.share')}>
+          <Tap kind="button" radius={14} onPress={() => onSend(m)} hitSlop={6} style={[styles.sendBtn, { borderColor: border }]} accessibilityLabel={t('log.share')}>
             <Ionicons name="share-outline" size={20} color={text} />
-          </Pressable>
+          </Tap>
           <Ionicons name="chevron-forward" size={18} color={textSecondary} />
-        </Pressable>
+        </Tap>
       ))}
     </View>
   );
@@ -114,13 +115,13 @@ export function LogCalendar({ days, label, onOpen, onSend }: Props) {
     <View style={{ gap: 14 }}>
       <View style={[styles.calBox, { backgroundColor: surface, borderColor: border }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable onPress={() => shift(-1)} hitSlop={8} style={styles.navBtn} accessibilityLabel={t('log.prevMonth')}>
+          <Tap kind="button" radius={14} onPress={() => shift(-1)} hitSlop={8} style={styles.navBtn} accessibilityLabel={t('log.prevMonth')}>
             <Ionicons name="chevron-back" size={20} color={text} />
-          </Pressable>
+          </Tap>
           <Text style={{ color: text, fontWeight: '700', fontSize: 16, textTransform: 'capitalize' }}>{monthName}</Text>
-          <Pressable onPress={() => shift(1)} hitSlop={8} style={styles.navBtn} accessibilityLabel={t('log.nextMonth')}>
+          <Tap kind="button" radius={14} onPress={() => shift(1)} hitSlop={8} style={styles.navBtn} accessibilityLabel={t('log.nextMonth')}>
             <Ionicons name="chevron-forward" size={20} color={text} />
-          </Pressable>
+          </Tap>
         </View>
         <View style={styles.grid}>
           {weekdays.map((w, i) => (
@@ -132,10 +133,10 @@ export function LogCalendar({ days, label, onOpen, onSend }: Props) {
             const sel = d === picked;
             const dot = m ? (m.crashes ? CRASH : m.errors ? ERROR : textSecondary) : 'transparent';
             return (
-              <Pressable key={d} onPress={() => setPicked(d)} style={[styles.cell, sel && { backgroundColor: accent, borderRadius: 12 }, d === today && !sel && { borderWidth: 1, borderColor: border, borderRadius: 12 }]}>
+              <Tap kind="button" radius={14} key={d} onPress={() => setPicked(d)} style={[styles.cell, sel && { backgroundColor: accent, borderRadius: 12 }, d === today && !sel && { borderWidth: 1, borderColor: border, borderRadius: 12 }]}>
                 <Text style={{ color: sel ? onAccent : d > today ? textSecondary : text, fontWeight: sel || d === today ? '800' : '500', fontSize: 14 }}>{Number(d.slice(8))}</Text>
                 <View style={[styles.dot, { backgroundColor: sel && m ? onAccent : dot }]} />
-              </Pressable>
+              </Tap>
             );
           })}
         </View>
@@ -156,9 +157,9 @@ export function LogCalendar({ days, label, onOpen, onSend }: Props) {
             {pickedMeta ? <Badges m={pickedMeta} /> : <Text style={{ color: textSecondary, marginTop: 6 }}>{t('log.noLogDay')}</Text>}
           </View>
           {pickedMeta && (
-            <Pressable onPress={() => onSend(pickedMeta)} hitSlop={6} style={[styles.sendBtn, { borderColor: border }]} accessibilityLabel={t('log.share')}>
+            <Tap kind="button" radius={14} onPress={() => onSend(pickedMeta)} hitSlop={6} style={[styles.sendBtn, { borderColor: border }]} accessibilityLabel={t('log.share')}>
               <Ionicons name="share-outline" size={20} color={text} />
-            </Pressable>
+            </Tap>
           )}
         </View>
         {preview.length > 0 && (
@@ -171,9 +172,9 @@ export function LogCalendar({ days, label, onOpen, onSend }: Props) {
           </View>
         )}
         {pickedMeta && (
-          <Pressable onPress={() => onOpen(picked)} style={[styles.openBtn, { backgroundColor: accent }]}>
+          <Tap kind="button" radius={14} onPress={() => onOpen(picked)} style={[styles.openBtn, { backgroundColor: accent }]}>
             <Text style={{ color: onAccent, fontWeight: '800', fontSize: 15 }}>{t('log.open')}</Text>
-          </Pressable>
+          </Tap>
         )}
       </View>
     </View>

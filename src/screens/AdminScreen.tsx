@@ -2,7 +2,7 @@
 // refuses everyone else, the app just hides the entry). Every device that has "Send diagnostics" on appears here:
 // model, OS, app version, a health colour for the last 7 days; open one to see its days and ask for a day's log.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
@@ -11,6 +11,7 @@ import { Group, GROUP_COLORS, PageHeader, Row } from '../components/SettingsUI';
 import { popEdge, popMode } from '../theme/pop';
 import { useSession } from '../data/auth';
 import { previewWelcome } from './AuthGate';
+import { Tap } from '../components/Tap';
 
 const sb = () => (require('../backend/supabase') as typeof import('../backend/supabase')).supabase;
 
@@ -67,9 +68,9 @@ function Dot({ s }: { s: Status }) {
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const { theme } = useTheme();
   return (
-    <Pressable onPress={onPress} style={[styles.chip, { backgroundColor: on ? theme.colors.accent : theme.colors.surface }, popEdge(true)]}>
+    <Tap kind="button" radius={14} haptic="select" onPress={onPress} style={[styles.chip, { backgroundColor: on ? theme.colors.accent : theme.colors.surface }, popEdge(true)]}>
       <Text style={{ color: on ? theme.colors.onAccent : theme.colors.text, fontWeight: '800', fontSize: 13 }}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -238,13 +239,13 @@ export function AdminDeviceScreen({ id }: { id: string }) {
     return (
       <View style={{ flex: 1, paddingTop: pad.top + 8, paddingHorizontal: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable onPress={() => setOpen(null)} hitSlop={10}>
+          <Tap kind="button" radius={14} onPress={() => setOpen(null)} hitSlop={10}>
             <Ionicons name="chevron-back" size={26} color={text} />
-          </Pressable>
+          </Tap>
           <Text style={{ flex: 1, color: text, fontSize: 18, fontWeight: '800' }}>Log {open.day}</Text>
-          <Pressable onPress={() => Share.share({ message: open.text }).catch(() => {})} hitSlop={10}>
+          <Tap kind="button" radius={14} onPress={() => Share.share({ message: open.text }).catch(() => {})} hitSlop={10}>
             <Ionicons name="share-outline" size={22} color={text} />
-          </Pressable>
+          </Tap>
         </View>
         <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 12 }} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
           <Text selectable style={{ color: text, fontSize: 11, fontFamily: 'Menlo', lineHeight: 15 }}>
@@ -306,15 +307,15 @@ export function AdminDeviceScreen({ id }: { id: string }) {
                 busy === d.day ? (
                   <ActivityIndicator color={theme.colors.accentText} />
                 ) : has ? (
-                  <Pressable onPress={() => view(d.day)} style={[styles.btn, { backgroundColor: theme.colors.accent }, popEdge()]}>
+                  <Tap kind="button" radius={14} onPress={() => view(d.day)} style={[styles.btn, { backgroundColor: theme.colors.accent }, popEdge()]}>
                     <Text style={{ color: theme.colors.onAccent, fontWeight: '800', fontSize: 12 }}>View log</Text>
-                  </Pressable>
+                  </Tap>
                 ) : req === false ? (
                   <Text style={{ color: textSecondary, fontSize: 12, fontWeight: '700', maxWidth: 90, textAlign: 'right' }}>Requested · next app open</Text>
                 ) : (
-                  <Pressable onPress={() => ask(d.day)} style={[styles.btn, { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }, popEdge()]}>
+                  <Tap kind="button" radius={14} onPress={() => ask(d.day)} style={[styles.btn, { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }, popEdge()]}>
                     <Text style={{ color: text, fontWeight: '800', fontSize: 12 }}>Request log</Text>
-                  </Pressable>
+                  </Tap>
                 )
               }
             />

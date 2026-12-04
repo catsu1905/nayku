@@ -1,7 +1,7 @@
 import { SplitPane } from '../components/SplitPane';
 import { SESSION_EXPIRED, syncProfile, useProfile, useProfileSyncError } from '../data/profile';
 import React from 'react';
-import { Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
 import { useTheme } from '../theme/ThemeProvider';
@@ -19,6 +19,7 @@ import { POP_THEME_NAMES } from '../theme/pop';
 import { useIsAdmin } from './AdminScreen';
 import { deviceInfo } from '../data/logShare';
 import { appIconsAvailable } from '../data/appIcons';
+import { Tap } from '../components/Tap';
 
 // "1.2.0 · production · update 01a223b6 · 29/11 02:51 · installed 1.1.0": which app version and which over-the-air update this phone runs (29/11)
 function useVersionText(): string {
@@ -159,13 +160,15 @@ export function SettingsScreen() {
   );
 
   const signOutButton = (
-    <Pressable
+    <Tap
+      kind="button"
+      radius={14}
+      shadow="self"
       onPress={signOut}
-      style={({ pressed }) => [
+      style={[
         styles.signOut,
         pop ? solidShadow(1) : glassShadow(0.6, theme.colors.glassTint !== 'dark'),
         pop ? { backgroundColor: GROUP_COLORS.coral } : null,
-        pressed && { opacity: 0.7 },
       ]}
     >
       {pop ? (
@@ -174,7 +177,7 @@ export function SettingsScreen() {
         <GlassFill radius={14} solid={0.45} slab />
       )}
       <Text style={{ color: pop ? '#111111' : '#E5484D', fontWeight: '900', fontSize: 15 }}>{t('settings.signOut')}</Text>
-    </Pressable>
+    </Tap>
   );
 
   const title = (

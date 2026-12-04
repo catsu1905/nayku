@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, LayoutChangeEvent, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, LayoutChangeEvent, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useT } from '../i18n';
@@ -7,6 +7,7 @@ import { DISPLAY_FONT } from '../theme/fonts';
 import { Hard, Headline, OB, PopButton, Vinyl } from './onboarding/kit';
 import { useWelcomeScale, WelcomeFrame } from './onboarding/Onboarding';
 import { chooseUsername, cleanUsername, continueAsGuest, EMAIL_RE, PASSWORD_MIN, resendCode, signIn, signInWithGoogle, signUp, USERNAME_RE, usernameExists, verifyCode } from '../data/auth';
+import { Tap } from '../components/Tap';
 
 // Sign-in screen (first launch, or after Sign out). 27/11: redesigned as the first welcome screen — Pop Lilac poster
 // "PLAY WHAT [YOU] LOVE" with the ZYX sticker and a big record on the right; always this look, whatever the theme.
@@ -220,9 +221,9 @@ export function AuthScreen({ onDone, preview }: { onDone: () => void; preview?: 
                 <PopButton kind="ink" label="Sign in with a ZYX account" onPress={() => (preview ? onDone() : reset('username'))} disabled={busy} />
               </Animated.View>
               <Animated.View entering={FadeInDown.delay(310).duration(420)}>
-                <Pressable onPress={guest} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 8 }} accessibilityRole="button">
+                <Tap kind="button" radius={14} onPress={guest} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 8 }} accessibilityRole="button">
                   <Text style={styles.guest}>Continue as guest</Text>
-                </Pressable>
+                </Tap>
               </Animated.View>
               {busy && <ActivityIndicator color={OB.ink} />}
               {note && <Text style={[styles.error, { color: SUB, textAlign: 'center' }]}>{note}</Text>}
@@ -231,10 +232,10 @@ export function AuthScreen({ onDone, preview }: { onDone: () => void; preview?: 
         ) : (
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
             <Animated.View entering={FadeIn.duration(250)} style={{ gap: 12 }}>
-              <Pressable onPress={() => reset('choose')} hitSlop={10} style={styles.back}>
+              <Tap kind="button" radius={14} onPress={() => reset('choose')} hitSlop={10} style={styles.back}>
                 <Ionicons name="chevron-back" size={18} color={TEXT} />
                 <Text style={{ color: TEXT, fontWeight: '700' }}>{t('auth.otherWays')}</Text>
-              </Pressable>
+              </Tap>
               <Headline size={44 * scale} style={{ marginTop: 8, marginBottom: 6 }}>
                 {step === 'signup'
                   ? t('auth.createTitle')
@@ -307,11 +308,11 @@ export function AuthScreen({ onDone, preview }: { onDone: () => void; preview?: 
               {step === 'signup' && mainButton(t('auth.create'), create)}
               {step === 'verify' && mainButton(t('auth.verify'), verify)}
               {step === 'verify' && (
-                <Pressable onPress={resend} disabled={cooldown > 0} hitSlop={8} style={{ alignSelf: 'center', marginTop: 4 }}>
+                <Tap kind="button" radius={14} onPress={resend} disabled={cooldown > 0} hitSlop={8} style={{ alignSelf: 'center', marginTop: 4 }}>
                   <Text style={{ color: cooldown > 0 ? SUB : TEXT, fontWeight: '800', textDecorationLine: cooldown > 0 ? 'none' : 'underline' }}>
                     {cooldown > 0 ? t('auth.resendIn', { n: cooldown }) : t('auth.resend')}
                   </Text>
-                </Pressable>
+                </Tap>
               )}
               {step === 'verify' && note && <Text style={[styles.error, { color: SUB, textAlign: 'center' }]}>{note}</Text>}
               {step === 'pick' && mainButton(t('auth.finish'), pick)}

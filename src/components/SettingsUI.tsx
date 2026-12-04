@@ -1,9 +1,10 @@
 import React from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { POP_ACCENTS, popMode } from '../theme/pop';
 import { GlassFill, glassShadow } from './Glass';
+import { Tap } from './Tap';
 
 // Building blocks for grouped settings pages (Settings, Dock, Theme Studio), from the approved 27/11 mockup:
 // a group = a label + one card holding rows; each row = title (+ hint) on the left, a control on the right.
@@ -67,9 +68,9 @@ export function Row({
     ? { borderTopWidth: 1.5, borderStyle: 'dashed' as const, borderTopColor: `${theme.colors.border}44` }
     : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border };
   return onPress ? (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, sep, pressed && { opacity: 0.6 }]}>
+    <Tap kind="row" radius={12} onPress={onPress} style={[styles.row, sep]}>
       {body}
-    </Pressable>
+    </Tap>
   ) : (
     <View style={[styles.row, sep]}>{body}</View>
   );
@@ -100,14 +101,14 @@ export function Seg<T extends string>({ options, value, onSelect, labels }: { op
       {options.map((o, i) => {
         const on = o === value;
         return (
-          <Pressable
+          <Tap kind="button" radius={14} haptic="select"
             key={o}
             onPress={() => onSelect(o)}
             hitSlop={{ top: 8, bottom: 8 }}
             style={[styles.segItem, on && { backgroundColor: accent }, i > 0 && { borderLeftWidth: line, borderLeftColor: pop ? border : theme.colors.border }]}
           >
             <Text style={{ color: on ? onAccent : text, fontWeight: '800', fontSize: 13 }}>{labels?.[o] ?? o}</Text>
-          </Pressable>
+          </Tap>
         );
       })}
     </View>
@@ -150,7 +151,7 @@ export function PageHeader({ title }: { title: string }) {
   const pop = theme.style === 'pop';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Pressable
+      <Tap kind="button" radius={14}
         onPress={goBack}
         hitSlop={10}
         style={[
@@ -160,7 +161,7 @@ export function PageHeader({ title }: { title: string }) {
       >
         {pop && <GlassFill radius={12} />}
         <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
-      </Pressable>
+      </Tap>
       <Text numberOfLines={1} style={[{ flex: 1, color: theme.colors.text, fontSize: 28, fontWeight: '800' }, df]}>{title}</Text>
     </View>
   );

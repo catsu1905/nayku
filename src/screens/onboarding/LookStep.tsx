@@ -1,7 +1,7 @@
 // Welcome 3/3: pick the look — the app's own two kinds, Default (glass themes) and Pop (8 Pop themes).
 // Only the theme is chosen here; the dock starts as Apple Music style and can be changed later in Settings.
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { hapticTick } from '../../components/haptics';
@@ -9,6 +9,7 @@ import { en } from '../../i18n/strings';
 import { POP_THEME_NAMES, POP_THEME_ORDER, POP_THEMES, PopThemeId } from '../../theme/pop';
 import { PRESETS, ThemePresetId } from '../../theme/presets';
 import { BackButton, Dots, Hard, Headline, OB, PopButton } from './kit';
+import { Tap } from '../../components/Tap';
 
 export const DEFAULT_CHOICES: ThemePresetId[] = ['dark', 'light', 'green', 'ocean', 'latte', 'snow', 'sakura', 'meteor', 'starry', 'aurora', 'smoke', 'cover'];
 export type LookChoice = { kind: 'glass'; preset: ThemePresetId } | { kind: 'pop'; theme: PopThemeId };
@@ -61,7 +62,7 @@ export function LookStep({ look, setLook, onBack, onNext, scale }: { look: LookC
   const current = pop ? look.theme : look.preset;
   const name = list.find((x) => x.id === current)?.name ?? '';
   const seg = (kind: 'glass' | 'pop', label: string) => (
-    <Pressable
+    <Tap kind="button" radius={14}
       onPress={() => {
         if (look.kind === kind) return;
         hapticTick();
@@ -72,7 +73,7 @@ export function LookStep({ look, setLook, onBack, onNext, scale }: { look: LookC
       accessibilityState={{ selected: look.kind === kind }}
     >
       <Text style={[styles.segText, look.kind === kind && { color: OB.acc }]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
   return (
     <View style={{ flex: 1 }}>
@@ -93,7 +94,7 @@ export function LookStep({ look, setLook, onBack, onNext, scale }: { look: LookC
         {list.map((x) => {
           const on = x.id === current;
           return (
-            <Pressable
+            <Tap kind="button" radius={14}
               key={x.id}
               onPress={() => {
                 hapticTick();
@@ -108,7 +109,7 @@ export function LookStep({ look, setLook, onBack, onNext, scale }: { look: LookC
               <View style={[styles.sw, { backgroundColor: x.bg }]}>
                 <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%', backgroundColor: x.acc }} />
               </View>
-            </Pressable>
+            </Tap>
           );
         })}
       </View>

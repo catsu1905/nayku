@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
@@ -8,6 +8,7 @@ import { Group, GROUP_COLORS, PageHeader } from '../components/SettingsUI';
 import { showToast } from '../components/toastBridge';
 import { APP_ICONS, appIconPending, currentAppIcon, setAppIcon } from '../data/appIcons';
 import type { AppIcon } from '../data/appIcons';
+import { Tap } from '../components/Tap';
 
 // Settings → App icon: pick the home screen icon from the collection built into the app (30/11/2026)
 export function AppIconScreen() {
@@ -42,14 +43,14 @@ export function AppIconScreen() {
             {APP_ICONS.map((icon) => {
               const on = icon.id === current;
               return (
-                <Pressable
+                <Tap kind="row" radius={12}
                   key={icon.id ?? 'default'}
                   onPress={() => pick(icon.id)}
                   disabled={busy}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={nameOf(icon)}
-                  style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]}
+                  style={[styles.tile]}
                 >
                   <View
                     style={[
@@ -67,7 +68,7 @@ export function AppIconScreen() {
                   <Text numberOfLines={1} style={[styles.label, { color: on ? theme.colors.text : theme.colors.textSecondary }]}>
                     {nameOf(icon)}
                   </Text>
-                </Pressable>
+                </Tap>
               );
             })}
           </View>

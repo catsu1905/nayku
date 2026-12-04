@@ -2,7 +2,7 @@
 // builds a new playlist in the same order. Songs it can't find are listed so the user can look for them by hand.
 // Opened from the + button on the profile (Library) and from Settings
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
@@ -13,6 +13,7 @@ import { log } from '../data/applog';
 import { addToPlaylist, createPlaylist, setPlaylistDescription } from '../data/db';
 import { fetchSpotifyList, matchAll, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
 import { musicSupported } from '../music/lazy';
+import { Tap } from '../components/Tap';
 
 type Step =
   | { s: 'idle' }
@@ -109,17 +110,19 @@ export function ImportScreen() {
               onSubmitEditing={start}
               style={{ color: text, fontSize: 15, paddingHorizontal: 12, paddingVertical: 11, borderRadius: 12, borderWidth: pop ? 2 : 1, borderColor: pop ? '#111111' : border, backgroundColor: surface }}
             />
-            <Pressable
+            <Tap
+              kind="button"
+              radius={14}
               onPress={start}
               disabled={busy || !link.trim()}
-              style={({ pressed }) => [
-                { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, borderCurve: 'continuous', backgroundColor: accent, opacity: busy || !link.trim() ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+              style={[
+                { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, borderCurve: 'continuous', backgroundColor: accent, opacity: busy || !link.trim() ? 0.5 : 1 },
                 pop && { borderWidth: 2.5, borderColor: '#111111' },
               ]}
             >
               {busy ? <ActivityIndicator color={onAccent} /> : <Ionicons name="download-outline" size={18} color={onAccent} />}
               <Text style={{ color: onAccent, fontWeight: '800', fontSize: 15 }}>{t('import.go')}</Text>
-            </Pressable>
+            </Tap>
           </View>
         </Group>
 

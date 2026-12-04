@@ -19,6 +19,7 @@ import { SMOKE_COLORS, SMOKE_TONES, type SmokeTone } from '../theme/smokeTones';
 import { Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components/SettingsUI';
 import { GlassFill, glassShadow } from '../components/Glass';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_NAMES, POP_THEME_ORDER, POP_THEMES, popSystemTheme, type PopThemeId } from '../theme/pop';
+import { Tap } from '../components/Tap';
 
 const PAD = 16;
 
@@ -51,7 +52,7 @@ function GlassTile({ id, selected, size, onPress }: { id: ThemePresetId | 'syste
     </>
   );
   return (
-    <Pressable onPress={onPress} style={{ width: size, alignItems: 'center' }} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={t(`preset.${id}`)}>
+    <Tap kind="button" radius={14} onPress={onPress} style={{ width: size, alignItems: 'center' }} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={t(`preset.${id}`)}>
       <View
         style={[
           { width: size, height: size, borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
@@ -82,7 +83,7 @@ function GlassTile({ id, selected, size, onPress }: { id: ThemePresetId | 'syste
         )}
       </View>
       <Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 12, fontWeight: '800', marginTop: 6 }}>{t(`preset.${id}`)}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -254,7 +255,7 @@ export function ThemeStudioScreen() {
                 const col = c || accent;
                 const on = (theme.glass.neon ?? '') === c;
                 return (
-                  <Pressable
+                  <Tap kind="button" radius={14} haptic="select"
                     key={c || 'auto'}
                     onPress={() => setGlassNeon(c)}
                     hitSlop={6}
@@ -266,7 +267,7 @@ export function ThemeStudioScreen() {
                     }}
                   >
                     {c === '' ? <Text style={{ color: col, fontSize: 11, fontWeight: '800' }}>A</Text> : <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: col, boxShadow: `0px 0px 6px ${col}` }} />}
-                  </Pressable>
+                  </Tap>
                 );
               })}
             </View>
@@ -366,7 +367,7 @@ function KindSwitch() {
   const item = (kind: 'glass' | 'pop', label: string) => {
     const on = theme.style === kind;
     return (
-      <Pressable
+      <Tap kind="button" radius={14} haptic="select"
         key={kind}
         onPress={() => setStyle(kind)}
         style={[
@@ -376,7 +377,7 @@ function KindSwitch() {
         ]}
       >
         <Text style={{ color: on ? onAccent : text, fontWeight: '900', fontSize: 15 }}>{label}</Text>
-      </Pressable>
+      </Tap>
     );
   };
   return (
@@ -411,7 +412,7 @@ function PopPane() {
           const c = POP_THEMES[id];
           const on = p.theme === id;
           return (
-            <Pressable key={id} onPress={() => pick(id)} style={{ width: tile, alignItems: 'center' }}>
+            <Tap kind="button" radius={14} haptic="select" key={id} onPress={() => pick(id)} style={{ width: tile, alignItems: 'center' }}>
               <View
                 style={[
                   { width: tile, height: tile, borderRadius: 14, borderCurve: 'continuous', backgroundColor: c.bg, borderWidth: 2.5, borderColor: '#111111', overflow: 'hidden' },
@@ -422,7 +423,7 @@ function PopPane() {
                 <View style={{ position: 'absolute', left: '18%', right: '18%', bottom: '16%', height: '28%', borderRadius: 6, backgroundColor: c.surface, borderWidth: 2, borderColor: '#111111' }} />
               </View>
               <Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 12, fontWeight: '800', marginTop: 6 }}>{POP_THEME_NAMES[id]}</Text>
-            </Pressable>
+            </Tap>
           );
         })}
       </View>

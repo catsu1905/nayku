@@ -1,11 +1,12 @@
 // Welcome 2/3: "What's inside" — stacked colour bands (masterclass categories style). One band is open at a time
 // and plays a tiny live demo; tapping another one slides it open while the open one closes.
 import React, { useEffect, useState } from 'react';
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { hapticTick } from '../../components/haptics';
 import { CONDENSED_FONT } from '../../theme/fonts';
 import { BackButton, Dots, EASE_IN_OUT, EASE_OUT, Headline, OB, PopButton } from './kit';
+import { Tap } from '../../components/Tap';
 
 const CLOSED = 72; // a closed band shows its title
 const OVERLAP = 16; // each band tucks under the one above
@@ -128,7 +129,7 @@ function BandView({ band, open, height, onPress, index }: { band: Band; open: bo
   const fade = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: (1 - o.value) * 12 }] }));
   return (
     <Animated.View style={[styles.band, { backgroundColor: band.color, marginTop: index ? -OVERLAP : 0 }, st]}>
-      <Pressable onPress={onPress} style={{ flex: 1 }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={band.title}>
+      <Tap kind="button" radius={14} onPress={onPress} style={{ flex: 1 }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={band.title}>
         <View style={styles.bandHead}>
           <Text allowFontScaling={false} style={styles.bandTitle}>
             {band.title}
@@ -141,7 +142,7 @@ function BandView({ band, open, height, onPress, index }: { band: Band; open: bo
           {band.key === 'stats' && <StatsDemo live={open} />}
           {band.key === 'people' && <PeopleDemo live={open} />}
         </Animated.View>
-      </Pressable>
+      </Tap>
     </Animated.View>
   );
 }

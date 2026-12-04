@@ -21,11 +21,12 @@ Work through this list top to bottom. Tick an item only after it was checked on 
 ## 1. Press feel
 
 - [x] `Tap` primitive; `PopButton`, `PopCard`, `GlassFill press` use it (Opus, 56137dc)
-- [ ] Batch 1 — Home, Library, Rooms, mini player, playlist rows, follower stack (Sonnet)
-- [ ] Batch 2 — Now Playing, Vinyl player, queue sheet, action sheet, lyrics, comments, posts, profile sheets (Sonnet)
-- [ ] Batch 3 — Search, Collection, Artist, Genre, User, Feed (Sonnet)
-- [ ] Batch 4 — Log, Log overview, Stats, Settings, Theme Studio, Admin, Auth, App icon, Import, app lock, onboarding;
+- [x] Batch 1 — Home, Library, Rooms, mini player, playlist rows, follower stack (Sonnet)
+- [x] Batch 2 — Now Playing, Vinyl player, queue sheet, action sheet, lyrics, comments, posts, profile sheets (Sonnet)
+- [x] Batch 3 — Search, Collection, Artist, Genre, User, Feed (Sonnet)
+- [x] Batch 4 — Log, Log overview, Stats, Settings, Theme Studio, Admin, Auth, App icon, Import, app lock, onboarding;
       remove `PressScale.tsx` and `pressLook` once unused (Sonnet)
+- [ ] Left on `Pressable` for Opus (not converted in batches 1-4): MiniPlayer bubble (drag + press), Vinyl player buttons (`useBounce`), Now Playing Pop buttons and `CtlBtn`, lyrics lines (long list), ticket post body and react button, PostCard attachment card, PostComposer Pop tab, Collection Pop side boxes, ThemeStudio swatch, app lock, onboarding kit, full-screen backdrops, Home `trendingBlock` (needs `ref` on Tap)
 - [ ] Docks (Apple dock portrait + landscape, ZYX dock, floating dock) — already spring; Opus review only
 
 ## 2. Gestures (move to the UI thread)

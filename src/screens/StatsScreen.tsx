@@ -1,18 +1,19 @@
 // Thống kê nghe nhạc (Home → nút biểu đồ): tổng thời gian nghe, nghe theo ngày / tháng, giờ hay nghe,
 // top bài và top nghệ sĩ trong Tuần / Tháng / Năm. Tính từ lịch sử nghe trong máy (được sao lưu theo tài khoản).
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
 import { useNav } from '../nav/Nav';
 import { useAnimatedBack, useEntered } from '../nav/SwipeBack';
 import { useT } from '../i18n';
-import { GlassFill, glassShadow, pressLook, squareRadius, SQUIRCLE } from '../components/Glass';
+import { GlassFill, glassShadow, squareRadius, SQUIRCLE } from '../components/Glass';
 import { SmartImage } from '../components/Cover';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { getListenStats, ListenStats } from '../data/db';
 import { popEdge, popMode } from '../theme/pop';
+import { Tap } from '../components/Tap';
 
 type Range = 'week' | 'month' | 'year';
 const DAY = 86400000;
@@ -81,14 +82,14 @@ export function StatsScreen() {
         }}
       >
         <View style={styles.topBar}>
-          <Pressable onPress={goBack} hitSlop={10} style={({ pressed }) => [styles.circle, pressLook(pressed, CIRCLE_R)]}>
-            {({ pressed }) => (
+          <Tap kind="button" radius={CIRCLE_R} shadow="fill" onPress={goBack} hitSlop={10} style={styles.circle}>
+            {(p) => (
               <>
-                <GlassFill radius={CIRCLE_R} solid={0.35} slab pressed={pressed} />
+                <GlassFill radius={CIRCLE_R} solid={0.35} slab press={p} />
                 <Ionicons name="chevron-back" size={24} color={text} />
               </>
             )}
-          </Pressable>
+          </Tap>
           <Text style={[styles.title, { color: text }]}>{t('stats.title')}</Text>
           <View style={{ width: 38 }} />
         </View>
@@ -97,14 +98,14 @@ export function StatsScreen() {
           {(['week', 'month', 'year'] as const).map((r) => {
             const on = r === range;
             return (
-              <Pressable
+              <Tap kind="button" radius={14}
                 key={r}
                 onPress={() => setRange(r)}
                 style={[styles.range, on && { backgroundColor: accent }, popMode.on && !on && { backgroundColor: theme.colors.surface }, popEdge(true)]}
               >
                 {!on && !popMode.on && <GlassFill radius={18} solid={0.35} slab />}
                 <Text style={{ color: on ? onAccent : text, fontWeight: '700', fontSize: 14 }}>{t(`stats.${r}` as any)}</Text>
-              </Pressable>
+              </Tap>
             );
           })}
         </View>
@@ -184,7 +185,7 @@ export function StatsScreen() {
               <>
                 <Text style={[styles.cardTitle, { color: text, marginBottom: 6 }]}>{t('stats.topSongs')}</Text>
                 {stats.topSongs.slice(0, 5).map((s, i) => (
-                  <Pressable
+                  <Tap kind="row" radius={12}
                     key={s.track.id}
                     onPress={() => playTrack(s.track, stats.topSongs.map((x) => x.track), { kind: 'mix', id: `stats-${range}`, title: t('stats.topSongs') })}
                     style={styles.songRow}
@@ -200,7 +201,7 @@ export function StatsScreen() {
                       </Text>
                     </View>
                     <Text style={{ color: textSecondary, fontSize: 12, fontWeight: '600' }}>{t('stats.plays', { n: s.plays })}</Text>
-                  </Pressable>
+                  </Tap>
                 ))}
               </>
             )}
