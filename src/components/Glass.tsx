@@ -101,7 +101,7 @@ export const SQUIRCLE = { borderCurve: 'continuous' as const };
 // Liquid Glass thật của iOS tự vẽ ánh sáng viền và không tắt được, nên khi tắt thì dùng kính tự vẽ (vẫn mờ, vẫn trong)
 // material / liquid: overrides used by the Glass Lab debug screen (compare each material, real Liquid Glass vs self-drawn)
 // smaller things (chips, small buttons) get a slightly shorter shadow
-const popShadowOffset = (radius: number) => Math.max(3, Math.round(popMode.offset * (radius <= 20 ? 0.75 : 1)));
+export const popShadowOffset = (radius: number) => Math.max(3, Math.round(popMode.offset * (radius <= 20 ? 0.75 : 1)));
 
 // Square buttons app-wide (Tyson 04/12): icon buttons are rounded squares, not circles. Corner radius for a button of this size
 export const squareRadius = (size: number) => Math.round(size * 0.3);
