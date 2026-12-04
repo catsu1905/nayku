@@ -175,7 +175,9 @@ export function LogScreen({ day = null }: { day?: string | null }) {
         {labOpen && <GlassLab text={text} sub={textSecondary} />}
         {/* Black box tests (beta): send a log snapshot now, or crash the app natively to test the next-launch report */}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          <Tap kind="button" radius={14}
+          <Tap
+            kind="button"
+            radius={14}
             onPress={() => {
               blackBoxSnapshot('test', 'manual test from the Log screen');
               Alert.alert('Black box', 'Log snapshot sent to Sentry.');
@@ -184,7 +186,9 @@ export function LogScreen({ day = null }: { day?: string | null }) {
           >
             <Text style={{ color: text, fontWeight: '700' }}>Send log now</Text>
           </Tap>
-          <Tap kind="button" radius={14}
+          <Tap
+            kind="button"
+            radius={14}
             onPress={() =>
               Alert.alert('Crash the app?', 'ZYX closes immediately. Open it again: the log before the crash is sent to Sentry.', [
                 { text: 'Cancel', style: 'cancel' },
@@ -237,7 +241,9 @@ export function LogScreen({ day = null }: { day?: string | null }) {
   );
 
   const renderItem = ({ item }: { item: LogLine }) => (
-    <Tap kind="row" radius={12}
+    <Tap
+      kind="row"
+      radius={12}
       onLongPress={() => Share.share({ message: logToText([item]) }).catch(() => {})}
       style={[styles.row, { borderColor: border }]}
     >

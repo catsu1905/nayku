@@ -98,7 +98,9 @@ export function StatsScreen() {
           {(['week', 'month', 'year'] as const).map((r) => {
             const on = r === range;
             return (
-              <Tap kind="button" radius={14}
+              <Tap
+                kind="button"
+                radius={14}
                 key={r}
                 onPress={() => setRange(r)}
                 style={[styles.range, on && { backgroundColor: accent }, popMode.on && !on && { backgroundColor: theme.colors.surface }, popEdge(true)]}
@@ -185,7 +187,9 @@ export function StatsScreen() {
               <>
                 <Text style={[styles.cardTitle, { color: text, marginBottom: 6 }]}>{t('stats.topSongs')}</Text>
                 {stats.topSongs.slice(0, 5).map((s, i) => (
-                  <Tap kind="row" radius={12}
+                  <Tap
+                    kind="row"
+                    radius={12}
                     key={s.track.id}
                     onPress={() => playTrack(s.track, stats.topSongs.map((x) => x.track), { kind: 'mix', id: `stats-${range}`, title: t('stats.topSongs') })}
                     style={styles.songRow}

@@ -77,7 +77,7 @@ export function ProfileFeed() {
     const on = tab === k;
     return (
       <Tap
-        kind="button"
+        kind="row"
         radius={14}
         haptic="select"
         key={k}

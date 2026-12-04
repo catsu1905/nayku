@@ -644,22 +644,24 @@ function Trending() {
     });
   };
   const trendingBlock = (
-    <Pressable
+    <Tap
       ref={blockRef}
+      kind="button"
+      radius={16}
+      shadow={pop ? 'self' : 'fill'}
       onPress={togglePicker}
-      accessibilityRole="button"
       accessibilityLabel={`${t('home.section.trending')}, ${regionName(region)}`}
-      style={({ pressed }) => [
-        styles.trendBlock,
-        pop ? [{ backgroundColor: surface }, popEdge(true)] : glassShadow(0.7, theme.colors.glassTint !== 'dark'),
-        pressed && { transform: [{ scale: 0.97 }] },
-      ]}
+      style={[styles.trendBlock, pop ? [{ backgroundColor: surface }, popEdge(true)] : glassShadow(0.7, theme.colors.glassTint !== 'dark')]}
     >
-      {!pop && <GlassFill radius={16} solid={0.45} slab />}
-      <Text style={[styles.sectionTitle, { color: text, fontSize: 19 }, df]}>{t('home.section.trending')}</Text>
-      <Text style={{ fontSize: 20 }}>{REGION_FLAG[region]}</Text>
-      <Ionicons name={pickerOpen ? 'chevron-up' : 'chevron-down'} size={15} color={textSecondary} />
-    </Pressable>
+      {(p) => (
+        <>
+          {!pop && <GlassFill radius={16} solid={0.45} slab press={p} />}
+          <Text style={[styles.sectionTitle, { color: text, fontSize: 19 }, df]}>{t('home.section.trending')}</Text>
+          <Text style={{ fontSize: 20 }}>{REGION_FLAG[region]}</Text>
+          <Ionicons name={pickerOpen ? 'chevron-up' : 'chevron-down'} size={15} color={textSecondary} />
+        </>
+      )}
+    </Tap>
   );
 
   const chips = (

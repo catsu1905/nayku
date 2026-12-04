@@ -62,7 +62,9 @@ export function LookStep({ look, setLook, onBack, onNext, scale }: { look: LookC
   const current = pop ? look.theme : look.preset;
   const name = list.find((x) => x.id === current)?.name ?? '';
   const seg = (kind: 'glass' | 'pop', label: string) => (
-    <Tap kind="button" radius={14}
+    <Tap
+      kind="button"
+      radius={14}
       onPress={() => {
         if (look.kind === kind) return;
         hapticTick();
@@ -94,7 +96,9 @@ export function LookStep({ look, setLook, onBack, onNext, scale }: { look: LookC
         {list.map((x) => {
           const on = x.id === current;
           return (
-            <Tap kind="button" radius={14}
+            <Tap
+              kind="button"
+              radius={14}
               key={x.id}
               onPress={() => {
                 hapticTick();

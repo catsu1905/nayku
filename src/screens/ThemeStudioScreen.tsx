@@ -255,7 +255,10 @@ export function ThemeStudioScreen() {
                 const col = c || accent;
                 const on = (theme.glass.neon ?? '') === c;
                 return (
-                  <Tap kind="button" radius={14} haptic="select"
+                  <Tap
+                    kind="button"
+                    radius={14}
+                    haptic="select"
                     key={c || 'auto'}
                     onPress={() => setGlassNeon(c)}
                     hitSlop={6}
@@ -367,7 +370,10 @@ function KindSwitch() {
   const item = (kind: 'glass' | 'pop', label: string) => {
     const on = theme.style === kind;
     return (
-      <Tap kind="button" radius={14} haptic="select"
+      <Tap
+        kind="button"
+        radius={14}
+        haptic="select"
         key={kind}
         onPress={() => setStyle(kind)}
         style={[

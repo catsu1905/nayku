@@ -145,7 +145,7 @@ export function UserScreen({ page }: { page: UserPage }) {
   const tabBtn = (k: typeof tab, label: string) => {
     const on = tab === k;
     return (
-      <Tap kind="button" radius={14} haptic="select" key={k} onPress={() => setTab(k)} style={[styles.tab, { borderBottomColor: on ? text : border }]}>
+      <Tap kind="row" radius={14} haptic="select" key={k} onPress={() => setTab(k)} style={[styles.tab, { borderBottomColor: on ? text : border }]}>
         <Text style={{ color: on ? text : textSecondary, fontWeight: on ? '800' : '600', fontSize: 15 }}>{label}</Text>
       </Tap>
     );

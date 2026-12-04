@@ -43,7 +43,9 @@ export function AppIconScreen() {
             {APP_ICONS.map((icon) => {
               const on = icon.id === current;
               return (
-                <Tap kind="row" radius={12}
+                <Tap
+                  kind="row"
+                  radius={12}
                   key={icon.id ?? 'default'}
                   onPress={() => pick(icon.id)}
                   disabled={busy}

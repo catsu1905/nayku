@@ -101,7 +101,10 @@ export function Seg<T extends string>({ options, value, onSelect, labels }: { op
       {options.map((o, i) => {
         const on = o === value;
         return (
-          <Tap kind="button" radius={14} haptic="select"
+          <Tap
+            kind="button"
+            radius={14}
+            haptic="select"
             key={o}
             onPress={() => onSelect(o)}
             hitSlop={{ top: 8, bottom: 8 }}
@@ -151,7 +154,9 @@ export function PageHeader({ title }: { title: string }) {
   const pop = theme.style === 'pop';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Tap kind="button" radius={14}
+      <Tap
+        kind="button"
+        radius={14}
         onPress={goBack}
         hitSlop={10}
         style={[

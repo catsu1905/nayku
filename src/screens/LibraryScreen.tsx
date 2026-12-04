@@ -255,8 +255,8 @@ export function LibraryScreen() {
       return <Text style={{ color: textSecondary, marginTop: 24 }}>{t(library.length <= 1 && filter === 'all' && !query.trim() ? 'lib.empty' : 'lib.noResults')}</Text>;
     }
     // Bấm nhanh: mở mục. Giữ lâu: nhấc lên để kéo đổi thứ tự (onLongPress rỗng để thả tay sau khi kéo không bị tính là bấm)
-    const tap = (it: Item, node: React.ReactNode) => (
-      <Tap kind="row" radius={12} onPress={() => open(it)} onLongPress={() => {}} delayLongPress={300}>
+    const tap = (it: Item, node: React.ReactNode, kind: 'card' | 'row' = 'card') => (
+      <Tap kind={kind} radius={12} onPress={() => open(it)} onLongPress={() => {}} delayLongPress={300}>
         {node}
       </Tap>
     );
@@ -276,7 +276,8 @@ export function LibraryScreen() {
               <Text numberOfLines={1} style={{ color: text, fontSize: 16, fontWeight: '600' }}>{titleOf(it)}</Text>
               <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>{subtitleOf(it)}</Text>
             </View>
-          </View>
+          </View>,
+          'row'
         );
     } else if (layout === 'columns') {
       const cols = Math.max(2, Math.floor(innerW / 220));

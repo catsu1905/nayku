@@ -14,8 +14,8 @@
 // Reduced motion: no movement, the soft highlight instead (never touches opacity, so disabled looks stay). Haptics fire on commit (onPress), never on press-in.
 // Everything runs on the UI thread; the press never re-renders React.
 import React from 'react';
-import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { Pressable, StyleSheet, type PressableProps, type StyleProp, View, type ViewStyle } from 'react-native';
+import { hapticPress, hapticSnap, hapticTick } from './haptics';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { popMode } from '../theme/pop';
 import { popShadowOffset } from './Glass';
@@ -26,12 +26,11 @@ const APressable = Animated.createAnimatedComponent(Pressable);
 export type TapKind = 'button' | 'card' | 'row';
 export type TapHaptic = 'select' | 'light' | 'medium';
 
+// One haptic helper for the app (haptics.ts: lazy, never throws)
 export function haptic(kind: TapHaptic) {
-  const p =
-    kind === 'select'
-      ? Haptics.selectionAsync()
-      : Haptics.impactAsync(kind === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light);
-  p.catch(() => {});
+  if (kind === 'select') hapticTick();
+  else if (kind === 'light') hapticSnap();
+  else hapticPress();
 }
 
 type Props = Omit<PressableProps, 'style' | 'children'> & {
@@ -41,9 +40,10 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   haptic?: TapHaptic | false;
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode | ((press: SharedValue<number>) => React.ReactNode);
+  ref?: React.Ref<React.ComponentRef<typeof View>>; // React 19: a plain prop, e.g. for measureInWindow
 };
 
-export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ...rest }: Props) {
+export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, ...rest }: Props) {
   const reduced = useReducedMotion();
   const p = useSharedValue(0);
   const pop = popMode.on;
@@ -69,6 +69,7 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
 
   return (
     <APressable
+      ref={ref}
       accessibilityRole="button"
       disabled={disabled}
       onPressIn={(e) => {

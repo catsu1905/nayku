@@ -21,6 +21,13 @@ export function hapticTick() {
     h()?.selectionAsync().catch(() => {});
   } catch {}
 }
+// A heavier knock: a destructive choice confirmed (delete, remove)
+export function hapticPress() {
+  try {
+    const m = h();
+    m?.impactAsync(m.ImpactFeedbackStyle.Medium).catch(() => {});
+  } catch {}
+}
 // Thứ gì đó hít vào chỗ / đóng xong / thả tay chốt
 export function hapticSnap() {
   try {
