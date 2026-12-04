@@ -598,11 +598,11 @@ export function LibraryScreen() {
             {menu.map((m) => {
               const on = filter === m.id;
               return (
-                <Pressable key={m.id} onPress={() => toggleFilter(m.id)} style={[styles.menuRow, { backgroundColor: on ? theme.colors.accent : pop ? theme.colors.surface : 'transparent' }, popEdge(true), pop && { marginBottom: 6 }]}>
-                  <Ionicons name={m.icon} size={22} color={on ? theme.colors.onAccent : text} />
-                  <Text style={{ flex: 1, color: on ? theme.colors.onAccent : text, fontSize: 16, fontWeight: '700' }}>{m.label}</Text>
-                  <Ionicons name="chevron-forward" size={18} color={on ? theme.colors.onAccent : textSecondary} />
-                </Pressable>
+                <PopCard key={m.id} radius={14} onPress={() => toggleFilter(m.id)} fill={on ? (pop ? POP_ACCENTS.yellow : theme.colors.accent) : undefined} style={{ marginBottom: 6 }} innerStyle={styles.menuRow} accessibilityLabel={m.label}>
+                  <Ionicons name={m.icon} size={22} color={on && pop ? '#111111' : text} />
+                  <Text style={{ flex: 1, color: on && pop ? '#111111' : text, fontSize: 16, fontWeight: '700' }}>{m.label}</Text>
+                  <Ionicons name="chevron-forward" size={18} color={on && pop ? '#111111' : textSecondary} />
+                </PopCard>
               );
             })}
           </View>
