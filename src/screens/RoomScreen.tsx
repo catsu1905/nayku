@@ -1,10 +1,10 @@
-// Music room page (04/12): now-playing card with LIVE badge, listeners, chat, reactions and the host's queue.
-// Host only controls the music. Chat / Queue / People are floating popups (RoomPopups).
+// Music room page (04/12): the player is a concert ticket (RoomTicket), then the host's controls and one social bar
+// (host avatar, listeners, react, chat). Host only controls the music. Chat / Queue / People are floating popups (RoomPopups).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import Animated, { cancelAnimation, Easing, FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { useNav } from '../nav/Nav';
@@ -18,13 +18,11 @@ import { usePlayerPick } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
 import { LyricsView } from '../components/LyricsView';
 import { ReactButton } from '../components/ReactButton';
-import { ReactionGlyph } from '../components/ReactIcons';
-import { Avatar, CoverBox, PopButton, PopCard, RollingNumber, alpha } from '../components/PopKit';
-import { ChatPanel, ChatPopup, PeoplePopup, QueuePopup } from '../components/RoomPopups';
+import { ChatsIcon, ReactionGlyph } from '../components/ReactIcons';
+import { RoomTicket } from '../components/RoomTicket';
+import { Avatar, CoverBox, EASE, PopButton, PopCard, RollingNumber, alpha, canCopy, copyText } from '../components/PopKit';
+import { ChatPopup, PeoplePopup, QueuePopup } from '../components/RoomPopups';
 import { squareRadius } from '../components/Glass';
-
-const MAX_AVATARS = 5;
-const MAX_QUEUE = 4;
 
 const fmtTime = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -85,26 +83,21 @@ export function RoomScreen({ id }: { id: string }) {
   const isHost = !!room && room.hostId === myId;
 
   const [popup, setPopup] = useState<null | 'chat' | 'queue' | 'people'>(null);
-  const [chatOn, setChatOn] = useState(false); // landscape: the right card shows the chat instead of the lyrics
-  const [tileW, setTileW] = useState(0); // portrait: measured width of the now-playing tile (the cover is sized from it)
+  const [tileW, setTileW] = useState(0); // portrait: measured width of the ticket (the cover is sized from it)
   const { track: playerTrack, duration: playerDuration, seekTo } = usePlayerPick('track', 'duration', 'seekTo');
   const lyr = useLyrics(playerTrack, landscape, playerDuration);
-  const [kb, setKb] = useState(0);
+
+  // the listener button bounces a little each time the count goes up (nothing when it goes down)
+  const bump = useSharedValue(0);
+  const lastCount = useRef<number | null>(null);
+  const listenerCount = room?.listenerCount ?? 0;
   useEffect(() => {
-    const ios = Platform.OS === 'ios';
-    const a = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (ev) => setKb(ev.endCoordinates.height));
-    const b = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(0));
-    return () => {
-      a.remove();
-      b.remove();
-    };
-  }, []);
-  const chatFade = useSharedValue(0);
-  useEffect(() => {
-    chatFade.set(withTiming(chatOn ? 1 : 0, { duration: reduced ? 80 : 200 }));
-  }, [chatOn, reduced, chatFade]);
-  const lyricsLayer = useAnimatedStyle(() => ({ opacity: 1 - chatFade.get() }));
-  const chatLayer = useAnimatedStyle(() => ({ opacity: chatFade.get() }));
+    const prev = lastCount.current;
+    lastCount.current = listenerCount;
+    if (prev === null || listenerCount <= prev || reduced) return;
+    bump.set(withSequence(withTiming(1, { duration: 120, easing: EASE }), withSpring(0, { duration: 300, dampingRatio: 0.6 })));
+  }, [listenerCount, reduced, bump]);
+  const bumpStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -3 * bump.get() }, { scale: 1 + 0.08 * bump.get() }] }));
   const [seen, setSeen] = useState(0); // number of chat messages already read
   const [floats, setFloats] = useState<{ k: number; emoji: string; x: number }[]>([]);
   const floatKey = useRef(0);
@@ -131,8 +124,8 @@ export function RoomScreen({ id }: { id: string }) {
 
   const textCount = messages.filter((m) => m.kind === 'text').length;
   useEffect(() => {
-    if (popup === 'chat' || (landscape && chatOn)) setSeen(textCount);
-  }, [popup, chatOn, landscape, textCount]);
+    if (popup === 'chat') setSeen(textCount);
+  }, [popup, textCount]);
   const unread = Math.max(0, textCount - seen);
 
   const askEnd = useCallback(() => {
@@ -174,10 +167,6 @@ export function RoomScreen({ id }: { id: string }) {
   const pos = np ? np.positionMs + (np.paused ? 0 : now - np.at) : 0;
   const dur = np ? np.track.duration * 1000 : 0;
   const frac = dur ? Math.min(1, pos / dur) : 0;
-  const shown = members.slice(0, MAX_AVATARS);
-  const extra = Math.max(0, members.length - MAX_AVATARS);
-  const queue = room.playlists.slice(0, MAX_QUEUE);
-  const more = room.playlists.length - queue.length;
   const pText = pop ? '#111111' : text;
   const dark = theme.colors.glassTint === 'dark';
 
@@ -192,9 +181,9 @@ export function RoomScreen({ id }: { id: string }) {
       label={ended ? t('room.ended') : t('room.live')}
     />
   );
-  const codeLine = (
+  const privacyLabel = (
     <Text numberOfLines={1} style={{ flex: 1, color: textSecondary, fontSize: 12.5, fontWeight: '800', textAlign: 'right' }}>
-      #{room.code} · {room.privacy === 'public' ? t('room.public') : t('room.private')}
+      {room.privacy === 'public' ? t('room.public') : t('room.private')}
     </Text>
   );
   const progress = (
@@ -237,48 +226,39 @@ export function RoomScreen({ id }: { id: string }) {
       </PopCard>
     );
 
-  // people tile: stacked avatars + listener count, opens the People popup
-  const peopleBtn = (h: number) => (
-    <PopButton height={h} style={{ width: '100%', justifyContent: 'flex-start', paddingHorizontal: 10 }} onPress={() => setPopup('people')} accessibilityLabel={t('room.listening')}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {shown.map((m, i) => (
-          <Avatar key={m.userId} name={m.name} uri={m.avatar} size={28} host={m.isHost} style={{ marginLeft: i ? -8 : 0 }} />
-        ))}
-        {extra > 0 && (
-          <View style={{ marginLeft: -8, height: 28, minWidth: 28, paddingHorizontal: 4, borderRadius: squareRadius(28), alignItems: 'center', justifyContent: 'center', backgroundColor: POP_ACCENTS.yellow, borderWidth: pop ? 2 : 0, borderColor: popMode.ink }}>
-            <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#111111' }}>+{extra}</Text>
-          </View>
-        )}
-      </View>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
-        <Ionicons name="headset" size={16} color={pop ? '#111111' : textSecondary} />
-        <RollingNumber value={room.listenerCount} size={18} color={text} />
-      </View>
-    </PopButton>
+  // ticket stub: the room code (tap copies it where the clipboard exists) and the queue button
+  const copyCode = async () => {
+    if (await copyText(room.code)) sheet.toast(t('room.copied'));
+  };
+  const stub = (h: number) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 16 }}>
+      <Pressable disabled={!canCopy()} onPress={copyCode} hitSlop={8} accessibilityLabel={t('room.copy')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+        <Text numberOfLines={1} style={{ color: text, fontSize: h >= 56 ? 18 : 16, fontWeight: '900' }}>
+          #{room.code}
+        </Text>
+        {canCopy() && <Ionicons name="copy-outline" size={16} color={textSecondary} />}
+      </Pressable>
+      <PopButton height={h >= 56 ? 40 : 34} onPress={() => setPopup('queue')} accessibilityLabel={t('room.queueShort')} icon={<Ionicons name="list" size={18} color={text} />} label={`${t('room.queueShort')} · ${room.playlists.length}`} />
+    </View>
   );
 
-  // TILE E: the host's queue (max 4 rows)
-  const queueTile = (
-    <PopCard radius={22} solid={0.55} innerStyle={{ padding: 12, gap: 9 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ color: text, fontSize: 15, fontWeight: '900' }}>{t('room.queue')}</Text>
-        <Text style={{ color: textSecondary, fontSize: 12.5, fontWeight: '800' }}>{t(room.playlists.length === 1 ? 'room.nPlaylists.one' : 'room.nPlaylists', { n: room.playlists.length })}</Text>
-      </View>
-      {queue.map((p) => (
-        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <CoverBox uri={p.thumb} size={38} icon={p.id === 'liked' ? 'heart' : 'musical-notes'} />
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ color: text, fontSize: 14, fontWeight: '800' }}>
-              {p.title}
-            </Text>
-            <Text style={{ color: textSecondary, fontSize: 12, fontWeight: '600' }}>{t('room.songs', { n: p.count })}</Text>
-          </View>
-          {np?.playlistId === p.id && <Ionicons name="volume-high" size={16} color={textSecondary} />}
-        </View>
-      ))}
-      {more > 0 && <PopButton height={38} label={t('room.more', { n: more })} onPress={() => setPopup('queue')} style={{ width: '100%' }} />}
-      {more <= 0 && room.playlists.length > 0 && <PopButton height={38} label={t('room.openQueue')} onPress={() => setPopup('queue')} style={{ width: '100%' }} />}
-    </PopCard>
+  // SOCIAL BAR: host avatar (left) · listeners (bounces when someone joins) · react · chat
+  const hostMember = members.find((m) => m.isHost);
+  const social = (h: number, av: number, gap: number) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap }}>
+      <Pressable onPress={() => push({ type: 'user', id: room.hostId })} hitSlop={6} accessibilityLabel={room.hostName}>
+        <Avatar name={room.hostName} uri={hostMember?.avatar} size={av} host />
+      </Pressable>
+      <View style={{ flex: 1 }} />
+      <Animated.View style={bumpStyle}>
+        <PopButton height={h} style={{ paddingHorizontal: 14 }} onPress={() => setPopup('people')} accessibilityLabel={t('room.listening')}>
+          <Ionicons name="headset" size={18} color={pop ? '#111111' : textSecondary} />
+          <RollingNumber value={room.listenerCount} size={18} color={text} />
+        </PopButton>
+      </Animated.View>
+      <ReactButton roomId={id} size={h} disabled={ended} />
+      <PopButton square height={h} fill={POP_ACCENTS.sky} badge={unread} accessibilityLabel={t('room.chat')} onPress={() => setPopup('chat')} icon={<ChatsIcon size={Math.round(h * 0.46)} color={pText} />} />
+    </View>
   );
 
   const header = (
@@ -309,62 +289,42 @@ export function RoomScreen({ id }: { id: string }) {
   const enter = (i: number) => (reduced ? FadeIn.duration(120) : FadeInDown.delay(i * 50).duration(260));
   const padH = { paddingLeft: 16 + (insets.left ?? 0), paddingRight: 16 + (insets.right ?? 0) };
 
-  // ---------------------------------------------------------------- PORTRAIT: bento tiles A..E
+  // ---------------------------------------------------------------- PORTRAIT: ticket, controls, social bar
+  const coverSize = Math.min(260, Math.round(((tileW || width - 32) - 28) * 0.7));
   const portrait = (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + insets.endPadding, gap: 12 }, padH]}>
       {header}
       {endedCard}
-      {/* TILE A: LIVE + code, cover, title, progress. The cover is sized from the measured tile, never from the window */}
+      {/* the cover is sized from the measured ticket, never from the window */}
       <Animated.View entering={enter(0)} onLayout={(e) => setTileW(e.nativeEvent.layout.width)}>
-        <PopCard radius={26} solid={0.6} innerStyle={{ padding: 14, gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            {liveBtn}
-            {codeLine}
+        <RoomTicket stubHeight={56} stub={stub(56)}>
+          <View style={{ padding: 14, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {liveBtn}
+              {privacyLabel}
+            </View>
+            <View style={{ alignItems: 'center' }}>
+              <CoverBox uri={np?.track.thumb} size={coverSize} color={np?.track.color} icon="musical-notes" />
+            </View>
+            <View style={{ gap: 3 }}>
+              <Text numberOfLines={1} style={{ color: text, fontSize: 22, fontWeight: '900', textAlign: 'center' }}>
+                {np?.track.title ?? room.name}
+              </Text>
+              <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>
+                {np?.track.artist ?? room.hostName}
+              </Text>
+            </View>
+            {progress}
           </View>
-          <View style={{ alignItems: 'center' }}>
-            <CoverBox uri={np?.track.thumb} size={Math.min(240, Math.round(((tileW || width - 32) - 28) * 0.62))} color={np?.track.color} icon="musical-notes" />
-          </View>
-          <View style={{ gap: 3 }}>
-            <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '900', textAlign: 'center' }}>
-              {np?.track.title ?? room.name}
-            </Text>
-            <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>
-              {np?.track.artist ?? room.hostName}
-            </Text>
-          </View>
-          {progress}
-        </PopCard>
+        </RoomTicket>
       </Animated.View>
-      {/* ROW B */}
       <Animated.View entering={enter(1)}>{controls(64)}</Animated.View>
-      {/* ROW C: people + chat */}
-      <Animated.View entering={enter(2)} style={{ flexDirection: 'row', gap: 12 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>{peopleBtn(56)}</View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <PopButton
-            height={56}
-            style={{ width: '100%' }}
-            fill={POP_ACCENTS.sky}
-            icon={<Ionicons name="chatbubble-ellipses" size={20} color={pop ? '#111111' : text} />}
-            label={t('room.chat')}
-            badge={unread}
-            onPress={() => setPopup('chat')}
-          />
-        </View>
-      </Animated.View>
-      {/* ROW D: 4 recent reactions + "+" */}
-      <Animated.View entering={enter(3)}>
-        <ReactButton roomId={id} size={56} disabled={ended} />
-      </Animated.View>
-      {/* TILE E */}
-      <Animated.View entering={enter(4)}>{queueTile}</Animated.View>
+      <Animated.View entering={enter(2)}>{social(56, 48, 10)}</Animated.View>
     </ScrollView>
   );
 
-  // ---------------------------------------------------------------- LANDSCAPE: player left, lyrics / chat card right
-  // Everything stays above the mini player (endPadding) and, while typing, above the keyboard. The left column is
-  // sized to fit a phone in landscape (~300 pt tall) without scrolling: header 42, card 108, controls 48, people 48, reactions 44.
-  const bottomGap = Math.max(insets.endPadding, kb ? kb + 8 : 0);
+  // ---------------------------------------------------------------- LANDSCAPE: ticket + controls + social bar left, lyrics right
+  // The left column scrolls; everything stays above the mini player (endPadding).
   const landscapeView = (
     <View style={[{ flex: 1, flexDirection: 'row', gap: 12, paddingTop: insets.top + 8 }, padH]}>
       <ScrollView style={{ flex: 0.46 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: insets.endPadding }}>
@@ -373,50 +333,30 @@ export function RoomScreen({ id }: { id: string }) {
           {liveBtn}
         </View>
         {endedCard}
-        <PopCard radius={20} solid={0.6} innerStyle={{ padding: 10, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <CoverBox uri={np?.track.thumb} size={86} color={np?.track.color} icon="musical-notes" />
-          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-            <View>
-              <Text numberOfLines={1} style={{ color: text, fontSize: 16, fontWeight: '900' }}>
-                {np?.track.title ?? room.name}
-              </Text>
-              <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12.5, fontWeight: '700', marginTop: 1 }}>
-                {np?.track.artist ?? room.hostName} · #{room.code}
-              </Text>
+        <RoomTicket stubHeight={44} stub={stub(44)}>
+          <View style={{ padding: 10, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <CoverBox uri={np?.track.thumb} size={86} color={np?.track.color} icon="musical-notes" />
+            <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+              <View>
+                <Text numberOfLines={1} style={{ color: text, fontSize: 16, fontWeight: '900' }}>
+                  {np?.track.title ?? room.name}
+                </Text>
+                <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12.5, fontWeight: '700', marginTop: 1 }}>
+                  {np?.track.artist ?? room.hostName}
+                </Text>
+              </View>
+              {progress}
             </View>
-            {progress}
           </View>
-        </PopCard>
+        </RoomTicket>
         {controls(48)}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 2, minWidth: 0 }}>{peopleBtn(48)}</View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <PopButton height={48} style={{ width: '100%' }} onPress={() => setPopup('queue')} accessibilityLabel={t('room.queue')} icon={<Ionicons name="list" size={22} color={text} />} />
-          </View>
-        </View>
-        <ReactButton roomId={id} size={44} disabled={ended} />
+        {social(48, 40, 8)}
       </ScrollView>
 
-      <PopCard radius={24} solid={0.6} style={{ flex: 0.54, minWidth: 0, marginBottom: bottomGap }} innerStyle={{ flex: 1, overflow: 'hidden', borderRadius: 24 }}>
-        {/* lyrics, smaller than the full player so a line fits the card; the chat button sits bottom-right */}
-        <Animated.View pointerEvents={chatOn ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, lyricsLayer]}>
-          <View style={{ flex: 1, paddingHorizontal: 10 }}>
-            <LyricsView scale={0.6} status={lyr.status} lyrics={lyr.lyrics} onSeek={isHost ? seekTo : () => {}} ink={pop && !dark ? '#111111' : undefined} mark={pop && !dark ? '#D4F25A' : undefined} />
-          </View>
-          <View style={{ position: 'absolute', right: 12, bottom: 12 }}>
-            <PopButton square height={44} fill={POP_ACCENTS.sky} badge={unread} accessibilityLabel={t('room.chat')} onPress={() => setChatOn(true)} icon={<Ionicons name="chatbubble-ellipses" size={20} color={pText} />} />
-          </View>
-        </Animated.View>
-        {/* chat: a small header with the way back to the lyrics (top-right, so it never covers the input) */}
-        <Animated.View pointerEvents={chatOn ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, chatLayer]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 10, paddingTop: 10 }}>
-            <Text numberOfLines={1} style={{ flex: 1, color: text, fontSize: 16, fontWeight: '900' }}>
-              {t('room.chatTitle', { n: members.length })}
-            </Text>
-            <PopButton square height={40} fill={POP_ACCENTS.yellow} accessibilityLabel={t('room.showLyrics')} onPress={() => { Keyboard.dismiss(); setChatOn(false); }} icon={<Ionicons name="musical-notes" size={19} color={pText} />} />
-          </View>
-          <ChatPanel roomId={id} members={members} messages={messages} />
-        </Animated.View>
+      <PopCard radius={24} solid={0.6} style={{ flex: 0.54, minWidth: 0, marginBottom: insets.endPadding }} innerStyle={{ flex: 1, overflow: 'hidden', borderRadius: 24 }}>
+        <View style={{ flex: 1, paddingHorizontal: 10 }}>
+          <LyricsView scale={0.6} status={lyr.status} lyrics={lyr.lyrics} onSeek={isHost ? seekTo : () => {}} ink={pop && !dark ? '#111111' : undefined} mark={pop && !dark ? '#D4F25A' : undefined} />
+        </View>
       </PopCard>
     </View>
   );
