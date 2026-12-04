@@ -531,11 +531,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const lastQueueReq = useRef({ key: '', at: 0 });
   queueUpcomingRef.current = (forQid: string, items: QueueItem[], why: string) => {
     if (!musicSupported || items.length === 0) return;
-    // The track-change handler and the effect often ask for the same songs a moment apart: skip the repeat
+    // The track-change handler and the effect often ask for the same songs a moment apart: skip the repeat. Only a request
+    // that is running or finished counts: one that gave up (song changed, still loading, link error) is cleared, otherwise
+    // the effect's retry after loading ends would be skipped and nothing would be queued for the lock screen
     const reqKey = `${forQid}|${items.map((x) => x.qid).join(',')}`;
     if (lastQueueReq.current.key === reqKey && Date.now() - lastQueueReq.current.at < 3000) return;
     lastQueueReq.current = { key: reqKey, at: Date.now() };
     const t0 = Date.now();
+    const giveUp = () => {
+      if (lastQueueReq.current.key === reqKey) lastQueueReq.current = { key: '', at: 0 };
+    };
     (async () => {
       const ready: { key: string; uri: string }[] = [];
       for (const it of items) {
@@ -545,14 +550,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         } catch (e) {
           // Not fatal: when the song ends the app fetches the link again. But a lock-screen Next before that does nothing
           flog(`chưa xếp bài sau (${it.title}): lỗi lấy link (${String((e as Error)?.message ?? e).slice(0, 80)})`, 'music');
+          giveUp();
           break;
         }
         if (queueRef.current[indexRef.current]?.qid !== forQid) {
           flog(`chưa xếp bài sau (${it.title}): đã đổi bài`, 'music');
+          giveUp();
           return;
         }
         if (loadingRef.current) {
           flog(`chưa xếp bài sau (${it.title}): bài hiện tại còn đang nạp`, 'music'); // the effect runs again when loading ends
+          giveUp();
           return;
         }
         ready.push({ key: it.qid, uri });
