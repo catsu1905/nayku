@@ -1,7 +1,7 @@
 import { useRenderProbe } from '../components/JankMonitor';
 import { SplitPane } from '../components/SplitPane';
-import { GlassFill, glassShadow, pressLook, solidShadow, squareRadius } from '../components/Glass';
-import { ScalePressable } from '../components/PressScale';
+import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, trendingId } from '../data/trending';
 import { PostCard } from '../components/PostCard';
@@ -175,10 +175,10 @@ function CommunityEmpty({ posts, error, refresh }: { posts: unknown[] | null; er
   if (posts === null && !error) return <ActivityIndicator color={accentText} style={{ marginTop: 30 }} />;
   if (error)
     return (
-      <Pressable onPress={() => refresh()}>
+      <Tap kind="button" radius={12} onPress={() => refresh()}>
         <Text style={{ color: textSecondary, marginTop: 20 }}>{t('community.loadFailed')}</Text>
         <Text style={{ color: textSecondary, fontSize: 12, marginTop: 4, opacity: 0.7 }}>{error}</Text>
-      </Pressable>
+      </Tap>
     );
   return <Text style={{ color: textSecondary, marginTop: 20 }}>{t('community.feedEmpty')}</Text>;
 }
@@ -195,9 +195,9 @@ function CommunityInline() {
         <PostCard key={feedKey(p)} post={p} showDivider={i < posts.length - 1} />
       ))}
       {more && (
-        <Pressable onPress={loadMore} style={{ alignSelf: 'center', paddingVertical: 16 }}>
+        <Tap kind="button" radius={12} onPress={loadMore} style={{ alignSelf: 'center', paddingVertical: 16 }}>
           <Text style={{ color: theme.colors.accentText, fontWeight: '800' }}>{t('col.showAll')}</Text>
-        </Pressable>
+        </Tap>
       )}
     </>
   );
@@ -224,8 +224,10 @@ function CoverCard({ title, subtitle, thumb, round, onPress, onLongPress, icon }
   const S = card ? CARD - 16 : CARD;
   const r = round ? CARD / 2 : card ? 10 : 8;
   return (
-    <ScalePressable onPress={onPress} onLongPress={onLongPress} style={[{ width: CARD }, card && { padding: 8, borderRadius: 16 }, card && glassShadow(1)]}>
-      {card && <GlassFill radius={16} solid={0.5} slab />}
+    <Tap kind="card" radius={card ? 16 : r} shadow={card ? 'fill' : 'none'} onPress={onPress} onLongPress={onLongPress} style={[{ width: CARD }, card && { padding: 8, borderRadius: 16 }, card && glassShadow(1)]}>
+      {(p) => (
+      <>
+      {card && <GlassFill radius={16} solid={0.5} slab press={p} />}
       {thumb ? (
         // Xin ảnh đúng cỡ hiển thị thật trên màn hình (CARD × mật độ điểm ảnh, iPhone là ×3).
         // Ảnh bài hát lưu từ kết quả tìm kiếm chỉ có 120px nên phóng lên 148pt sẽ bị mờ
@@ -243,7 +245,9 @@ function CoverCard({ title, subtitle, thumb, round, onPress, onLongPress, icon }
       {!!subtitle && (
         <Text numberOfLines={2} style={{ color: theme.colors.textSecondary, fontSize: 12, textAlign: round ? 'center' : 'left' }}>{subtitle}</Text>
       )}
-    </ScalePressable>
+      </>
+      )}
+    </Tap>
   );
 }
 
@@ -278,9 +282,9 @@ function Failed({ onRetry, text }: { onRetry: () => void; text?: string }) {
     checkNetwork();
   }, []);
   return (
-    <Pressable onPress={onRetry} style={{ paddingVertical: 10 }}>
+    <Tap kind="button" radius={12} onPress={onRetry} style={{ paddingVertical: 10 }}>
       <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{offline ? t('offline.section') : text ?? t('common.loadFailed')}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -299,7 +303,9 @@ function Downloaded() {
         <Text style={{ color: textSecondary, fontSize: 14, paddingVertical: 6 }}>{t('offline.none')}</Text>
       ) : (
         list.slice(0, 12).map((s) => (
-          <Pressable
+          <Tap
+            kind="row"
+            radius={12}
             key={s.id}
             onPress={() => playTrack(s, list, { kind: 'mix', id: 'downloads', title: t('offline.downloaded') })}
             style={styles.rankRow}
@@ -312,7 +318,7 @@ function Downloaded() {
               <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>{s.artist}</Text>
             </View>
             <Ionicons name="arrow-down-circle" size={18} color={theme.colors.accentText} />
-          </Pressable>
+          </Tap>
         ))
       )}
     </View>
@@ -329,11 +335,15 @@ function MyPlaylists() {
   const dbv = useDbVersion();
   const lists = useMemo(() => getPlaylists().slice(0, 7), [dbv]);
   const chip = (key: string, title: string, onPress: () => void, cover: React.ReactNode) => (
-    <ScalePressable key={key} onPress={onPress} outerStyle={{ width: '48.8%' }} style={[styles.chip, { width: '100%' }, glassShadow(0.8, theme.colors.glassTint !== 'dark')]}>
-      <GlassFill radius={CHIP_R} solid={0.5} slab />
-      {cover}
-      <Text numberOfLines={2} style={[styles.chipTitle, { color: theme.colors.text }]}>{title}</Text>
-    </ScalePressable>
+    <Tap key={key} kind="card" radius={CHIP_R} shadow="fill" onPress={onPress} style={[styles.chip, glassShadow(0.8, theme.colors.glassTint !== 'dark')]}>
+      {(p) => (
+        <>
+          <GlassFill radius={CHIP_R} solid={0.5} slab press={p} />
+          {cover}
+          <Text numberOfLines={2} style={[styles.chipTitle, { color: theme.colors.text }]}>{title}</Text>
+        </>
+      )}
+    </Tap>
   );
   const iconCover = (name: keyof typeof Ionicons.glyphMap, bg: string, fg = '#FFFFFF') => (
     <View style={[styles.chipCover, { backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }]}>
@@ -430,17 +440,17 @@ function Recent({ list }: { list?: boolean }) {
       title={t('home.section.recent')}
       right={
         items.length ? (
-          <Pressable onPress={reload} hitSlop={10} style={({ pressed }) => [styles.editBtn, pressLook(pressed, EDIT_R)]}>
-            {({ pressed }) => (
+          <Tap kind="button" radius={EDIT_R} shadow="fill" onPress={reload} hitSlop={10} style={styles.editBtn}>
+            {(p) => (
               <>
-                <GlassFill radius={EDIT_R} solid={0.35} slab pressed={pressed} />
+                <GlassFill radius={EDIT_R} solid={0.35} slab press={p} />
                 <Animated.View style={spinStyle}>
                   <Ionicons name="refresh" size={20} color={theme.colors.text} />
                 </Animated.View>
                 {stale && <View style={[styles.staleDot, { backgroundColor: theme.colors.accent }]} />}
               </>
             )}
-          </Pressable>
+          </Tap>
         ) : undefined
       }
     />
@@ -464,12 +474,17 @@ function Recent({ list }: { list?: boolean }) {
       {head}
       <View style={styles.grid}>
         {items.map((r) => (
-          <Pressable
+          <Tap
+            kind="card"
+            radius={popMode.on ? 16 : 8}
+            shadow={popMode.on ? 'fill' : 'none'}
             key={`${r.kind}:${r.id}`}
             onPress={() => open(r)}
-            style={({ pressed }) => [styles.bigItem, popMode.on && { padding: 8, borderRadius: 16 }, popMode.on && glassShadow(1), pressed && { opacity: 0.7 }]}
+            style={[styles.bigItem, popMode.on && { padding: 8, borderRadius: 16 }, popMode.on && glassShadow(1)]}
           >
-            {popMode.on && <GlassFill radius={16} solid={0.5} slab />}
+            {(p) => (
+            <>
+            {popMode.on && <GlassFill radius={16} solid={0.5} slab press={p} />}
             {r.kind !== 'liked' && r.thumb ? (
               // Ảnh nét theo cỡ ô to (ảnh nhỏ của hàng trượt ngang phóng lên bị mờ)
               <SmartImage url={r.thumb} size={600} style={[styles.bigCover, popThumb(10), r.kind === 'artist' && { borderRadius: 999 }]} />
@@ -482,7 +497,9 @@ function Recent({ list }: { list?: boolean }) {
             <Text numberOfLines={1} style={{ color: theme.colors.textSecondary, fontSize: 13, marginTop: 2 }}>
               {r.kind === 'search' ? r.track?.artist ?? label[r.kind] : label[r.kind]}
             </Text>
-          </Pressable>
+            </>
+            )}
+          </Tap>
         ))}
       </View>
       </>
@@ -579,15 +596,18 @@ function RegionPicker({ open, anchor, region, onPick, onClose }: {
           {list.map((k) => {
             const on = k === region;
             return (
-              <Pressable
+              <Tap
+                kind="row"
+                radius={11}
                 key={k}
                 onPress={() => onPick(k)}
-                style={({ pressed }) => [styles.regionRow, on && { backgroundColor: accent }, on && pop && { borderWidth: 2, borderColor: theme.colors.border }, pressed && !on && { opacity: 0.6 }]}
+                haptic="select"
+                style={[styles.regionRow, on && { backgroundColor: accent }, on && pop && { borderWidth: 2, borderColor: theme.colors.border }]}
               >
                 <Text style={{ fontSize: 20 }}>{REGION_FLAG[k]}</Text>
                 <Text style={{ flex: 1, color: on ? onAccent : text, fontSize: 15, fontWeight: on ? '800' : '600' }}>{t(`home.region.${k}`)}</Text>
                 {on && <Ionicons name="checkmark" size={18} color={onAccent} />}
-              </Pressable>
+              </Tap>
             );
           })}
           {list.length === 0 && <Text style={{ color: textSecondary, fontSize: 13, padding: 12 }}>{t('home.regionNone')}</Text>}
@@ -645,9 +665,9 @@ function Trending() {
   const chips = (
     <View style={{ flexDirection: 'row', gap: 6 }}>
       {(['week', 'month', 'year'] as TrendingRange[]).map((k) => (
-        <Pressable key={k} onPress={() => setHome({ trendingRange: k })} style={[styles.pill, { backgroundColor: k === range ? accent : surface }, popEdge(k === range)]}>
+        <Tap key={k} kind="button" radius={14} shadow={k === range ? 'self' : 'none'} haptic="select" onPress={() => setHome({ trendingRange: k })} style={[styles.pill, { backgroundColor: k === range ? accent : surface }, popEdge(k === range)]}>
           <Text style={{ color: k === range ? theme.colors.onAccent : text, fontSize: 12, fontWeight: '700' }}>{t(`home.range.${k}`)}</Text>
-        </Pressable>
+        </Tap>
       ))}
     </View>
   );
@@ -705,7 +725,9 @@ function Trending() {
                 <View style={[styles.popBox, popInner(), { width: 44 }, i < 3 && { backgroundColor: accent }]}>
                   <Text style={{ color: i < 3 ? theme.colors.onAccent : text, fontSize: 17, fontWeight: '900' }}>{i + 1}</Text>
                 </View>
-                <Pressable
+                <Tap
+                  kind="row"
+                  radius={14}
                   testID={`trending-${i}`}
                   onPress={() => playTrack(s, data.songs, ctx!)}
                   onLongPress={() => songMenu(s)}
@@ -716,13 +738,15 @@ function Trending() {
                     <Text numberOfLines={1} style={{ color: s.id === track.id ? theme.colors.onAccent : text, fontSize: 15, fontWeight: '800' }}>{s.title}</Text>
                     <Text numberOfLines={1} style={{ color: s.id === track.id ? theme.colors.onAccent : textSecondary, fontSize: 13 }}>{s.artist}</Text>
                   </View>
-                </Pressable>
-                <Pressable onPress={() => songMenu(s)} hitSlop={6} style={[styles.popBox, popInner(), { width: 44 }]}>
+                </Tap>
+                <Tap kind="button" radius={14} onPress={() => songMenu(s)} hitSlop={6} style={[styles.popBox, popInner(), { width: 44 }]}>
                   <Ionicons name="ellipsis-horizontal" size={20} color={text} />
-                </Pressable>
+                </Tap>
               </View>
             ) : (
-            <Pressable
+            <Tap
+              kind="row"
+              radius={12}
               testID={`trending-${i}`}
               onPress={() => playTrack(s, data.songs, ctx!)}
               onLongPress={() => songMenu(s)}
@@ -734,22 +758,24 @@ function Trending() {
                 <Text numberOfLines={1} style={{ color: s.id === track.id ? accentText : text, fontSize: 15, fontWeight: '600' }}>{s.title}</Text>
                 <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13 }}>{s.artist}</Text>
               </View>
-              <Pressable onPress={() => songMenu(s)} hitSlop={12} style={{ paddingLeft: 6 }}>
+              <Tap kind="button" radius={12} onPress={() => songMenu(s)} hitSlop={12} style={{ paddingLeft: 6 }}>
                 <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
-              </Pressable>
-            </Pressable>
+              </Tap>
+            </Tap>
             )}
             </Stagger>
           ))}
           {data.playlistId && (
-            <Pressable
+            <Tap
+              kind="button"
+              radius={12}
               onPress={() =>
                 push({ type: 'collection', source: data.playlistId!.startsWith('trending:') ? 'trending' : 'yt', kind: 'playlist', id: data.playlistId!, title: chartTitle })
               }
               style={{ paddingVertical: 8 }}
             >
               <Text style={{ color: textSecondary, fontSize: 14, fontWeight: '700' }}>{t('home.seeAll')}</Text>
-            </Pressable>
+            </Tap>
           )}
         </>
       )}
@@ -850,21 +876,21 @@ function EditHome({ onClose }: { onClose: () => void }) {
     <View style={[styles.editBox, { backgroundColor: surface }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
         <Text style={{ flex: 1, color: text, fontSize: 17, fontWeight: '800' }}>{t('home.edit.title')}</Text>
-        <Pressable onPress={onClose} hitSlop={10}>
+        <Tap kind="button" radius={12} onPress={onClose} hitSlop={10}>
           <Text style={{ color: accentText, fontSize: 15, fontWeight: '700' }}>{t('common.done')}</Text>
-        </Pressable>
+        </Tap>
       </View>
       <Text style={{ color: textSecondary, fontSize: 13, marginBottom: 8 }}>{t('home.edit.hint')}</Text>
       {sections.map((s, i) => (
         <View key={s} style={styles.editRow}>
           <Switch value={!hidden.includes(s)} onValueChange={(v) => toggle(s, v)} trackColor={{ true: accent, false: theme.colors.switchOff }} />
           <Text style={{ flex: 1, color: text, fontSize: 15, fontWeight: '600' }}>{t(`home.section.${s}`)}</Text>
-          <Pressable onPress={() => move(i, -1)} hitSlop={8} disabled={i === 0} style={{ opacity: i === 0 ? 0.3 : 1 }}>
+          <Tap kind="button" radius={12} onPress={() => move(i, -1)} hitSlop={8} disabled={i === 0} style={{ opacity: i === 0 ? 0.3 : 1 }}>
             <Ionicons name="chevron-up" size={22} color={text} />
-          </Pressable>
-          <Pressable onPress={() => move(i, 1)} hitSlop={8} disabled={i === sections.length - 1} style={{ opacity: i === sections.length - 1 ? 0.3 : 1 }}>
+          </Tap>
+          <Tap kind="button" radius={12} onPress={() => move(i, 1)} hitSlop={8} disabled={i === sections.length - 1} style={{ opacity: i === sections.length - 1 ? 0.3 : 1 }}>
             <Ionicons name="chevron-down" size={22} color={text} />
-          </Pressable>
+          </Tap>
         </View>
       ))}
     </View>

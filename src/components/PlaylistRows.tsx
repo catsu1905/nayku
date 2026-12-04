@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { SmartImage } from './Cover';
+import { Tap } from './Tap';
 
 export type PlaylistRowItem = { key: string; title: string; subtitle: string; thumb?: string; onPress: () => void };
 
@@ -13,7 +14,7 @@ export function PlaylistRows({ items }: { items: PlaylistRowItem[] }) {
   return (
     <View style={{ marginTop: 6 }}>
       {items.map((p) => (
-        <Pressable key={p.key} onPress={p.onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+        <Tap kind="row" radius={12} key={p.key} onPress={p.onPress} style={styles.row}>
           {p.thumb ? (
             <SmartImage url={p.thumb} size={180} style={[styles.cover, { backgroundColor: surface }]} />
           ) : (
@@ -26,7 +27,7 @@ export function PlaylistRows({ items }: { items: PlaylistRowItem[] }) {
             <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>{p.subtitle}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={textSecondary} />
-        </Pressable>
+        </Tap>
       ))}
     </View>
   );

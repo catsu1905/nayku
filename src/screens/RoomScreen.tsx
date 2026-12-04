@@ -1,7 +1,7 @@
 // Music room page (04/12): the player is a concert ticket (RoomTicket), then the host's controls and one social bar
 // (host avatar, listeners, react, chat). Host only controls the music. Chat / Queue / People are floating popups (RoomPopups).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -23,6 +23,7 @@ import { RoomTicket } from '../components/RoomTicket';
 import { Avatar, CoverBox, EASE, PopButton, PopCard, RollingNumber, alpha, canCopy, copyText } from '../components/PopKit';
 import { ChatPopup, PeoplePopup, QueuePopup } from '../components/RoomPopups';
 import { squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 
 const fmtTime = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -232,12 +233,12 @@ export function RoomScreen({ id }: { id: string }) {
   };
   const stub = (h: number) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 16 }}>
-      <Pressable disabled={!canCopy()} onPress={copyCode} hitSlop={8} accessibilityLabel={t('room.copy')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+      <Tap kind="button" radius={10} disabled={!canCopy()} onPress={copyCode} hitSlop={8} accessibilityLabel={t('room.copy')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
         <Text numberOfLines={1} style={{ color: text, fontSize: h >= 56 ? 18 : 16, fontWeight: '900' }}>
           #{room.code}
         </Text>
         {canCopy() && <Ionicons name="copy-outline" size={16} color={textSecondary} />}
-      </Pressable>
+      </Tap>
       <PopButton height={h >= 56 ? 40 : 34} onPress={() => setPopup('queue')} accessibilityLabel={t('room.queueShort')} icon={<Ionicons name="list" size={18} color={text} />} label={`${t('room.queueShort')} · ${room.playlists.length}`} />
     </View>
   );
@@ -246,9 +247,9 @@ export function RoomScreen({ id }: { id: string }) {
   const hostMember = members.find((m) => m.isHost);
   const social = (h: number, av: number, gap: number) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap }}>
-      <Pressable onPress={() => push({ type: 'user', id: room.hostId })} hitSlop={6} accessibilityLabel={room.hostName}>
+      <Tap kind="button" radius={Math.round(av * 0.3)} onPress={() => push({ type: 'user', id: room.hostId })} hitSlop={6} accessibilityLabel={room.hostName}>
         <Avatar name={room.hostName} uri={hostMember?.avatar} size={av} host />
-      </Pressable>
+      </Tap>
       <View style={{ flex: 1 }} />
       <Animated.View style={bumpStyle}>
         <PopButton height={h} style={{ paddingHorizontal: 14 }} onPress={() => setPopup('people')} accessibilityLabel={t('room.listening')}>

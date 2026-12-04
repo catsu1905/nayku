@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getMyFollowers, type FollowerPeek } from '../data/community';
 import { useSession } from '../data/auth';
 import { useNav } from '../nav/Nav';
 import { log as appLog } from '../data/applog';
+import { Tap } from './Tap';
 
 // Faces of the 3 newest followers next to my name in Library (27/11, replaces the mock T M K L).
 // From the 4th follower on, a "…" bubble stands for the rest (a followers list will open from it later).
@@ -40,7 +41,9 @@ export function FollowerStack({ size = 30, ring, textColor = '#FFFFFF' }: { size
   return (
     <View style={{ flexDirection: 'row' }}>
       {peek.recent.map((f, i) => (
-        <Pressable
+        <Tap
+          kind="button"
+          radius={size / 2}
           key={f.id}
           onPress={() => push({ type: 'user', id: f.id })}
           hitSlop={4}
@@ -51,7 +54,7 @@ export function FollowerStack({ size = 30, ring, textColor = '#FFFFFF' }: { size
           ) : (
             <Text style={{ color: '#FFFFFF', fontSize: size * 0.4, fontWeight: '800' }}>{(f.name || '?').slice(0, 1).toUpperCase()}</Text>
           )}
-        </Pressable>
+        </Tap>
       ))}
       {peek.total > peek.recent.length && (
         <View style={[styles.face, face, { backgroundColor: 'rgba(0,0,0,0.45)', marginLeft: -size * 0.28 }]}>

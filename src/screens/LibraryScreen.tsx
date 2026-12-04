@@ -3,7 +3,7 @@ import { useActionSheet } from '../components/ActionSheet';
 import { useOffline } from '../data/net';
 import { isDownloaded, setOnlyDownloaded, useDownloads, useOnlyDownloaded } from '../data/downloads';
 import { getLikedTracks, getPlaylistTracks } from '../data/db';
-import { Alert, Image, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, PixelRatio, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { holdPortrait, releasePortrait } from '../data/images';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
@@ -31,7 +31,8 @@ import Animated, { FadeInDown, FadeOut, useSharedValue } from 'react-native-rean
 import { useRotateEnter } from '../components/rotateEnter';
 import { useDockCollapse } from '../components/dockCollapse';
 import { useRenderProbe } from '../components/JankMonitor';
-import { GlassFill, glassShadow, pressLook, solidShadow, squareRadius } from '../components/Glass';
+import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
+import { Tap } from '../components/Tap';
 import { useDisplayFont } from '../theme/fonts';
 import { POP_ACCENTS, popEdge, popMode, popRow, popThumb } from '../theme/pop';
 import { PopButton, PopCard, PopInput } from '../components/PopKit';
@@ -255,9 +256,9 @@ export function LibraryScreen() {
     }
     // Bấm nhanh: mở mục. Giữ lâu: nhấc lên để kéo đổi thứ tự (onLongPress rỗng để thả tay sau khi kéo không bị tính là bấm)
     const tap = (it: Item, node: React.ReactNode) => (
-      <Pressable onPress={() => open(it)} onLongPress={() => {}} delayLongPress={300}>
+      <Tap kind="row" radius={12} onPress={() => open(it)} onLongPress={() => {}} delayLongPress={300}>
         {node}
-      </Pressable>
+      </Tap>
     );
 
     // Mô tả lưới cho Reorderable (columns = 1 là dạng danh sách)
@@ -508,12 +509,15 @@ export function LibraryScreen() {
         <View style={[StyleSheet.absoluteFill, { borderRadius: 18, overflow: 'hidden' }]}>
           {!!profile.cover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
         </View>
-        <Pressable onPress={() => editImage('cover')} hitSlop={8} style={[popBtn, { position: 'absolute', top: 10, right: 10 }]}>
+        <Tap kind="button" radius={10} shadow="self" onPress={() => editImage('cover')} hitSlop={8} style={[popBtn, { position: 'absolute', top: 10, right: 10 }]}>
           <Ionicons name="camera-outline" size={18} color={theme.colors.text} />
-        </Pressable>
+        </Tap>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14, marginTop: -46, paddingLeft: 14 }}>
-        <Pressable
+        <Tap
+          kind="button"
+          radius={14}
+          shadow="self"
           onPress={() => editImage('avatar')}
           style={[styles.avatar, solidShadow(1), { width: 96, height: 96, overflow: 'visible', backgroundColor: profile.avatarColor, borderColor: theme.colors.border, borderWidth: popMode.line }]}
         >
@@ -524,13 +528,13 @@ export function LibraryScreen() {
               <Ionicons name="person" size={46} color="rgba(255,255,255,0.85)" />
             )}
           </View>
-        </Pressable>
+        </Tap>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 }}>
           <View style={{ flex: 1 }} />
           <FollowerStack size={30} ring={theme.colors.border} textColor="#FFFFFF" />
-          <Pressable onPress={() => setEditOpen(true)} hitSlop={8} style={popBtn}>
+          <Tap kind="button" radius={10} shadow="self" onPress={() => setEditOpen(true)} hitSlop={8} style={popBtn}>
             <Ionicons name="pencil-outline" size={18} color={theme.colors.text} />
-          </Pressable>
+          </Tap>
         </View>
       </View>
       <Text numberOfLines={1} style={[{ color: theme.colors.text, fontSize: 30, fontWeight: '800', marginTop: 14 }, df]}>
@@ -571,16 +575,16 @@ export function LibraryScreen() {
               </>
             ) : null}
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
-            <Pressable onPress={() => editImage('cover')} hitSlop={8} style={({ pressed }) => [styles.coverBtn, { top: 10, right: 10 }, pressLook(pressed, SMALL_R, false)]}>
+            <Tap kind="button" radius={SMALL_R} onPress={() => editImage('cover')} hitSlop={8} style={[styles.coverBtn, { top: 10, right: 10 }]}>
               <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
-            </Pressable>
-            <Pressable onPress={() => editImage('avatar')} style={[styles.avatar, { width: 84, height: 84, backgroundColor: profile.avatarColor }]}>
+            </Tap>
+            <Tap kind="button" radius={14} onPress={() => editImage('avatar')} style={[styles.avatar, { width: 84, height: 84, backgroundColor: profile.avatarColor }]}>
               {profile.avatar ? (
                 <Image source={{ uri: profile.avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} />
               ) : (
                 <Ionicons name="person" size={40} color="rgba(255,255,255,0.85)" />
               )}
-            </Pressable>
+            </Tap>
             <Text numberOfLines={1} style={{ color: lightText, fontSize: 24, fontWeight: '800', marginTop: 12 }}>
               {profile.name}
               <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '600' }}> #{profile.tag}</Text>
@@ -588,9 +592,9 @@ export function LibraryScreen() {
             <View style={styles.followersRow}>
               <FollowerStack size={28} ring="rgba(0,0,0,0.3)" />
               <View style={{ flex: 1 }} />
-              <Pressable onPress={() => setEditOpen(true)} hitSlop={8} style={({ pressed }) => [styles.penBtn, pressLook(pressed, SMALL_R, false)]}>
+              <Tap kind="button" radius={SMALL_R} onPress={() => setEditOpen(true)} hitSlop={8} style={styles.penBtn}>
                 <Ionicons name="pencil-outline" size={18} color="#FFFFFF" />
-              </Pressable>
+              </Tap>
             </View>
           </View>
           <View style={{ marginTop: 14, gap: 4 }}>
@@ -666,18 +670,20 @@ export function LibraryScreen() {
           </View>
         )}
         {/* Nút đổi ảnh bìa */}
-        <Pressable
+        <Tap
+          kind="button"
+          radius={SMALL_R}
           onPress={() => editImage('cover')}
           hitSlop={8}
-          style={({ pressed }) => [styles.coverBtn, { top: pad.top + 10, right: pad.right + H_PAD }, pressLook(pressed, SMALL_R, false)]}
+          style={[styles.coverBtn, { top: pad.top + 10, right: pad.right + H_PAD }]}
         >
           <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
-        </Pressable>
+        </Tap>
 
         {/* Header profile: cả cụm (avatar, tên, các tab, danh sách) nằm thấp xuống khoảng 1/3 màn hình,
             phần trên để trống cho ảnh bìa hiện rõ. Ảnh bìa vẫn giữ nguyên vị trí và chiều cao */}
         <View style={{ paddingTop: Math.max(pad.top + 28, Math.round(Math.min(height * 0.3, COVER_H * 0.56))), paddingHorizontal: H_PAD, flexDirection: 'row', gap: 16, alignItems: 'flex-end' }}>
-          <Pressable onPress={() => editImage('avatar')} style={[styles.avatar, { backgroundColor: profile.avatarColor }]}>
+          <Tap kind="button" radius={14} onPress={() => editImage('avatar')} style={[styles.avatar, { backgroundColor: profile.avatarColor }]}>
             {profile.avatar ? (
               <Image source={{ uri: profile.avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} />
             ) : (
@@ -687,7 +693,7 @@ export function LibraryScreen() {
             <View style={styles.avatarEdit}>
               <Ionicons name="camera" size={14} color="#FFFFFF" />
             </View>
-          </Pressable>
+          </Tap>
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={[{ color: hero.text, fontSize: 30, fontWeight: '800', marginTop: 2 }, heroShadow, df]}>
               {profile.name}
@@ -695,16 +701,16 @@ export function LibraryScreen() {
             </Text>
             <View style={styles.followersRow}>
               {/* + : import a playlist from Spotify */}
-              <Pressable onPress={() => push({ type: 'import' })} hitSlop={6} accessibilityLabel={t('import.title')} style={({ pressed }) => [styles.plusBtn, { borderColor: hero.sub }, pressLook(pressed, PLUS_R, false)]}>
+              <Tap kind="button" radius={PLUS_R} onPress={() => push({ type: 'import' })} hitSlop={6} accessibilityLabel={t('import.title')} style={[styles.plusBtn, { borderColor: hero.sub }]}>
                 <Ionicons name="add" size={18} color={hero.text} />
-              </Pressable>
+              </Tap>
               <View style={{ marginLeft: 10 }}>
                 <FollowerStack ring={theme.background.color} />
               </View>
               {/* Nút bút (cùng cỡ với nút đổi ảnh bìa): mở popup sửa tên và hashtag */}
-              <Pressable onPress={() => setEditOpen(true)} hitSlop={8} style={({ pressed }) => [styles.penBtn, { marginLeft: 10 }, pressLook(pressed, SMALL_R, false)]}>
+              <Tap kind="button" radius={SMALL_R} onPress={() => setEditOpen(true)} hitSlop={8} style={[styles.penBtn, { marginLeft: 10 }]}>
                 <Ionicons name="pencil-outline" size={18} color="#FFFFFF" />
-              </Pressable>
+              </Tap>
             </View>
           </View>
         </View>
