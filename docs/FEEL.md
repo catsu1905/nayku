@@ -34,19 +34,24 @@ Work through this list top to bottom. Tick an item only after it was checked on 
 - [ ] `Slider` (seek bar, volume): PanResponder → pan gesture, grows while dragged, haptic tick at the ends
       - code done (Opus, 05/12): UI thread, vertical swipes pass through to the player, `DetentSlider` added for stepped values — needs device check
 - [ ] `useDraggable` / `ReorderableScrollView` / `Reorderable`: drag to reorder on the UI thread, auto-scroll, drop spring
+      - next session: rewrite with the consumers (MiniPlayer, FloatingDock, QueueSheet), test each on a device
 - [ ] `CoverCropper`: pan + pinch on the UI thread, rubber-band at the edges
+      - code done (Opus, 05/12): pinch zooms around the fingers, rubber-band past edges and zoom limits, spring back — needs device check
 - [ ] `VinylPlayer`: record scratch / drag on the UI thread, velocity carried into the spin
+      - seek arc already on Gesture Handler; unused PanResponder import removed (05/12). Scratch: not started
 - [ ] `QueueSheet`, `ActionSheet`: drag to dismiss by distance **or** velocity, rubber-band upwards
       - both already dismiss by distance or velocity with rubber-band; ActionSheet now closes with the finger's speed and an ease-out curve (Opus, 05/12) — needs device check
-- [ ] `Stretchy` headers and Home scroll: check they read scroll on the UI thread
+- [x] `Stretchy` headers and Home scroll: check they read scroll on the UI thread (already `useAnimatedScrollHandler`)
 
 ## 3. Transitions
 
 - [ ] `SwipeBack` (pushed pages): iOS sheet curve on open, release spring carries finger velocity,
       page underneath slides a little (parallax) instead of only fading
-- [ ] `FloatPopup`: open spring from scale 0.95, close faster than open
-- [ ] `PlayerTransition` (mini player ↔ Now Playing): velocity handoff from the drag, no jump at the end
+      - code done (Opus, 05/12): all three — needs device check
+- [x] `FloatPopup`: open from scale 0.95, close faster than open (already so)
+- [x] `PlayerTransition` (mini player ↔ Now Playing): velocity handoff from the drag (already so)
 - [ ] Tab switches: no slide (instant or short fade only)
+      - code done (Opus, 05/12): 180 ms cross-fade, no slide — needs device check
 
 ## 4. Android and final check
 

@@ -110,9 +110,10 @@ function pageKey(pg: Page, i: number) {
 // Tất cả chạy trên UI thread. Tab ẩn hẳn (mờ xong) thì đóng băng lại như trước.
 type PageTab = Exclude<TabId, 'player'>;
 const TAB_ORDER: PageTab[] = ['home', 'search', 'library', 'settings'];
-const TAB_SHIFT = 30;
-const TAB_IN = { duration: 280, easing: REasing.out(REasing.cubic) };
-const TAB_OUT = { duration: 200, easing: REasing.out(REasing.quad) };
+// Feel pass 05/12: tabs are peers, so no slide any more (TAB_SHIFT 0), only a short cross-fade
+const TAB_SHIFT = 0;
+const TAB_IN = { duration: 180, easing: REasing.out(REasing.cubic) };
+const TAB_OUT = { duration: 140, easing: REasing.out(REasing.quad) };
 
 function TabPane({ o, x, visible, active, pre, children }: { o: SharedValue<number>; x: SharedValue<number>; visible: boolean; active: boolean; pre?: boolean; children: React.ReactNode }) {
   const style = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateX: x.value }] }));

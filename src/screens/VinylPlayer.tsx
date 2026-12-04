@@ -13,7 +13,7 @@
 // XOAY NGANG: đĩa lớn bên trái (thanh thời gian cong dọc rìa phải của đĩa), nửa phải là tên bài + lời + nút (LandPanel);
 // xoay máy thì đĩa trượt vào từ trái, nửa phải trượt vào từ phải
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Image as RNImage, PanResponder, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image as RNImage, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation, Easing, makeMutable, withDelay, interpolate, interpolateColor, useAnimatedProps, useAnimatedReaction, useFrameCallback, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue,
 } from 'react-native-reanimated';

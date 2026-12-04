@@ -1,5 +1,8 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
@@ -10,6 +13,7 @@ export type CropRect = { originX: number; originY: number; width: number; height
 const MAX_ZOOM = 5;
 const SIDE = 16; // lề hai bên khung cắt
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const SPRING = { duration: 400, dampingRatio: 0.9 };
 
 // Màn hình cắt ảnh bìa: khung cố định đúng tỉ lệ vùng ảnh bìa, ảnh nằm dưới khung.
 //  - một ngón: kéo ảnh
@@ -43,65 +47,119 @@ export function CoverCropper({
   const dw = imageWidth * minScale;
   const dh = imageHeight * minScale;
 
-  // Trạng thái hiện tại: tỉ lệ phóng và độ lệch tâm ảnh so với tâm khung (đơn vị: điểm màn hình)
-  const st = useRef({ s: minScale, tx: 0, ty: 0 });
-  const scale = useRef(new Animated.Value(1)).current;
-  const tx = useRef(new Animated.Value(0)).current;
-  const ty = useRef(new Animated.Value(0)).current;
+  // Runs on the UI thread (feel pass 05/12): pan with one or two fingers, pinch zooms around the point between the fingers.
+  // Past the edges (or past min / max zoom) the image follows with resistance, and springs back inside when let go.
+  // r* = the "raw" values the fingers asked for; the drawn values (s, x, y) are the raw ones with rubber-banding applied.
+  // Offsets are in screen points, relative to the centre of the frame
+  const maxScale = minScale * MAX_ZOOM;
+  const rs = useSharedValue(minScale);
+  const rx = useSharedValue(0);
+  const ry = useSharedValue(0);
+  const s = useSharedValue(minScale);
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const active = useSharedValue(0); // gestures in progress
+  const panOn = useSharedValue(false);
+  const pinchOn = useSharedValue(false);
+  const st = useRef({ s: minScale, tx: 0, ty: 0 }); // settled values, read by "Done"
+  const settle = (v: { s: number; tx: number; ty: number }) => (st.current = v);
 
-  const apply = (s: number, x: number, y: number) => {
-    s = clamp(s, minScale, minScale * MAX_ZOOM);
-    const mx = Math.max(0, (imageWidth * s - fw) / 2);
-    const my = Math.max(0, (imageHeight * s - fh) / 2);
-    x = clamp(x, -mx, mx);
-    y = clamp(y, -my, my);
-    st.current = { s, tx: x, ty: y };
-    scale.setValue(s / minScale);
-    tx.setValue(x);
-    ty.setValue(y);
+  const top = (win.height - fh) / 2; // frame position on screen
+  const cx = SIDE + fw / 2;
+  const cy = top + fh / 2;
+
+  const band = (v: number, lo: number, hi: number, k: number) => {
+    'worklet';
+    if (v < lo) return lo - (lo - v) * k;
+    if (v > hi) return hi + (v - hi) * k;
+    return v;
+  };
+  const draw = () => {
+    'worklet';
+    const sc = band(rs.value, minScale, maxScale, 0.35);
+    const mx = Math.max(0, (imageWidth * sc - fw) / 2);
+    const my = Math.max(0, (imageHeight * sc - fh) / 2);
+    s.value = sc;
+    x.value = band(rx.value, -mx, mx, 0.35);
+    y.value = band(ry.value, -my, my, 0.35);
+  };
+  const begin = () => {
+    'worklet';
+    if (active.value === 0) {
+      // start from what is on screen (a spring back may still be running)
+      rs.value = s.value;
+      rx.value = x.value;
+      ry.value = y.value;
+    }
+    active.value += 1;
+  };
+  const end = () => {
+    'worklet';
+    active.value = Math.max(0, active.value - 1);
+    if (active.value > 0) return;
+    const sc = Math.max(minScale, Math.min(maxScale, rs.value));
+    const mx = Math.max(0, (imageWidth * sc - fw) / 2);
+    const my = Math.max(0, (imageHeight * sc - fh) / 2);
+    const tx = Math.max(-mx, Math.min(mx, rx.value));
+    const ty = Math.max(-my, Math.min(my, ry.value));
+    rs.value = sc;
+    rx.value = tx;
+    ry.value = ty;
+    s.value = withSpring(sc, SPRING);
+    x.value = withSpring(tx, SPRING);
+    y.value = withSpring(ty, SPRING);
+    scheduleOnRN(settle, { s: sc, tx, ty });
   };
 
-  // Mốc lúc bắt đầu một cử chỉ (đổi số ngón giữa chừng thì lấy mốc mới)
-  const base = useRef({ s: 0, tx: 0, ty: 0, dist: 0, mx: 0, my: 0, n: 0 });
-  const begin = (touches: { pageX: number; pageY: number }[]) => {
-    const [a, b] = touches;
-    base.current = {
-      ...st.current,
-      n: touches.length,
-      dist: b ? Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY) : 0,
-      mx: b ? (a.pageX + b.pageX) / 2 : a.pageX,
-      my: b ? (a.pageY + b.pageY) / 2 : a.pageY,
-    };
-  };
-
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (e) => begin(e.nativeEvent.touches as any),
-        onPanResponderMove: (e) => {
-          const touches = e.nativeEvent.touches as any as { pageX: number; pageY: number }[];
-          if (!touches.length) return;
-          if (touches.length !== base.current.n) return begin(touches);
-          const b = base.current;
-          if (touches.length >= 2) {
-            const [p, q] = touches;
-            const dist = Math.hypot(p.pageX - q.pageX, p.pageY - q.pageY);
-            const mx = (p.pageX + q.pageX) / 2;
-            const my = (p.pageY + q.pageY) / 2;
-            const k = b.dist > 0 ? dist / b.dist : 1;
-            // Phóng quanh tâm khung, cộng thêm phần dịch theo trung điểm hai ngón
-            apply(b.s * k, b.tx * k + (mx - b.mx), b.ty * k + (my - b.my));
-          } else {
-            const p = touches[0];
-            apply(b.s, b.tx + (p.pageX - b.mx), b.ty + (p.pageY - b.my));
-          }
-        },
-      }),
-    [] // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const pan = usePanGesture({
+    onActivate: () => {
+      'worklet';
+      panOn.value = true;
+      begin();
+    },
+    onUpdate: (e) => {
+      'worklet';
+      rx.value += e.changeX;
+      ry.value += e.changeY;
+      draw();
+    },
+    onFinalize: () => {
+      'worklet';
+      // onFinalize also runs for a touch that never activated: only end what began
+      if (!panOn.value) return;
+      panOn.value = false;
+      end();
+    },
+  });
+  const pinch = usePinchGesture({
+    onActivate: () => {
+      'worklet';
+      pinchOn.value = true;
+      begin();
+    },
+    onUpdate: (e) => {
+      'worklet';
+      const k = e.scaleChange;
+      if (!isFinite(k) || k <= 0) return;
+      // zoom around the point between the fingers: that point stays under the fingers
+      const fx = e.focalX - cx;
+      const fy = e.focalY - cy;
+      rs.value *= k;
+      rx.value = fx + (rx.value - fx) * k;
+      ry.value = fy + (ry.value - fy) * k;
+      draw();
+    },
+    onFinalize: () => {
+      'worklet';
+      if (!pinchOn.value) return;
+      pinchOn.value = false;
+      end();
+    },
+  });
+  const gesture = useSimultaneousGestures(pan, pinch);
+  const imageStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { translateY: y.value }, { scale: s.value / minScale }],
+  }));
 
   const done = async () => {
     const { s, tx: x, ty: y } = st.current;
@@ -118,24 +176,23 @@ export function CoverCropper({
     }
   };
 
-  // Vị trí khung trên màn hình
-  const top = (win.height - fh) / 2;
   const dim = 'rgba(0,0,0,0.6)';
 
   return (
     <Modal visible animationType="slide" onRequestClose={onCancel} supportedOrientations={['portrait']}>
-      <View style={{ flex: 1, backgroundColor: '#000000' }} {...pan.panHandlers}>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000' }}>
+      <GestureDetector gesture={gesture}>
+      <View collapsable={false} style={StyleSheet.absoluteFill}>
         {/* Ảnh: tâm ảnh đặt ở tâm khung rồi dịch / phóng theo cử chỉ */}
         <Animated.View
           pointerEvents="none"
-          style={{
+          style={[{
             position: 'absolute',
             left: SIDE + fw / 2 - dw / 2,
             top: top + fh / 2 - dh / 2,
             width: dw,
             height: dh,
-            transform: [{ translateX: tx }, { translateY: ty }, { scale }],
-          }}
+          }, imageStyle]}
         >
           <Image source={{ uri }} style={{ width: dw, height: dh }} />
         </Animated.View>
@@ -146,6 +203,8 @@ export function CoverCropper({
         <View pointerEvents="none" style={[styles.dim, { top, left: 0, width: SIDE, height: fh, backgroundColor: dim }]} />
         <View pointerEvents="none" style={[styles.dim, { top, right: 0, width: SIDE, height: fh, backgroundColor: dim }]} />
         <View pointerEvents="none" style={[styles.dim, { top, left: SIDE, width: fw, height: fh, borderWidth: 2, borderColor: '#FFFFFF', borderRadius: 4 }]} />
+      </View>
+      </GestureDetector>
 
         {/* Thanh trên: Huỷ / tiêu đề / Xong */}
         <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
@@ -158,7 +217,7 @@ export function CoverCropper({
           </Pressable>
         </View>
         <Text pointerEvents="none" style={[styles.hint, { bottom: insets.bottom + 28 }]}>{t('crop.hint')}</Text>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

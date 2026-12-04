@@ -11,9 +11,10 @@ import { log } from '../data/applog';
 
 const EDGE = 28; // ngón tay đặt cách cạnh trái bao nhiêu px thì tính là vuốt để quay lại
 const SHADOW_W = 22; // bóng mềm ở mép trái trang
-const ENTER_MS = 300;
-const LEAVE_MS = 220;
-const SPRING = { damping: 30, stiffness: 260, mass: 1, overshootClamping: true };
+const ENTER_MS = 350;
+const LEAVE_MS = 240;
+const SHEET = Easing.bezier(0.32, 0.72, 0, 1); // iOS push / sheet curve
+const PARALLAX = 0.3; // the layer underneath sits this share of the screen to the left while covered (like iOS)
 
 // Cho nút "quay lại" trong trang dùng chung hiệu ứng trượt ra
 // Ghi vào nhật ký (mục Vuốt) để dò lỗi lúc vuốt quay lại
@@ -59,8 +60,8 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
 
   // Trượt vào
   useEffect(() => {
-    if (fade) fade.value = withTiming(0, { duration: ENTER_MS });
-    x.value = withTiming(0, { duration: ENTER_MS, easing: Easing.out(Easing.cubic) }, (done) => {
+    if (fade) fade.value = withTiming(0, { duration: ENTER_MS, easing: SHEET });
+    x.value = withTiming(0, { duration: ENTER_MS, easing: SHEET }, (done) => {
       if (!done) return;
       cover.value = withTiming(0, { duration: 180 }, (ok) => {
         if (ok) scheduleOnRN(coverDone);
@@ -70,16 +71,25 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trượt ra rồi đóng trang (dùng cho cả nút back và vuốt)
-  const leaveWorklet = () => {
+  // velocity > 0 (a swipe): the page keeps the finger's speed and the layer underneath follows the page exactly
+  const leaveWorklet = (velocity = 0) => {
     'worklet';
     if (leaving.value) return;
     leaving.value = true;
     cover.value = 1;
     scheduleOnRN(setLive, true);
-    if (fade) fade.value = withTiming(1, { duration: LEAVE_MS });
-    x.value = withTiming(w.value, { duration: LEAVE_MS, easing: Easing.out(Easing.quad) }, (done) => {
+    const finish = (done?: boolean) => {
+      'worklet';
       if (done) scheduleOnRN(back);
-    });
+    };
+    if (velocity > 0) {
+      const cfg = { duration: 320, dampingRatio: 1, velocity, overshootClamping: true };
+      if (fade) fade.value = withSpring(1, { ...cfg, velocity: velocity / Math.max(1, w.value) });
+      x.value = withSpring(w.value, cfg, finish);
+    } else {
+      if (fade) fade.value = withTiming(1, { duration: LEAVE_MS, easing: SHEET });
+      x.value = withTiming(w.value, { duration: LEAVE_MS, easing: SHEET }, finish);
+    }
   };
   const leave = useCallback(() => {
     leaveWorklet();
@@ -105,12 +115,13 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     if (leaving.value) return;
     if (e.translationX > w.value / 3 || e.velocityX > 700) {
       scheduleOnRN(swipeLog, `thả tay → quay lại (kéo ${Math.round(e.translationX)}px, tốc độ ${Math.round(e.velocityX)})`);
-      leaveWorklet();
+      leaveWorklet(Math.max(1, e.velocityX));
       return;
     }
     scheduleOnRN(swipeLog, `thả tay → ở lại trang (kéo ${Math.round(e.translationX)}px)`);
-    if (fade) fade.value = withTiming(0, { duration: 200 });
-    x.value = withSpring(0, SPRING, (done) => {
+    const back0 = { duration: 400, dampingRatio: 1, velocity: e.velocityX, overshootClamping: true };
+    if (fade) fade.value = withSpring(0, { ...back0, velocity: -e.velocityX / Math.max(1, w.value) });
+    x.value = withSpring(0, back0, (done) => {
       if (done)
         cover.value = withTiming(0, { duration: 180 }, (ok) => {
           if (ok) scheduleOnRN(coverDone);
@@ -158,13 +169,15 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
 }
 
 // Lớp có độ hiện theo một shared value (tab bên dưới, hoặc trang bên dưới trang trên cùng)
+// While covered it also sits a little to the left, and slides back in with the swipe (parallax, like iOS)
 export function FadeLayer({ value, style, pointerEvents, children }: {
   value: SharedValue<number>;
   style?: any;
   pointerEvents?: 'auto' | 'none' | 'box-none';
   children: React.ReactNode;
 }) {
-  const s = useAnimatedStyle(() => ({ opacity: value.value }));
+  const { width } = useScreenSize();
+  const s = useAnimatedStyle(() => ({ opacity: value.value, transform: [{ translateX: -(1 - value.value) * width * PARALLAX }] }));
   return (
     <Animated.View pointerEvents={pointerEvents} style={[style, s]}>
       {children}
