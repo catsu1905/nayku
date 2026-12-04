@@ -129,20 +129,26 @@ export function startTrack(key: string, uri: string, prev?: { key: string; uri: 
   p.play();
 }
 
-// Đặt bài kế tiếp (link đã lấy sẵn). key = null: không có bài kế tiếp (hết hàng đợi, lặp 1 bài...)
-export function setNext(next: { key: string; uri: string } | null) {
+// Songs queued after the current one (links already fetched), in order; [] or null = nothing after it.
+// Up to two are queued so pressing Next twice on the lock screen works before the app has fetched the next link
+// (4/12: with only one queued, Next on the lock screen went a → b and then stopped).
+// Songs already queued in the right order are kept (re-adding them would throw away what they buffered).
+export function setNext(next: { key: string; uri: string } | { key: string; uri: string }[] | null) {
   const p = getPlayer();
   const cur = p.currentIndex;
   if (p.trackCount === 0) return;
-  if (next && keys[cur + 1] === next.key && p.trackCount === cur + 2) return; // đã đúng rồi
-  // Bỏ các ô sau bài đang phát (bỏ từ cuối lên: bỏ ô phía sau không làm gián đoạn bài đang phát)
-  for (let i = p.trackCount - 1; i > cur; i--) p.remove(i);
-  keys = keys.slice(0, cur + 1);
-  uris = uris.slice(0, cur + 1);
-  if (next) {
-    p.add({ uri: next.uri });
-    keys.push(next.key);
-    uris.push(next.uri);
+  const want = next == null ? [] : Array.isArray(next) ? next : [next];
+  let same = 0;
+  while (same < want.length && keys[cur + 1 + same] === want[same].key && cur + 1 + same < p.trackCount) same++;
+  if (same === want.length && p.trackCount === cur + 1 + want.length) return; // đã đúng rồi
+  // Bỏ các ô sau phần đã đúng (bỏ từ cuối lên: bỏ ô phía sau không làm gián đoạn bài đang phát)
+  for (let i = p.trackCount - 1; i > cur + same; i--) p.remove(i);
+  keys = keys.slice(0, cur + 1 + same);
+  uris = uris.slice(0, cur + 1 + same);
+  for (const n of want.slice(same)) {
+    p.add({ uri: n.uri });
+    keys.push(n.key);
+    uris.push(n.uri);
   }
 }
 

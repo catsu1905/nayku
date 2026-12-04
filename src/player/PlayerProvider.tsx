@@ -486,6 +486,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   //  - hết bài là chuyển ngay, kể cả khi tắt màn hình (không có khoảng im lặng để iPhone cho app "ngủ")
   //  - nút Bài sau ở màn hình khoá / Dynamic Island dùng được
   const offline = useOfflineState();
+  const offlineRef = useRef(offline);
+  offlineRef.current = offline;
   const nextItem = (() => {
     if (queue.length < 2 || repeat === 'one') return null;
     if (shuffle) {
@@ -509,58 +511,78 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (index + 1 < queue.length) return queue[index + 1];
     return repeat === 'all' ? queue[0] : null;
   })();
+  // The song after nextItem, so two songs are queued in the player (lock-screen Next pressed twice in a row).
+  // Normal order only: with shuffle the one after is not picked yet, and offline mode skips songs not downloaded.
+  const next2Item = (() => {
+    if (!nextItem || shuffle || offline || repeat === 'one') return null;
+    const k = queue.findIndex((x) => x.qid === nextItem.qid);
+    if (k < 0) return null;
+    const n = k + 1 < queue.length ? queue[k + 1] : repeat === 'all' ? queue[0] : null;
+    return n && n.qid !== queue[index]?.qid && n.qid !== nextItem.qid ? n : null;
+  })();
   const nextQid = nextItem?.qid ?? null;
   const nextTrackId = nextItem?.id ?? null;
+  const next2Qid = next2Item?.qid ?? null;
   const curQid = queue[index]?.qid ?? null;
+  // Fetch the links of the songs after `forQid` and queue them in the player, in order. Shared by the effect below and
+  // by the lock-screen track change (which must not wait for React: in the background a re-render can be held back,
+  // log 4/12 13:56: after Next on the lock screen nothing was queued until the app was opened again)
+  const queueUpcomingRef = useRef<(forQid: string, items: QueueItem[], why: string) => void>(() => {});
+  queueUpcomingRef.current = (forQid: string, items: QueueItem[], why: string) => {
+    if (!musicSupported || items.length === 0) return;
+    const t0 = Date.now();
+    (async () => {
+      const ready: { key: string; uri: string }[] = [];
+      for (const it of items) {
+        let uri: string;
+        try {
+          uri = await resolveUrl(it.id);
+        } catch (e) {
+          // Not fatal: when the song ends the app fetches the link again. But a lock-screen Next before that does nothing
+          flog(`chưa xếp bài sau (${it.title}): lỗi lấy link (${String((e as Error)?.message ?? e).slice(0, 80)})`, 'music');
+          break;
+        }
+        if (queueRef.current[indexRef.current]?.qid !== forQid) {
+          flog(`chưa xếp bài sau (${it.title}): đã đổi bài`, 'music');
+          return;
+        }
+        if (loadingRef.current) {
+          flog(`chưa xếp bài sau (${it.title}): bài hiện tại còn đang nạp`, 'music'); // the effect runs again when loading ends
+          return;
+        }
+        ready.push({ key: it.qid, uri });
+        audio().setNext(ready);
+      }
+      if (ready.length) flog(`đã xếp ${ready.length} bài sau (${why}): ${items.slice(0, ready.length).map((x) => x.title).join(' · ')} · ${Date.now() - t0}ms`, 'music');
+    })();
+  };
   useEffect(() => {
     if (!musicSupported || !curQid) return;
-    if (!nextQid || !nextTrackId) {
+    if (!nextItem || !nextTrackId) {
       audio().setNext(null);
       return;
     }
     fxPrefetch(nextTrackId); // Chế độ âm thanh đang bật: tải trước file bài sau
-    let dead = false;
-    let started = false; // already resolving / done, so the 1500 ms timer and the "app went to background" trigger share one run
-    const nextTitle = nextItem?.title ?? '?';
-    const prepare = () => {
-      if (dead || started) return;
-      started = true;
-      resolveUrl(nextTrackId)
-        .then((uri) => {
-          if (dead || queueRef.current[indexRef.current]?.qid !== curQid) {
-            flog(`chưa xếp bài sau (${nextTitle}): đã đổi bài`, 'music');
-            return;
-          }
-          if (loadingRef.current) {
-            started = false; // the effect runs again when loading ends
-            flog(`chưa xếp bài sau (${nextTitle}): bài hiện tại còn đang nạp`, 'music');
-            return;
-          }
-          audio().setNext({ key: nextQid, uri });
-          flog(`đã xếp bài sau: ${nextTitle} (${Date.now() - loadStartedAt.current}ms sau khi bài này bắt đầu nạp)`, 'music');
-        })
-        .catch((e) => {
-          // Not fatal: when the song ends the app fetches the link again. But a lock-screen Next before that does nothing
-          started = false;
-          flog(`chưa xếp bài sau (${nextTitle}): lỗi lấy link (${String((e as Error)?.message ?? e).slice(0, 80)})`, 'music');
-        });
-    };
-    // Đợi bài hiện tại chạy được một chút rồi mới lấy link bài sau (không tranh mạng với bài đang mở)
-    const timer = setTimeout(prepare, 1500);
-    // App xuống nền: không chờ nữa, xếp bài sau ngay để nút Bài sau ở màn hình khoá dùng được
+    const items = next2Item ? [nextItem, next2Item] : [nextItem];
+    // App đang mở: đợi bài hiện tại chạy được một chút rồi mới lấy link bài sau (không tranh mạng với bài đang mở).
+    // App ở nền (màn hình khoá): lấy ngay, để nút Bài sau ở màn hình khoá dùng được
+    const run = (why: string) => queueUpcomingRef.current(curQid, items, why);
+    if (AppState.currentState !== 'active') {
+      run('app ở nền');
+      return;
+    }
+    const timer = setTimeout(() => run('sau 1,5s'), 1500);
     const bg = AppState.addEventListener('change', (st) => {
-      if (st === 'background' && !started) {
+      if (st === 'background') {
         clearTimeout(timer);
-        flog('app xuống nền, bài sau chưa xếp → xếp ngay', 'music');
-        prepare();
+        run('app xuống nền');
       }
     });
     return () => {
-      dead = true;
       clearTimeout(timer);
       bg.remove();
     };
-  }, [curQid, nextQid, nextTrackId, loading]);
+  }, [curQid, nextQid, nextTrackId, next2Qid, loading]);
 
   // auto=true: bài tự hết; auto=false: người dùng bấm Next
   const advance = useCallback(
@@ -772,11 +794,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setIsPlaying(s.playing);
       // App ở nền: không cập nhật thanh thời gian / lời bài hát (không ai thấy) — trước đây cả player vẽ lại mỗi 0,5 giây
       // ngay cả khi tắt màn hình, cộng dồn làm iOS tắt app vì dùng CPU quá mức (cpu_resource_fatal)
-      progressRef.current = s.currentTime;
+      // While the next song is loading, the player still reports the OLD song: keep its time out of the progress (the
+      // saved session would pair the new song with the old song's second, and the new song's bar would show it)
+      if (!loadingRef.current) progressRef.current = s.currentTime;
       playClock.t = s.currentTime;
       playClock.at = Date.now();
       playClock.playing = s.playing;
-      if (AppState.currentState === 'active') {
+      if (AppState.currentState === 'active' && !loadingRef.current) {
         setProgress(s.currentTime);
         checkFrameLoop('trình phát (báo giờ)');
       }
@@ -873,6 +897,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (t.thumb) ExpoImage.prefetch(bigThumb(t.thumb, 1200), 'memory-disk').catch(() => {});
       audio().showNowPlaying(nowPlayingMeta(t));
       recordPlay({ ...t, duration: t.duration }, t.ctx);
+      // Queue the next two songs right now, without waiting for a re-render (normal order only; shuffle and offline
+      // mode are left to the effect, which picks those songs)
+      if (repeatRef.current !== 'one' && !shuffleRef.current && !offlineRef.current && q.length > 1) {
+        const after = (j: number) => (j < q.length ? q[j] : repeatRef.current === 'all' ? q[j % q.length] : null);
+        const ups = [after(k + 1), after(k + 2)].filter((x, i, a): x is QueueItem => !!x && x.qid !== t.qid && a.findIndex((y) => y?.qid === x.qid) === i);
+        queueUpcomingRef.current(t.qid, ups, 'vừa đổi bài từ trình phát');
+      }
     });
     return () => audio().onTrackChange(null);
   }, []);

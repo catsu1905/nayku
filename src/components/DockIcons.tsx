@@ -1,5 +1,5 @@
-// Bộ icon cho dock kiểu Apple Music (theo mẫu Tyson gửi): nhà nét viền, thư viện đặc có nốt nhạc khoét rỗng,
-// cài đặt là ô vuông bo góc có hai thanh trượt, kính lúp nét dày.
+// Dock icons in the Apple Music style: solid house, solid library with a cut-out note, solid rounded square with two
+// cut-out sliders for Settings, thick-stroke magnifier for Search.
 // Tất cả vẽ trong khung 24×24 rồi CÂN THỊ GIÁC: hình đặc / nét dày trông "nặng" và to hơn hình nét mảnh cùng kích thước,
 // nên mỗi icon có hệ số thu nhỏ riêng (scale) để đứng cạnh nhau trông đều nhau; icon thu nhỏ vẫn nằm giữa khung.
 import React from 'react';
@@ -10,9 +10,13 @@ import type { TabId } from '../theme/types';
 
 type Id = Exclude<TabId, 'player'>;
 const ICONS: Record<Id, { scale: number; ops: VectorOp[] }> = {
+  // Home and Settings are solid like Library (Tyson 4/12: only Library looked filled on the dock)
   home: {
-    scale: 1,
-    ops: [{ d: 'M12 2.8 L19.3 8.6 Q20.25 9.35 20.25 10.7 V20.25 H14.25 V15.2 Q14.25 14.25 13.3 14.25 H10.7 Q9.75 14.25 9.75 15.2 V20.25 H3.75 V10.7 Q3.75 9.35 4.7 8.6 Z', stroke: 2 }],
+    scale: 0.94, // solid shape → a bit smaller so it matches the others
+    ops: [
+      { d: 'M12 2.8 L19.3 8.6 Q20.25 9.35 20.25 10.7 V20.25 H14.25 V15.2 Q14.25 14.25 13.3 14.25 H10.7 Q9.75 14.25 9.75 15.2 V20.25 H3.75 V10.7 Q3.75 9.35 4.7 8.6 Z', fill: true },
+      { d: 'M12 2.8 L19.3 8.6 Q20.25 9.35 20.25 10.7 V20.25 H14.25 V15.2 Q14.25 14.25 13.3 14.25 H10.7 Q9.75 14.25 9.75 15.2 V20.25 H3.75 V10.7 Q3.75 9.35 4.7 8.6 Z', stroke: 2, round: true },
+    ],
   },
   library: {
     scale: 0.9, // khối đặc → nhỏ lại để không lấn các icon nét
@@ -26,13 +30,16 @@ const ICONS: Record<Id, { scale: number; ops: VectorOp[] }> = {
     ],
   },
   settings: {
-    scale: 0.97,
+    scale: 0.92, // solid block → smaller, like Library
     ops: [
-      { d: 'M8 3.75 H16 Q20.25 3.75 20.25 8 V16 Q20.25 20.25 16 20.25 H8 Q3.75 20.25 3.75 16 V8 Q3.75 3.75 8 3.75 Z', stroke: 1.9 },
-      { d: 'M7.6 9.5 H12.6', stroke: 1.9 },
-      { circle: [14.7, 9.5, 1.75], stroke: 1.7 },
-      { d: 'M11.4 14.5 H16.4', stroke: 1.9 },
-      { circle: [9.3, 14.5, 1.75], stroke: 1.7 },
+      { d: 'M7.6 2.8 H16.4 Q21.2 2.8 21.2 7.6 V16.4 Q21.2 21.2 16.4 21.2 H7.6 Q2.8 21.2 2.8 16.4 V7.6 Q2.8 2.8 7.6 2.8 Z', fill: true },
+      // Sliders cut out of the block: a track, a ring of space around the knob, then the knob itself
+      { d: 'M7 9.2 H14.7', stroke: 1.9, round: true, clear: true },
+      { circle: [14.7, 9.2, 2.75], clear: true },
+      { circle: [14.7, 9.2, 1.55] },
+      { d: 'M9.3 14.8 H17', stroke: 1.9, round: true, clear: true },
+      { circle: [9.3, 14.8, 2.75], clear: true },
+      { circle: [9.3, 14.8, 1.55] },
     ],
   },
   search: {
@@ -43,7 +50,7 @@ const ICONS: Record<Id, { scale: number; ops: VectorOp[] }> = {
     ],
   },
 };
-const FALLBACK: Record<Id, keyof typeof Ionicons.glyphMap> = { home: 'home-outline', library: 'library', settings: 'options-outline', search: 'search' };
+const FALLBACK: Record<Id, keyof typeof Ionicons.glyphMap> = { home: 'home', library: 'library', settings: 'options', search: 'search' };
 
 // size: khung chung cho mọi icon; icon "nặng" tự nhỏ lại bên trong khung
 export function DockGlyph({ id, size, color }: { id: Id; size: number; color: string }) {
