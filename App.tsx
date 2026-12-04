@@ -203,7 +203,7 @@ function CoverTintSync() {
   // A short wait, so tapping Next many times in a row reads the cover colour once, for the song the user stops on
   useEffect(() => {
     if (!on || track.id === 'none') return;
-    const id = setTimeout(() => updateCoverTint(track.thumb), 250);
+    const id = setTimeout(() => updateCoverTint(track.thumb), 400);
     return () => clearTimeout(id);
   }, [on, track.id, track.thumb]);
   return null;

@@ -528,8 +528,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // by the lock-screen track change (which must not wait for React: in the background a re-render can be held back,
   // log 4/12 13:56: after Next on the lock screen nothing was queued until the app was opened again)
   const queueUpcomingRef = useRef<(forQid: string, items: QueueItem[], why: string) => void>(() => {});
+  const lastQueueReq = useRef({ key: '', at: 0 });
   queueUpcomingRef.current = (forQid: string, items: QueueItem[], why: string) => {
     if (!musicSupported || items.length === 0) return;
+    // The track-change handler and the effect often ask for the same songs a moment apart: skip the repeat
+    const reqKey = `${forQid}|${items.map((x) => x.qid).join(',')}`;
+    if (lastQueueReq.current.key === reqKey && Date.now() - lastQueueReq.current.at < 3000) return;
+    lastQueueReq.current = { key: reqKey, at: Date.now() };
     const t0 = Date.now();
     (async () => {
       const ready: { key: string; uri: string }[] = [];

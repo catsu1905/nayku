@@ -26,6 +26,7 @@ import { PlayPauseGlyph, SkipGlyph, useBounce } from '../components/PlayerIcons'
 import { VectorIcon, type VectorOp } from '../components/VectorIcon';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useScreenSize } from '../components/ScreenSize';
+import { crumb } from '../data/applog';
 import { VinylPlayer } from './VinylPlayer';
 import { useVinylFlags } from '../debug/vinylFlags';
 
@@ -474,6 +475,20 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   // Màn hình ngang: app tự xoay theo điện thoại (không còn nút xoay). Đóng player bằng cách vuốt xuống
   const win = useScreenSize();
   const landscape = win.width > win.height;
+  // Rotation timing marks (log 4/12: the player froze 0.6-1.7 s on rotation): the next freeze line lists these crumbs
+  const rotRef = useRef(landscape);
+  if (rotRef.current !== landscape) {
+    rotRef.current = landscape;
+    crumb(`player: xoay ${landscape ? 'dọc → ngang' : 'ngang → dọc'}, bắt đầu vẽ`);
+  }
+  const rotMounted = useRef(false);
+  useEffect(() => {
+    if (!rotMounted.current) {
+      rotMounted.current = true; // not a rotation: first render
+      return;
+    }
+    crumb(`player: bố cục ${landscape ? 'ngang' : 'dọc'} đã vẽ xong`);
+  }, [landscape]);
   const insets = useSafeAreaInsets();
   const [landLyrics, setLandLyrics] = useState(true); // ở chế độ ngang, lời hiện mặc định
   // Đo thời gian vẽ lại + ghi lại giá trị nào đổi (log 13/11: player vẽ lại ~2 lần / giây "trang cha vẽ lại / state riêng",

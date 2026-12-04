@@ -7,6 +7,7 @@ import { usePlayerPick, playClock } from '../player/PlayerProvider';
 import { useT } from '../i18n';
 import { usePlayerTransition } from './PlayerTransition';
 import { markRender } from './JankMonitor';
+import { crumb } from '../data/applog';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
 import RAnimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -252,6 +253,9 @@ function LyricsViewInner({
   const focusAt = focus != null && h > 0 ? Math.min(h, Math.max(0, focus)) : h / 2;
 
   const rows = useMemo(() => (lyrics ? buildRows(lyrics, duration) : []), [lyrics, duration]);
+  useEffect(() => {
+    if (rows.length) crumb(`lời: ${rows.length} dòng đã vẽ`); // shows in a freeze line when the lyric list is what took the time
+  }, [rows]);
   const last = useRef(rows);
   const gen = useRef(0);
   const wrapY = useRef(0); // vị trí khối các dòng trong nội dung cuộn (vị trí từng dòng đo theo khối này) // đổi lời (đổi bài) → dựng lại toàn bộ dòng để đo lại vị trí từng dòng

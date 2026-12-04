@@ -2,7 +2,7 @@
 // refuses everyone else, the app just hides the entry). Every device that has "Send diagnostics" on appears here:
 // model, OS, app version, a health colour for the last 7 days; open one to see its days and ask for a day's log.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
@@ -99,11 +99,25 @@ export function AdminScreen() {
     load();
   }, [load]);
 
+  // Group the health rows after the screen has opened (InteractionManager is not exported by this React Native version,
+  // so: one frame, then a short pause), so opening Admin does not stall the JS thread
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const raf = requestAnimationFrame(() => {
+      t = setTimeout(() => setReady(true), 60);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
+  }, []);
   const byDevice = useMemo(() => {
     const m = new Map<string, Health[]>();
+    if (!ready) return m;
     for (const x of health) (m.get(x.device_id) ?? m.set(x.device_id, []).get(x.device_id)!).push(x);
     return m;
-  }, [health]);
+  }, [health, ready]);
   const rows = useMemo(
     () =>
       (devices ?? []).map((d) => ({ d, s: statusOf(byDevice.get(d.device_id) ?? []) })).filter(
@@ -118,24 +132,16 @@ export function AdminScreen() {
   }, [devices, byDevice]);
   const { text, textSecondary, surface } = theme.colors;
 
-  return (
-    <ScrollView
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={async () => {
-            setRefreshing(true);
-            await load();
-            setRefreshing(false);
-          }}
-        />
-      }
-      contentContainerStyle={{ paddingTop: pad.top + 8, paddingBottom: pad.bottom + pad.endPadding, paddingHorizontal: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}
-    >
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+  const header = (
+    <View>
       <PageHeader title="Admin" />
       <Text style={{ color: textSecondary, marginTop: 8 }}>
-        {devices ? `${devices.length} devices · ` : ''}last 7 days: {counts.red} red · {counts.yellow} yellow · {counts.green} green
+        {devices ? `${devices.length} devices · ` : ''}last 7 days: {ready ? `${counts.red} red · ${counts.yellow} yellow · ${counts.green} green` : '…'}
       </Text>
 
       <View style={[styles.search, { backgroundColor: surface }, popEdge()]}>
@@ -144,7 +150,7 @@ export function AdminScreen() {
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
         {(['all', 'red', 'yellow', 'green'] as const).map((f) => (
-          <Chip key={f} label={f === 'all' ? 'All' : `${f[0].toUpperCase()}${f.slice(1)} · ${counts[f]}`} on={filter === f} onPress={() => setFilter(f)} />
+          <Chip key={f} label={f === 'all' ? 'All' : `${f[0].toUpperCase()}${f.slice(1)} · ${ready ? counts[f] : '…'}`} on={filter === f} onPress={() => setFilter(f)} />
         ))}
       </View>
 
@@ -153,24 +159,36 @@ export function AdminScreen() {
       </Group>
 
       {err && <Text style={{ color: '#E5484D', marginTop: 16 }}>{err}</Text>}
-      {!devices && !err && <ActivityIndicator style={{ marginTop: 30 }} color={theme.colors.accentText} />}
-      {devices && (
-        <Group label="Devices" color={GROUP_COLORS.sky}>
-          {rows.length === 0 && <Row first title="No devices" />}
-          {rows.map(({ d, s }, i) => (
-            <Row
-              key={d.device_id}
-              first={i === 0}
-              left={<Dot s={s} />}
-              title={d.model || 'Unknown device'}
-              hint={`${d.os} · ZYX ${d.app_version}${d.channel ? ` (${d.channel})` : ''} · seen ${ago(d.last_seen)} ago`}
-              onPress={() => push({ type: 'adminDevice', id: d.device_id })}
-              right={<Ionicons name="chevron-forward" size={18} color={textSecondary} />}
-            />
-          ))}
-        </Group>
+      {(!devices || !ready) && !err && <ActivityIndicator style={{ marginTop: 30 }} color={theme.colors.accentText} />}
+      {devices && ready && <Text style={{ color: textSecondary, marginTop: 26, marginBottom: 4, fontWeight: '800' }}>Devices</Text>}
+    </View>
+  );
+
+  // FlatList: only the rows on screen are built (1,000 devices used to be built at once inside a ScrollView)
+  return (
+    <FlatList
+      data={devices && ready ? rows : []}
+      keyExtractor={(r) => r.d.device_id}
+      initialNumToRender={20}
+      windowSize={7}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      ListHeaderComponent={header}
+      ListEmptyComponent={devices && ready ? <Row first title="No devices" /> : undefined}
+      renderItem={({ item: { d, s } }) => (
+        <View style={{ marginTop: 8, borderRadius: 14, overflow: 'hidden', backgroundColor: surface }}>
+          <Row
+            first
+            left={<Dot s={s} />}
+            title={d.model || 'Unknown device'}
+            hint={`${d.os} · ZYX ${d.app_version}${d.channel ? ` (${d.channel})` : ''} · seen ${ago(d.last_seen)} ago`}
+            onPress={() => push({ type: 'adminDevice', id: d.device_id })}
+            right={<Ionicons name="chevron-forward" size={18} color={textSecondary} />}
+          />
+        </View>
       )}
-    </ScrollView>
+      contentContainerStyle={{ paddingTop: pad.top + 8, paddingBottom: pad.bottom + pad.endPadding, paddingHorizontal: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+    />
   );
 }
 

@@ -159,25 +159,32 @@ export function useLyrics(track: Track, enabled: boolean, duration = 0) {
     if (!known && !waited) return; // còn đang chờ trình phát báo độ dài bài
     // cùng một bài chỉ tải MỘT lần dù được gọi lại khi đang tải (đóng / mở player liên tục) — trước đây mỗi lần là một lượt
     // tải mới (log 13/11: tra lời Zing 2 lần liền cho cùng một bài)
-    let job = inflight.get(track.id);
-    if (!job) {
-      const t0 = Date.now();
-      crumb('tìm lời: bắt đầu');
-      job = fetchLyrics(track, duration)
-        .catch(() => null)
-        .then((l) => {
-          crumb(`tìm lời: xong sau ${Date.now() - t0}ms`);
-          cache.set(track.id, l);
-          inflight.delete(track.id);
-          return l;
-        });
-      inflight.set(track.id, job);
-    }
-    job.then((l) => {
-      if (!dead) setState({ status: 'done', lyrics: l });
-    });
+    // Start the search only once the track has stayed the same for 600 ms, so a burst of Next presses searches (and
+    // parses lyrics) only for the song the user lands on. A search already running is joined at once.
+    const start = () => {
+      let job = inflight.get(track.id);
+      if (!job) {
+        const t0 = Date.now();
+        crumb('tìm lời: bắt đầu');
+        job = fetchLyrics(track, duration)
+          .catch(() => null)
+          .then((l) => {
+            crumb(`tìm lời: xong sau ${Date.now() - t0}ms`);
+            cache.set(track.id, l);
+            inflight.delete(track.id);
+            return l;
+          });
+        inflight.set(track.id, job);
+      }
+      job.then((l) => {
+        if (!dead) setState({ status: 'done', lyrics: l });
+      });
+    };
+    const timer = inflight.has(track.id) ? null : setTimeout(start, 600);
+    if (!timer) start();
     return () => {
       dead = true;
+      if (timer) clearTimeout(timer);
     };
   }, [track.id, enabled, known, waited]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -107,6 +107,8 @@ export async function updateCoverTint(url: string | undefined | null) {
     const small = thumbCandidates(url, 96)[0] ?? url;
     const data = await S.Skia.Data.fromURI(small).catch(() => (small === url ? Promise.reject(new Error('cover download failed')) : S.Skia.Data.fromURI(url)));
     if (tintFor !== url) return;
+    const tDl = Date.now() - t0; // network + file read; the rest below is the synchronous part on the JS thread
+    const tCalc0 = Date.now();
     const img = S.Skia.Image.MakeImageFromEncoded(data);
     if (!img) return;
     const N = 24;
@@ -118,15 +120,16 @@ export async function updateCoverTint(url: string | undefined | null) {
     if (!px || tintFor !== url) return;
     const { h, s } = pick(px instanceof Uint8Array ? px : Uint8Array.from(px, (v) => Math.round(v * 255)));
     const next = build(h, s);
+    const tCalc = Date.now() - tCalc0;
     // Same colours (e.g. the next song of the same album): keep the old object so nothing re-renders
     if (tint && JSON.stringify(tint) === JSON.stringify(next)) {
-      log('ui', `màu ảnh bìa: ${next.accent} (như bài trước, không vẽ lại · đọc ảnh ${Date.now() - t0}ms)`);
+      log('ui', `màu ảnh bìa: ${next.accent} (như bài trước, không vẽ lại · tải ${tDl}ms, tính ${tCalc}ms)`);
       return;
     }
     tint = next;
     const t1 = Date.now();
     subs.forEach((f) => f());
-    log('ui', `màu ảnh bìa: ${tint.accent} (đọc ảnh ${t1 - t0}ms, vẽ lại app ${Date.now() - t1}ms)`);
+    log('ui', `màu ảnh bìa: ${tint.accent} (tải ${tDl}ms, tính ${tCalc}ms, vẽ lại app ${Date.now() - t1}ms)`);
   } catch (e) {
     console.warn('[coverTint]', e);
   }

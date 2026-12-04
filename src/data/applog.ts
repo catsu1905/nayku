@@ -287,6 +287,18 @@ export function installAppLog() {
     previousSession = prev.slice(start);
   } catch {}
   log('ui', `— mở app ${ver0} (${Platform.OS} ${Platform.Version}) —${lastAlive ? ` lần trước còn chạy tới ${fmtTime(lastAlive)}` : ''}`);
+  // Previous session ended while the app was in the background with music playing (the 20 s background lines count
+  // player status events only while it plays): say so once, with the gap between its last log line and the last "alive" mark
+  try {
+    const stateLines = previousSession.filter((l) => l.msg.startsWith('app → '));
+    const lastState = stateLines[stateLines.length - 1];
+    const lastLine = previousSession[previousSession.length - 1];
+    const lastBg = [...previousSession].reverse().find((l) => l.msg.startsWith('nền 20s'));
+    const played = lastBg ? Number(/trạng thái nhạc (\d+)/.exec(lastBg.msg)?.[1] ?? 0) > 0 : false;
+    if (lastState && lastState.msg !== 'app → active' && lastBg && lastBg.t >= lastState.t && played && lastLine && lastAlive) {
+      log('ui', `phiên trước kết thúc khi đang phát nhạc ở nền (${Math.max(0, Math.round((lastAlive - lastLine.t) / 60000))} phút sau lần ghi cuối)`);
+    }
+  } catch {}
 
   // Lưu định kỳ + đánh dấu "còn sống" (chạy cả khi app ở nền mà đang phát nhạc)
   setInterval(() => {
@@ -392,7 +404,14 @@ export function installAppLog() {
     ticks++;
     if (ticks < 20) return;
     if (AppState.currentState !== 'active') {
-      log('ui', `nền 20s: trễ hẹn giờ ${lateSum}ms, trạng thái nhạc ${bgStats.status}, đồng bộ fx ${bgStats.sync}, khung JS ${bgStats.raf}, ghi log ${bgStats.logs}, vẽ lại player ${bgStats.renders}`);
+      // JS heap in the line: a rising trend before the app is killed points to memory (same value as the [perf] line)
+      let mem = '';
+      try {
+        const st = (globalThis as any).HermesInternal?.getInstrumentedStats?.();
+        const b = st?.js_heapSize ?? st?.js_allocatedBytes;
+        if (typeof b === 'number') mem = `, bộ nhớ JS ${Math.round(b / 1048576)}MB`;
+      } catch {}
+      log('ui', `nền 20s: trễ hẹn giờ ${lateSum}ms, trạng thái nhạc ${bgStats.status}, đồng bộ fx ${bgStats.sync}, khung JS ${bgStats.raf}, ghi log ${bgStats.logs}, vẽ lại player ${bgStats.renders}${mem}`);
     }
     ticks = 0;
     lateSum = 0;
