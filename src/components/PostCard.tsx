@@ -13,8 +13,9 @@ import { CommentsSheet } from './CommentsSheet';
 import { currentAccount } from '../data/auth';
 import { emitPostPatch, findSharedPlaylist, NeedAccount, setLike, setRepost } from '../data/community';
 import { getPlaylist } from '../data/db';
-import { popInner, popMode } from '../theme/pop';
-import { solidShadow } from './Glass';
+import { popInner, popMode, POP_ACCENTS } from '../theme/pop';
+import { isPostRead, markPostRead, usePostRead } from '../data/readPosts';
+import { ActionBox, SquareBox, TicketShell } from './TicketPost';
 
 const AVATAR = 38;
 
@@ -130,7 +131,6 @@ export function PostCard({ post, showDivider = true }: { post: Post; showDivider
       sheet.toast(t(e instanceof NeedAccount ? 'community.needAccount' : 'community.failed'));
     });
   };
-  const comment = () => (post.remote ? setCommentsOpen(true) : soon());
   // Đăng lại kiểu Threads: bấm là đăng lại ngay (hiện trong tab Đăng lại của mình và trên bảng tin), bấm lần nữa để bỏ.
   // Không đăng lại bài của chính mình
   const repost = () => {
@@ -147,38 +147,57 @@ export function PostCard({ post, showDivider = true }: { post: Post; showDivider
   };
 
   const me = post.repostedBy && post.repostedBy.id === myId;
+  const torn = usePostRead(post.id);
+  // Open the post: the ticket tears, then the comments open (first time waits for the tear to start)
+  const openPost = () => {
+    const first = !isPostRead(post.id);
+    markPostRead(post.id);
+    if (post.remote) setTimeout(() => setCommentsOpen(true), first ? 260 : 0);
+  };
+  const comment = () => {
+    const first = !isPostRead(post.id);
+    markPostRead(post.id);
+    if (post.remote) setTimeout(() => setCommentsOpen(true), first ? 260 : 0);
+    else soon();
+  };
+  const a = post.attach;
+  const pop = popMode.on;
+  const stubColor = !pop
+    ? withAlpha(accent, 0.22)
+    : !a ? POP_ACCENTS.pink : a.kind === 'song' ? POP_ACCENTS.yellow : a.kind === 'playlist' ? POP_ACCENTS.coral : a.kind === 'album' ? POP_ACCENTS.lilac : POP_ACCENTS.mint;
+  const stub = a ? (
+    <SquareBox fill={pop ? popMode.fill : 'rgba(255,255,255,0.28)'} label={a.kind === 'song' ? t('social.kindSong') : a.title} onPress={() => openAttach(a)}>
+      <Ionicons name={a.kind === 'song' ? 'play' : 'chevron-forward'} size={a.kind === 'song' ? 20 : 22} color={pop ? popMode.ink : text} style={a.kind === 'song' ? { marginLeft: 2 } : undefined} />
+    </SquareBox>
+  ) : (
+    <SquareBox fill={pop ? popMode.fill : 'rgba(255,255,255,0.28)'} label={t('social.post')} onPress={comment}>
+      <Ionicons name="chatbubble-ellipses" size={20} color={pop ? popMode.ink : text} />
+    </SquareBox>
+  );
   return (
-    // Pop: every post is its own outlined card with a hard shadow (no divider lines)
-    <View
-      style={
-        popMode.on
-          ? [{ backgroundColor: popMode.fill, borderWidth: popMode.line, borderColor: popMode.ink, borderRadius: 18, borderCurve: 'circular', paddingHorizontal: 12, marginBottom: 14 }, solidShadow(1)]
-          : showDivider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border }
-      }
-    >
-    {post.repostedBy && (
-      <Pressable onPress={() => !me && openUser(post.repostedBy!.id)} style={styles.repostLine}>
-        <Ionicons name="repeat" size={14} color={textSecondary} />
-        <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, fontWeight: '600' }}>
-          {me ? t('community.youReposted') : t('community.xReposted', { name: post.repostedBy.name })}
-        </Text>
-      </Pressable>
-    )}
-    <View style={[styles.post, post.repostedBy && { paddingTop: 6 }]}>
-      <Pressable onPress={() => openUser(post.author?.id)} disabled={!post.author?.id} style={[styles.avatar, { backgroundColor: author.color }]}>
-        {author.avatar ? (
-          <Image source={{ uri: author.avatar }} style={StyleSheet.absoluteFill} />
-        ) : (
-          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{author.name.slice(0, 1).toUpperCase()}</Text>
-        )}
-      </Pressable>
-      <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text numberOfLines={1} onPress={post.author?.id ? () => openUser(post.author?.id) : undefined} style={{ color: text, fontWeight: '700', fontSize: 15, flexShrink: 1 }}>
+    <View>
+      {post.repostedBy && (
+        <Pressable onPress={() => !me && openUser(post.repostedBy!.id)} style={styles.repostLine}>
+          <Ionicons name="repeat" size={14} color={textSecondary} />
+          <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, fontWeight: '600' }}>
+            {me ? t('community.youReposted') : t('community.xReposted', { name: post.repostedBy.name })}
+          </Text>
+        </Pressable>
+      )}
+      <TicketShell torn={torn} onBodyPress={openPost} stubColor={stubColor} stub={stub}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable onPress={() => openUser(post.author?.id)} disabled={!post.author?.id} style={[styles.avatar, { backgroundColor: author.color }]}>
+            {author.avatar ? (
+              <Image source={{ uri: author.avatar }} style={StyleSheet.absoluteFill} />
+            ) : (
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{author.name.slice(0, 1).toUpperCase()}</Text>
+            )}
+          </Pressable>
+          <Text numberOfLines={1} onPress={post.author?.id ? () => openUser(post.author?.id) : undefined} style={{ color: text, fontWeight: '800', fontSize: 15, flexShrink: 1 }}>
             {author.name}
             <Text style={{ color: textSecondary, fontWeight: '500' }}>{author.tag ? ` #${author.tag}` : ''}</Text>
           </Text>
-          <Text style={{ color: textSecondary, fontSize: 13, marginLeft: 6 }}>· {timeAgo(post.createdAt, theme.language)}</Text>
+          <Text style={{ color: textSecondary, fontSize: 13 }}>· {timeAgo(post.createdAt, theme.language)}</Text>
           <View style={{ flex: 1 }} />
           {mine && (
             <Pressable onPress={menu} hitSlop={10}>
@@ -186,27 +205,18 @@ export function PostCard({ post, showDivider = true }: { post: Post; showDivider
             </Pressable>
           )}
         </View>
-        {!!post.text && <Text style={{ color: text, fontSize: 15, lineHeight: 21, marginTop: 4 }}>{post.text}</Text>}
-        {post.attach && (
+        {!!post.text && <Text style={{ color: text, fontSize: 15, lineHeight: 21, marginTop: 8 }}>{post.text}</Text>}
+        {a && (
           <View style={{ marginTop: 10 }}>
-            <AttachmentCard a={post.attach} onPress={() => openAttach(post.attach!)} />
+            <AttachmentCard a={a} onPress={() => openAttach(a)} />
           </View>
         )}
         <View style={styles.actions}>
-          <Pressable onPress={like} hitSlop={8} style={styles.action}>
-            <Ionicons name={post.liked ? 'heart' : 'heart-outline'} size={20} color={post.liked ? '#E5484D' : textSecondary} />
-            {post.likes > 0 && <Text style={{ color: textSecondary, fontSize: 13 }}>{post.likes}</Text>}
-          </Pressable>
-          <Pressable onPress={comment} hitSlop={8} style={styles.action}>
-            <Ionicons name="chatbubble-outline" size={19} color={textSecondary} />
-            {!!post.comments && <Text style={{ color: textSecondary, fontSize: 13 }}>{post.comments}</Text>}
-          </Pressable>
-          <Pressable onPress={repost} disabled={mine && !!post.remote} hitSlop={8} style={[styles.action, mine && !!post.remote && { opacity: 0.35 }]}>
-            <Ionicons name="repeat" size={21} color={post.reposted ? accentText : textSecondary} />
-            {!!post.reposts && <Text style={{ color: post.reposted ? accentText : textSecondary, fontSize: 13 }}>{post.reposts}</Text>}
-          </Pressable>
+          <ActionBox motion="heart" icon={post.liked ? 'heart' : 'heart-outline'} active={post.liked} activeFill={POP_ACCENTS.pink} activeColor={pop ? popMode.ink : '#E5484D'} count={post.likes} onPress={like}/>
+          <ActionBox motion="bubble" icon="chatbubble-outline" activeFill={POP_ACCENTS.lilac} count={post.comments} onPress={comment} label={t('community.comments')} />
+          <ActionBox motion="spin" icon="repeat" active={post.reposted} activeFill={POP_ACCENTS.lime} count={post.reposts} onPress={repost} disabled={mine && !!post.remote} label={t('community.reposted')} />
         </View>
-      </View>
+      </TicketShell>
       {commentsOpen && (
         <CommentsSheet
           postId={post.id}
@@ -220,15 +230,20 @@ export function PostCard({ post, showDivider = true }: { post: Post; showDivider
         />
       )}
     </View>
-    </View>
   );
 }
 
+// '#RRGGBB' → rgba with alpha (other colour formats are returned unchanged)
+function withAlpha(c: string, a: number) {
+  const m = /^#([0-9a-f]{6})$/i.exec(c);
+  if (!m) return c;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 const styles = StyleSheet.create({
-  post: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
   repostLine: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 12, paddingLeft: 24 },
   avatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   attach: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14, padding: 10 },
-  actions: { flexDirection: 'row', gap: 22, marginTop: 12, alignItems: 'center' },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  actions: { flexDirection: 'row', gap: 14, marginTop: 12, alignItems: 'center' },
 });
