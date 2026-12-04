@@ -137,7 +137,6 @@ export function LibraryScreen() {
   const library = useLibrary();
   const { push } = useNav();
   const actions = useActionSheet();
-  const [searchOpen, setSearchOpen] = useState(false);
   const [roomOpen, setRoomOpen] = useState(false);
   const [publicNote, setPublicNote] = useState(() => publicSwitchNotice());
   const [query, setQuery] = useState('');
@@ -239,17 +238,14 @@ export function LibraryScreen() {
   };
   const toggleFilter = (f: Exclude<Filter, 'all'>) => setFilter((cur) => (cur === f ? 'all' : f));
 
-  const chip = (label: string, on: boolean, onPress: () => void) => (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.chip,
-        on ? [{ backgroundColor: accent }, popEdge(true)] : pop ? [{ backgroundColor: theme.colors.surface }, popEdge(true)] : glassShadow(0.5, theme.colors.glassTint !== 'dark'),
-      ]}
-    >
-      {!on && !pop && <GlassFill radius={18} solid={0.45} slab />}
-      <Text style={{ color: on ? theme.colors.onAccent : text, fontWeight: '600', fontSize: 13 }}>{label}</Text>
-    </Pressable>
+  const filterBtn = (label: string, on: boolean, onPress: () => void) => (
+    <View key={label} style={{ flex: 1, minWidth: 0 }}>
+      <PopButton height={44} fill={on ? (pop ? POP_ACCENTS.yellow : accent) : undefined} accessibilityLabel={label} onPress={onPress} style={{ width: '100%', paddingHorizontal: 4 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on && pop ? '#111111' : on ? theme.colors.onAccent : text, fontSize: 13.5, fontWeight: '800' }}>
+          {label}
+        </Text>
+      </PopButton>
+    </View>
   );
 
   // ----- Các kiểu hiển thị -----
@@ -366,68 +362,71 @@ export function LibraryScreen() {
 
   const listControls = (
     <>
-        {/* Search, sort, add, downloaded only, layout: every button is Pop (04/12) */}
-        <View style={{ paddingHorizontal: H_PAD, marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {searchOpen ? (
-            <View style={{ flex: 1 }}>
+        {/* Bento toolbar (04/12): row 1 = search (3) + add (1), row 2 = sort (2) + downloaded only (1) + layout (1).
+            Cells are sized with flex, never fixed widths, so nothing runs past the right edge at any phone width */}
+        <View style={{ paddingHorizontal: H_PAD, marginTop: 16, gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ flex: 3, minWidth: 0, justifyContent: 'center' }}>
               <PopInput
-                autoFocus
                 value={query}
                 onChangeText={setQuery}
-                height={40}
+                height={48}
                 placeholder={t('lib.searchPlaceholder')}
                 placeholderTextColor={textSecondary}
-                boxStyle={{ flex: 1 }}
+                returnKeyType="search"
+                autoCorrect={false}
+                style={{ paddingLeft: 42, paddingRight: query ? 44 : 14 }}
+              />
+              <View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 0, bottom: 0, justifyContent: 'center' }}>
+                <Ionicons name="search" size={19} color={textSecondary} />
+              </View>
+              {query.length > 0 && (
+                <View style={{ position: 'absolute', right: 8, top: 0, bottom: 0, justifyContent: 'center' }}>
+                  <PopButton square height={32} accessibilityLabel="clear" onPress={() => setQuery('')} icon={<Ionicons name="close" size={18} color={text} />} />
+                </View>
+              )}
+            </View>
+            {/* + : new playlist or import one from Spotify (28/11) */}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <PopButton
+                height={48}
+                style={{ width: '100%' }}
+                accessibilityLabel={t('lib.addTitle')}
+                onPress={() =>
+                  actions.openActions({ title: t('lib.addTitle'), icon: 'add' }, [
+                    { label: t('lib.create'), icon: 'add-circle-outline', run: newPlaylist },
+                    { label: t('import.title'), icon: 'download-outline', run: () => push({ type: 'import' }) },
+                  ])
+                }
+                icon={<Ionicons name="add" size={26} color={text} />}
               />
             </View>
-          ) : (
-            <>
-              <PopButton square height={40} onPress={() => setSearchOpen(true)} accessibilityLabel={t('lib.searchPlaceholder')} icon={<Ionicons name="search" size={19} color={text} />} />
-              <View style={{ flex: 1 }} />
-            </>
-          )}
-          {searchOpen ? (
-            <PopButton
-              square
-              height={40}
-              accessibilityLabel="close"
-              onPress={() => {
-                setQuery('');
-                setSearchOpen(false);
-              }}
-              icon={<Ionicons name="close" size={20} color={text} />}
-            />
-          ) : (
-            <PopButton
-              height={40}
-              onPress={() => setSort((s) => (s === 'recents' ? 'alpha' : 'recents'))}
-              icon={<Ionicons name={sort === 'recents' ? 'swap-vertical' : 'text'} size={17} color={text} />}
-              label={t(sort === 'recents' ? 'lib.customOrder' : 'lib.az')}
-            />
-          )}
-          {/* + : new playlist or import one from Spotify (28/11) */}
-          <PopButton
-            square
-            height={40}
-            accessibilityLabel={t('lib.addTitle')}
-            onPress={() =>
-              actions.openActions({ title: t('lib.addTitle'), icon: 'add' }, [
-                { label: t('lib.create'), icon: 'add-circle-outline', run: newPlaylist },
-                { label: t('import.title'), icon: 'download-outline', run: () => push({ type: 'import' }) },
-              ])
-            }
-            icon={<Ionicons name="add" size={24} color={text} />}
-          />
-          {/* Only downloaded songs */}
-          <PopButton
-            square
-            height={40}
-            fill={onlyDl ? POP_ACCENTS.lime : undefined}
-            accessibilityLabel={t('lib.onlyDownloaded')}
-            onPress={() => setOnlyDownloaded(!onlyDl)}
-            icon={<Ionicons name={onlyDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={22} color={onlyDl && popMode.on ? '#111111' : text} />}
-          />
-          <PopButton square height={40} onPress={cycleLayout} accessibilityLabel="layout" icon={<Ionicons name={LAYOUT_ICON[layout]} size={20} color={text} />} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ flex: 2, minWidth: 0 }}>
+              <PopButton
+                height={48}
+                style={{ width: '100%' }}
+                onPress={() => setSort((s) => (s === 'recents' ? 'alpha' : 'recents'))}
+                icon={<Ionicons name={sort === 'recents' ? 'swap-vertical' : 'text'} size={18} color={text} />}
+                label={t(sort === 'recents' ? 'lib.customOrder' : 'lib.az')}
+              />
+            </View>
+            {/* Only downloaded songs */}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <PopButton
+                height={48}
+                style={{ width: '100%' }}
+                fill={onlyDl ? POP_ACCENTS.lime : undefined}
+                accessibilityLabel={t('lib.onlyDownloaded')}
+                onPress={() => setOnlyDownloaded(!onlyDl)}
+                icon={<Ionicons name={onlyDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={23} color={onlyDl && popMode.on ? '#111111' : text} />}
+              />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <PopButton height={48} style={{ width: '100%' }} onPress={cycleLayout} accessibilityLabel="layout" icon={<Ionicons name={LAYOUT_ICON[layout]} size={21} color={text} />} />
+            </View>
+          </View>
         </View>
         {/* One-time note: playlists became public by default (04/12) */}
         {publicNote > 0 && (
@@ -713,12 +712,12 @@ export function LibraryScreen() {
         </>
         )}
 
-        {/* Chip lọc */}
-        <View style={{ paddingHorizontal: H_PAD, marginTop: 28, flexDirection: 'row', gap: 8 }}>
-          {chip(t('lib.profile'), filter === 'profile', () => toggleFilter('profile'))}
-          {chip(t('lib.playlists'), filter === 'playlist', () => toggleFilter('playlist'))}
-          {chip(t('lib.albums'), filter === 'album', () => toggleFilter('album'))}
-          {chip(t('lib.artists'), filter === 'artist', () => toggleFilter('artist'))}
+        {/* Filter chips as 4 equal Pop buttons (04/12): selected = yellow, labels shrink instead of overflowing */}
+        <View style={{ paddingHorizontal: H_PAD, marginTop: 28, flexDirection: 'row', gap: 10 }}>
+          {filterBtn(t('lib.profile'), filter === 'profile', () => toggleFilter('profile'))}
+          {filterBtn(t('lib.playlists'), filter === 'playlist', () => toggleFilter('playlist'))}
+          {filterBtn(t('lib.albums'), filter === 'album', () => toggleFilter('album'))}
+          {filterBtn(t('lib.artists'), filter === 'artist', () => toggleFilter('artist'))}
         </View>
 
         {/* Mục Profile: bài đăng / đăng lại / share thay cho danh sách thư viện */}
