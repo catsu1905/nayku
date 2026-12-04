@@ -52,12 +52,12 @@ type Content =
   | { kind: 'song'; track: Track; extra: ExtraAction[] }
   | { kind: 'actions'; header: Header; actions: SheetAction[] }
   | { kind: 'playlists'; track: Track }
-  | { kind: 'input'; title: string; initial: string; placeholder: string; submit: string; onSubmit: (v: string) => void };
+  | { kind: 'input'; title: string; initial: string; placeholder: string; submit: string; onSubmit: (v: string) => void; numeric?: boolean };
 
 type Ctx = {
   openSong: (track: Track, extra?: ExtraAction[]) => void;
   openActions: (header: Header, actions: SheetAction[]) => void;
-  openInput: (o: { title: string; initial?: string; placeholder?: string; submit?: string; onSubmit: (v: string) => void }) => void;
+  openInput: (o: { title: string; initial?: string; placeholder?: string; submit?: string; onSubmit: (v: string) => void; numeric?: boolean }) => void;
   toast: (msg: string) => void;
 };
 const SheetContext = createContext<Ctx | null>(null);
@@ -274,6 +274,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
           placeholder: o.placeholder ?? '',
           submit: o.submit ?? t('common.done'),
           onSubmit: o.onSubmit,
+          numeric: o.numeric,
         }),
       toast,
     }),
@@ -573,6 +574,7 @@ function InputBody({ c, onDone, colors, cancel }: { c: Extract<Content, { kind: 
         placeholderTextColor={colors.textSecondary}
         onSubmitEditing={submit}
         returnKeyType="done"
+        keyboardType={c.numeric ? 'number-pad' : 'default'}
         selectionColor={colors.accent}
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.border }]}
       />

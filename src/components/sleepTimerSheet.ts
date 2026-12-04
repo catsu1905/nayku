@@ -62,6 +62,7 @@ export function useSleepTimerSheet() {
           openInput({
             title: t('sleep.customTitle'),
             placeholder: t('sleep.customHint'),
+            numeric: true,
             onSubmit: (v) => {
               const n = Number(v.trim().replace(',', '.'));
               if (!Number.isInteger(n) || n < 1 || n > 600) return; // anything else is ignored
