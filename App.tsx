@@ -9,7 +9,8 @@ import { AppleDock } from './src/components/AppleDock';
 import { AppleDockLand } from './src/components/AppleDockLand';
 import { ZyxDock } from './src/components/ZyxDock';
 import { OfflineBanner } from './src/components/OfflineBanner';
-import { ActivityIndicator, Animated, BackHandler, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, Linking, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { pageForLink } from './src/data/shareLink';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ScreenSizeProvider } from './src/components/ScreenSize';
@@ -439,6 +440,7 @@ function Root() {
         </ContentArea>
         <DropPreview />
         <ComposerHost />
+        <DeepLinks />
         <SharedSyncer />
         {/* Bong bóng ẩn từ lúc bấm mở player tới khi player thu hẳn về (playerUp), để không thấy hai ảnh cùng lúc */}
         {/* Bấm mở player: nền phía sau (tab + hiệu ứng) mờ dần theo độ mở; đóng thì từ mờ trở lại rõ dần */}
@@ -471,6 +473,27 @@ function Root() {
 }
 
 // Vùng nội dung (tab + các trang mở chồng). Màn hình ngang: chừa tai thỏ bên trái và chỗ của dock dọc bên phải,
+
+// zyx:// links (shared playlists, 05/12): open the page they point to, when the app starts from a link and while it runs
+function DeepLinks() {
+  const { push } = useNav();
+  const pushRef = React.useRef(push);
+  pushRef.current = push;
+  React.useEffect(() => {
+    const open = (url?: string | null) => {
+      if (!url) return;
+      const page = pageForLink(url);
+      if (!page) return;
+      log('ui', `mở link: ${url}`);
+      pushRef.current(page);
+    };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => open(e.url));
+    return () => sub.remove();
+  }, []);
+  return null;
+}
+
 // rồi đo lại kích thước vùng còn lại (ScreenSizeProvider lồng bên trong) → mọi màn hình bên trong tự xếp theo đúng bề rộng
 // còn lại, nội dung nằm giữa, không bị dock che
 function ContentArea({ children }: { children: React.ReactNode }) {

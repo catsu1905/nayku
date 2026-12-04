@@ -36,6 +36,7 @@ import { deleteAppFile, pickSquareImage } from '../data/images';
 import { openComposer } from '../components/PostComposer';
 import { currentAccount } from '../data/auth';
 import { fetchSharedPlaylist } from '../data/community';
+import { linkForMyPlaylist, sharedLink, ytLink } from '../data/shareLink';
 import { popMode, popRow, popThumb, POP_ACCENTS } from '../theme/pop';
 
 type Row = Track & { position?: number };
@@ -278,10 +279,24 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     }
     if (yt) {
       const url = page.kind === 'album' ? `https://music.youtube.com/browse/${page.id}` : `https://music.youtube.com/playlist?list=${page.id}`;
-      actions.push({ label: t('sheet.share'), icon: 'share-outline', run: () => void Share.share({ message: `${info.title}\n${url}` }).catch(() => {}) });
+      actions.push({ label: t('sheet.share'), icon: 'share-outline', run: () => void Share.share({ message: `${info.title}\n${url}\n${t('share.inZyx')} ${ytLink(page.kind, page.id)}` }).catch(() => {}) });
       if (info.owner?.id) actions.push({ label: t('sheet.goArtist'), icon: 'person-outline', run: openOwner });
     }
+    if (page.source === 'shared') {
+      actions.push({ label: t('sheet.share'), icon: 'share-outline', run: () => void Share.share({ message: `${info.title}\n${sharedLink(page.id)}` }).catch(() => {}) });
+    }
     if (local) {
+      // Share link (05/12): the receiver opens the public copy, so the playlist becomes public first (said in a toast)
+      actions.push({
+        label: t('sheet.share'),
+        icon: 'share-outline',
+        run: async () => {
+          const r = await linkForMyPlaylist(page.id);
+          if ('error' in r) return sheet.toast(t(r.error === 'signin' ? 'share.signin' : 'share.failed'));
+          if (r.madePublic) sheet.toast(t('share.madePublic'));
+          Share.share({ message: `${info.title}\n${r.url}` }).catch(() => {});
+        },
+      });
       actions.push({ label: t('col.rename'), icon: 'pencil-outline', keepOpen: true, run: rename });
       actions.push({ label: t('col.changeCover'), icon: 'image-outline', run: changeCover });
       if (info.cover) actions.push({ label: t('col.removeCover'), icon: 'close-circle-outline', run: removeCover });
