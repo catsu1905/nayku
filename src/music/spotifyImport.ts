@@ -33,8 +33,17 @@ export async function resolveLink(text: string): Promise<{ kind: SpotifyKind; id
   if (!url || !/spotify/i.test(url)) return null;
   try {
     const res = await fetch(url, { headers: { 'User-Agent': UA } });
-    const found = parseRef(res.url) ?? parseRef(await res.text());
+    const page = await res.text();
+    // The page may hold the open.spotify.com address escaped (open.spotify.com\/playlist\/ID, / or %2F): try those forms too
+    const unescaped = page.replace(/\\u002f/gi, '/').replace(/\\\//g, '/');
+    let decoded = unescaped;
+    try {
+      decoded = decodeURIComponent(unescaped);
+    } catch {}
+    const found = parseRef(res.url) ?? parseRef(page) ?? parseRef(unescaped) ?? parseRef(decoded);
     log('music', `spotify import: short link → ${found ? `${found.kind} ${found.id}` : 'nothing found'}`);
+    // Public page, nothing secret: keep its shape in the log so a new format can be read next time
+    if (!found) log('music', `spotify import: short link ended on ${res.url} · page starts: ${page.slice(0, 200).replace(/\s+/g, ' ')}`);
     return found;
   } catch (e) {
     log('error', `spotify import: short link failed: ${String(e)}`);
@@ -108,11 +117,11 @@ async function fetchRest(kind: SpotifyKind, id: string, token: string, from: num
   for (let page = 0; url && page < 100; page++) {
     const res: Response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) {
-      // 429 = Spotify asks us to slow down; Retry-After says for how long (seconds). Wait if it's short, else give up
+      // 429 = Spotify asks us to slow down; Retry-After says for how long (seconds). Wait if it's up to 30 s, else give up
       const after = res.headers.get('retry-after');
       const wait = Number(after);
       log('music', `spotify import: more tracks refused (${res.status}) after ${from + out.length} · retry-after ${after ?? '-'} · try ${retries + 1}`);
-      if (res.status === 429 && retries < 2 && Number.isFinite(wait) && wait <= 5) {
+      if (res.status === 429 && retries < 2 && Number.isFinite(wait) && wait <= 30) {
         retries++;
         page--;
         await new Promise((r) => setTimeout(r, Math.max(1, wait) * 1000 + 300));

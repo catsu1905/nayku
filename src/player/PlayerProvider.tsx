@@ -332,6 +332,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const n = ((i % q.length) + q.length) % q.length;
       indexRef.current = n;
       setIndex(n);
+      progressRef.current = 0; // the saved session must not pair the new song with the old song's position
       const now = Date.now();
       const rapid = now - lastGo.current < 400;
       lastGo.current = now;
@@ -519,18 +520,45 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     fxPrefetch(nextTrackId); // Chế độ âm thanh đang bật: tải trước file bài sau
     let dead = false;
-    // Đợi bài hiện tại chạy được một chút rồi mới lấy link bài sau (không tranh mạng với bài đang mở)
-    const timer = setTimeout(() => {
+    let started = false; // already resolving / done, so the 1500 ms timer and the "app went to background" trigger share one run
+    const nextTitle = nextItem?.title ?? '?';
+    const prepare = () => {
+      if (dead || started) return;
+      started = true;
       resolveUrl(nextTrackId)
         .then((uri) => {
-          if (dead || queueRef.current[indexRef.current]?.qid !== curQid || loadingRef.current) return;
+          if (dead || queueRef.current[indexRef.current]?.qid !== curQid) {
+            flog(`chưa xếp bài sau (${nextTitle}): đã đổi bài`, 'music');
+            return;
+          }
+          if (loadingRef.current) {
+            started = false; // the effect runs again when loading ends
+            flog(`chưa xếp bài sau (${nextTitle}): bài hiện tại còn đang nạp`, 'music');
+            return;
+          }
           audio().setNext({ key: nextQid, uri });
+          flog(`đã xếp bài sau: ${nextTitle} (${Date.now() - loadStartedAt.current}ms sau khi bài này bắt đầu nạp)`, 'music');
         })
-        .catch(() => {}); // lỗi thì thôi, tới lúc chuyển bài app sẽ tự lấy lại
-    }, 1500);
+        .catch((e) => {
+          // Not fatal: when the song ends the app fetches the link again. But a lock-screen Next before that does nothing
+          started = false;
+          flog(`chưa xếp bài sau (${nextTitle}): lỗi lấy link (${String((e as Error)?.message ?? e).slice(0, 80)})`, 'music');
+        });
+    };
+    // Đợi bài hiện tại chạy được một chút rồi mới lấy link bài sau (không tranh mạng với bài đang mở)
+    const timer = setTimeout(prepare, 1500);
+    // App xuống nền: không chờ nữa, xếp bài sau ngay để nút Bài sau ở màn hình khoá dùng được
+    const bg = AppState.addEventListener('change', (st) => {
+      if (st === 'background' && !started) {
+        clearTimeout(timer);
+        flog('app xuống nền, bài sau chưa xếp → xếp ngay', 'music');
+        prepare();
+      }
+    });
     return () => {
       dead = true;
       clearTimeout(timer);
+      bg.remove();
     };
   }, [curQid, nextQid, nextTrackId, loading]);
 
@@ -649,6 +677,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     pausedAt.current = null; // the user picked a new position
+    stallRef.current = { t: -1, at: Date.now() }; // a seek moves the clock on purpose, so it is not "stuck"
     audio().getPlayer().seekTo(Math.max(0, s));
   }, []);
 
@@ -685,7 +714,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     flog(`trình phát ${why} → tải lại link (${cur.title})`, 'music');
     urlCache.delete(cur.id);
-    if (s.isLoaded) pendingSeek.current = { qid: cur.qid, at: s.currentTime }; // chưa nạp thì giữ chỗ nghe dở cũ (nếu có)
+    if (s.isLoaded) {
+      // Only keep the position when the status really belongs to this song. A status from the song before would make the
+      // new song start at the old song's second
+      if (s.qid === cur.qid) pendingSeek.current = { qid: cur.qid, at: s.currentTime };
+      else {
+        pendingSeek.current = null;
+        flog(`trạng thái trình phát thuộc bài khác (${s.qid ?? '?'} ≠ ${cur.qid}) → tải lại từ đầu, không tua`, 'music');
+      }
+    } // chưa nạp thì giữ chỗ nghe dở cũ (nếu có)
     load(cur);
   };
   useEffect(() => {
@@ -702,7 +739,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     });
     return () => sub.remove();
   }, []);
-  const lastStatus = useRef<{ playing: boolean; isBuffering: boolean; isLoaded: boolean; currentTime: number } | null>(null);
+  // qid = the song the app had selected when this status arrived (a later check can tell the status is from an older song)
+  const lastStatus = useRef<{ playing: boolean; isBuffering: boolean; isLoaded: boolean; currentTime: number; qid: string | null } | null>(null);
   const userToggleAt = useRef(0); // when the user last pressed play / pause inside the app
   // Where the song was when it was paused (cleared by any seek or song change)
   const pausedAt = useRef<{ qid: string | null; t: number } | null>(null);
@@ -718,8 +756,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (ps && s.isLoaded && s.duration > 0 && queueRef.current[indexRef.current]?.qid === ps.qid) {
         pendingSeek.current = null;
         // Lần trước nghe gần hết bài (còn < 8s) thì nghe lại từ đầu, không tua tới sát cuối rồi hết bài ngay
-        if (ps.at > 0.5 && ps.at < s.duration - 8) p.seekTo(ps.at).catch(() => {});
-        else if (ps.at >= s.duration - 8) flog(`nghe dở ở ${ps.at.toFixed(1)}s (gần hết bài) → phát lại từ đầu`, 'music');
+        if (ps.at > 0.5 && ps.at < s.duration - 8) {
+          const curTitle = queueRef.current[indexRef.current]?.title ?? '?';
+          flog(`tự tua (nghe tiếp / tải lại link) ${curTitle} [${ps.qid}]: ${s.currentTime.toFixed(1)} → ${ps.at.toFixed(1)}s`, 'music');
+          p.seekTo(ps.at).catch(() => {});
+        } else if (ps.at >= s.duration - 8) flog(`nghe dở ở ${ps.at.toFixed(1)}s (gần hết bài) → phát lại từ đầu`, 'music');
       }
       // Nhật ký (dò lỗi "nhạc tự dừng"): ghi mỗi lần đổi giữa phát / dừng / đang chờ tải
       const pst = `${s.playing ? 'phát' : 'dừng'}${s.isBuffering ? '+chờ tải' : ''}${s.isLoaded ? '' : '+chưa tải'}`;
@@ -743,6 +784,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // headphones or Bluetooth disconnected, or pause pressed on the lock screen / headphones). Logged so we can tell
       // these apart from bugs (log 24/11 00:40: music stopped at 193/205 s in the background and never came back).
       const prev = lastStatus.current;
+      // Playback just (re)started after a pause or a load: the "stuck" clock starts now. Without this, time spent paused
+      // or in the background counted as "stuck" and the first check after play reloaded the link for nothing
+      if (s.playing && (!prev || !prev.playing || !prev.isLoaded)) stallRef.current = { t: s.currentTime, at: Date.now() };
       if (prev?.playing && !s.playing && !s.isBuffering && s.isLoaded && !loadingRef.current && Date.now() - userToggleAt.current > 1500 && !(s.duration > 0 && s.currentTime >= s.duration - 1)) {
         flog(`dừng không phải do app (cuộc gọi / thông báo / Siri, tai nghe hoặc Bluetooth ngắt, hay bấm dừng ở màn hình khoá / tai nghe) · ${AppState.currentState === 'active' ? 'đang mở app' : 'app ở nền'}`, 'music');
       }
@@ -756,11 +800,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const pa = pausedAt.current;
         pausedAt.current = null;
         if (pa && pa.qid === qidNow && s.currentTime < 1 && !loadingRef.current) {
-          flog(`phát lại bị về đầu bài (dừng ở ${pa.t.toFixed(1)}s) → tua lại chỗ cũ`, 'music');
+          flog(`tự tua (phát lại bị về đầu bài) ${queueRef.current[indexRef.current]?.title ?? '?'} [${pa.qid}]: ${s.currentTime.toFixed(1)} → ${pa.t.toFixed(1)}s`, 'music');
           p.seekTo(pa.t).catch(() => {});
         }
       }
-      lastStatus.current = { playing: s.playing, isBuffering: s.isBuffering, isLoaded: s.isLoaded, currentTime: s.currentTime };
+      lastStatus.current = { playing: s.playing, isBuffering: s.isBuffering, isLoaded: s.isLoaded, currentTime: s.currentTime, qid: qidNow };
       if (s.isLoaded) loadAtRef.current = 0; // bài đã nạp xong
       checkStallRef.current();
       // Chế độ âm thanh (8D / Phòng hoà nhạc) bám theo trình phát chính
@@ -824,6 +868,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       indexRef.current = k;
       setIndex(k);
       setProgress(0);
+      progressRef.current = 0; // same reason as in goTo: no old position with the new song
       setDuration(t.duration);
       if (t.thumb) ExpoImage.prefetch(bigThumb(t.thumb, 1200), 'memory-disk').catch(() => {});
       audio().showNowPlaying(nowPlayingMeta(t));
