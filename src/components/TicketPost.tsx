@@ -179,11 +179,11 @@ export function SquareBox({ size = BOX, fill, onPress, disabled, children, burst
       onPress={onPress}
       onPressIn={() => down.set(withTiming(1, { duration: 90, easing: Easing.bezier(0.23, 1, 0.32, 1) }))}
       onPressOut={() => down.set(reduced ? withTiming(0, { duration: 90 }) : withSpring(0, { duration: 300, dampingRatio: 0.6 }))}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, opacity: disabled ? 0.4 : 1 }}
     >
       {pop && !!o && <View style={{ position: 'absolute', left: o, top: o, width: size, height: size, borderRadius: BOX_R, borderCurve: 'circular', backgroundColor: popMode.shadow }} />}
       <Animated.View style={[{ width: size, height: size, borderRadius: BOX_R, borderCurve: 'circular', backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }, edge, face]}>{children}</Animated.View>
-      {!reduced && <Burst k={burstKey} soft={!pop} />}
+      {!reduced && burstKey > 0 && <Burst k={burstKey} soft={!pop} />}
     </Pressable>
   );
 }

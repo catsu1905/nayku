@@ -9,7 +9,7 @@ import { useNav } from '../nav/Nav';
 import { Attachment, deletePost, Post, timeAgo, toggleLikePost } from '../data/social';
 import { SmartImage } from './Cover';
 import { useActionSheet } from './ActionSheet';
-import { CommentsSheet } from './CommentsSheet';
+import { CommentsPopup } from './CommentsPopup';
 import { currentAccount } from '../data/auth';
 import { emitPostPatch, findSharedPlaylist, NeedAccount, setLike, setRepost } from '../data/community';
 import { getPlaylist } from '../data/db';
@@ -91,7 +91,8 @@ export function AttachmentCard({ a, onPress, onRemove }: { a: Attachment; onPres
 }
 
 // Một bài đăng kiểu Threads: avatar bên trái, tên #tag · thời gian, nội dung, thứ đính kèm, hàng nút
-export function PostCard({ post, showDivider = true }: { post: Post; showDivider?: boolean }) {
+// inPopup: the copy of the post shown on top of its comments popup (tapping it or its comment button does nothing)
+export function PostCard({ post, inPopup = false }: { post: Post; showDivider?: boolean; inPopup?: boolean }) {
   const { theme } = useTheme();
   const t = useT();
   const profile = useProfile();
@@ -150,11 +151,13 @@ export function PostCard({ post, showDivider = true }: { post: Post; showDivider
   const torn = usePostRead(post.id);
   // Open the post: the ticket tears, then the comments open (first time waits for the tear to start)
   const openPost = () => {
+    if (inPopup) return;
     const first = !isPostRead(post.id);
     markPostRead(post.id);
     if (post.remote) setTimeout(() => setCommentsOpen(true), first ? 260 : 0);
   };
   const comment = () => {
+    if (inPopup) return;
     const first = !isPostRead(post.id);
     markPostRead(post.id);
     if (post.remote) setTimeout(() => setCommentsOpen(true), first ? 260 : 0);
@@ -176,7 +179,7 @@ export function PostCard({ post, showDivider = true }: { post: Post; showDivider
   );
   return (
     <View>
-      {post.repostedBy && (
+      {post.repostedBy && !inPopup && (
         <Pressable onPress={() => !me && openUser(post.repostedBy!.id)} style={styles.repostLine}>
           <Ionicons name="repeat" size={14} color={textSecondary} />
           <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, fontWeight: '600' }}>
@@ -218,10 +221,10 @@ export function PostCard({ post, showDivider = true }: { post: Post; showDivider
         </View>
       </TicketShell>
       {commentsOpen && (
-        <CommentsSheet
-          postId={post.id}
+        <CommentsPopup
+          post={post}
           postMine={mine}
-          visible
+          card={<PostCard post={post} inPopup />}
           onClose={() => setCommentsOpen(false)}
           onOpenUser={(id) => {
             setCommentsOpen(false);
