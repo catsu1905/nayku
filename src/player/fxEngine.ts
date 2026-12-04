@@ -547,7 +547,7 @@ let mix = 0;
 let mixTimer: ReturnType<typeof setInterval> | null = null;
 function setMix(target: number, seconds = 0.35) {
   const c = ctx;
-  const vol = audio().getUserVolume();
+  const vol = audio().getUserVolume() * audio().getSleepFade();
   if (c && master) {
     const now = c.currentTime;
     master.gain.cancelScheduledValues(now);

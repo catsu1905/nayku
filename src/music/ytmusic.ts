@@ -578,7 +578,7 @@ function songsFrom(items: any[] | undefined): Song[] {
 }
 
 // Danh sách bài của một playlist hoặc album trên YouTube Music
-export async function getCollection(kind: 'playlist' | 'album', id: string): Promise<Collection> {
+export async function getCollection(kind: 'playlist' | 'album', id: string, maxSongs = 200): Promise<Collection> {
   const yt = await getBrowseSession();
   if (kind === 'album') {
     const a: any = await yt.music.getAlbum(id);
@@ -593,7 +593,7 @@ export async function getCollection(kind: 'playlist' | 'album', id: string): Pro
   let songs = songsFrom(p.items);
   // Playlist dài: tải thêm vài trang (tối đa ~200 bài) để đủ dùng mà không quá chậm
   let page = p;
-  for (let i = 0; i < 2 && page.has_continuation && songs.length < 200; i++) {
+  for (let i = 0; i < Math.ceil(maxSongs / 100) && page.has_continuation && songs.length < maxSongs; i++) {
     try {
       page = await page.getContinuation();
       songs = songs.concat(songsFrom(page.items));

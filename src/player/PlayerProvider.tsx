@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Track } from '../data/mock';
 import { MiniAnchor, Position } from '../theme/types';
 import { audio, musicSupported, toTrack, ytmusic } from '../music/lazy';
+import { sleepBlocksCrossfade, sleepTick } from './sleepTimer';
 import { bigThumb } from '../components/Cover';
 import { getLikedIds, PlayContext, recordPlay, setLastPlaySecs, setLiked as saveLiked } from '../data/db';
 import { localUri } from '../data/downloads';
@@ -847,7 +848,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // Chế độ âm thanh (8D / Phòng hoà nhạc) bám theo trình phát chính
       fxTick(queueRef.current[indexRef.current]?.id ?? null, s.playing, s.currentTime, s.duration ?? 0);
       // Chuyển bài mượt (crossfade 6 giây) — chỉ khi không bật bộ hiệu ứng
-      if (s.isLoaded) audio().crossfadeTick(s.currentTime, s.duration ?? 0, s.playing, !engineOn(), (m) => flog(m, 'music'));
+      if (s.isLoaded) audio().crossfadeTick(s.currentTime, s.duration ?? 0, s.playing, !engineOn() && !sleepBlocksCrossfade(), (m) => flog(m, 'music'));
+      // Sleep timer (fade out, then pause; or pause at the end of this song). Counted as an app pause, not "stopped by the system"
+      if (s.isLoaded) {
+        const why = sleepTick(s.playing, s.currentTime, s.duration ?? 0, () => {
+          userToggleAt.current = Date.now();
+          p.pause();
+        });
+        if (why) flog(why, 'music');
+      }
       // Đếm số giây thật sự nghe của bài này (cho trang Thống kê); đổi bài thì ghi lại cho bài trước
       const curId = queueRef.current[indexRef.current]?.id ?? null;
       const L = listenRef.current;

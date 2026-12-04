@@ -12,8 +12,19 @@ import { Chevron, Group, GROUP_COLORS, PageHeader, Row } from '../components/Set
 import { log } from '../data/applog';
 import { addToPlaylist, createPlaylist, setPlaylistDescription } from '../data/db';
 import { fetchSpotifyList, matchAll, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
-import { musicSupported } from '../music/lazy';
+import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { Tap } from '../components/Tap';
+
+// music.youtube.com / youtube.com links: playlist?list=ID (playlists and album playlists OLAK5uy_…), browse/MPREb_… (albums)
+function parseYouTubeList(text: string): { kind: 'playlist' | 'album'; id: string } | null {
+  const s = text.trim();
+  if (!/(?:music\.)?youtube\.com|youtu\.be/i.test(s)) return null;
+  const album = s.match(/\/browse\/(MPREb_[A-Za-z0-9_-]+)/);
+  if (album) return { kind: 'album', id: album[1] };
+  const list = s.match(/[?&]list=([A-Za-z0-9_-]{10,})/);
+  if (list && !list[1].startsWith('RD')) return { kind: 'playlist', id: list[1] }; // RD… = auto mixes, not a real list
+  return null;
+}
 
 type Step =
   | { s: 'idle' }
@@ -50,6 +61,8 @@ export function ImportScreen() {
     if (busy || !link.trim()) return;
     if (!musicSupported) return setStep({ s: 'error', msg: t('import.unsupported') });
     setStep({ s: 'reading' });
+    const yt = parseYouTubeList(link);
+    if (yt) return importYouTube(yt);
     let list: SpotifyList | null = null;
     try {
       list = await fetchSpotifyList(link);
@@ -83,6 +96,28 @@ export function ImportScreen() {
     setStep({ s: 'done', list, playlistId: id, added, repeats, missing });
   };
 
+  // YouTube Music (05/12): the songs are already in ZYX's catalogue, so no matching: copy them in order (up to 1000)
+  const importYouTube = async (ref: { kind: 'playlist' | 'album'; id: string }) => {
+    const t0 = Date.now();
+    let col: Awaited<ReturnType<ReturnType<typeof ytmusic>['getCollection']>> | null = null;
+    try {
+      col = await ytmusic().getCollection(ref.kind, ref.id, 1000);
+    } catch (e) {
+      log('error', `youtube import: ${String(e)}`);
+    }
+    if (gone.current) return;
+    if (!col) return setStep({ s: 'error', msg: t('import.badLink') });
+    if (!col.songs.length) return setStep({ s: 'error', msg: t('import.empty') });
+    const name = col.title || 'YouTube Music';
+    const id = createPlaylist(name);
+    setPlaylistDescription(id, t('import.descYT'));
+    col.songs.forEach((s) => addToPlaylist(id, toTrack(s)));
+    log('music', `youtube import: ${ref.kind} "${name}" added ${col.songs.length} in ${Math.round((Date.now() - t0) / 1000)}s`);
+    // The result screen is shared with Spotify: a list without tracks to match, nothing missing
+    const list: SpotifyList = { kind: ref.kind, id: ref.id, name, cover: col.thumb, tracks: [], total: col.songs.length };
+    setStep({ s: 'done', list, playlistId: id, added: col.songs.length, repeats: [], missing: [] });
+  };
+
   const openPlaylist = () => step.s === 'done' && push({ type: 'collection', source: 'local', kind: 'playlist', id: step.playlistId, title: step.list.name });
 
   return (
@@ -101,7 +136,7 @@ export function ImportScreen() {
               value={link}
               onChangeText={setLink}
               editable={!busy}
-              placeholder="https://open.spotify.com/playlist/…"
+              placeholder="https://…"
               placeholderTextColor={textSecondary}
               autoCapitalize="none"
               autoCorrect={false}
@@ -142,7 +177,7 @@ export function ImportScreen() {
         {step.s === 'done' && (
           <>
             <Group label={t('import.result')} color={GROUP_COLORS.sky}>
-              <Row first title={step.list.name} hint={t('import.summary', { added: step.added, total: step.list.tracks.length })} onPress={openPlaylist} right={<Chevron />} />
+              <Row first title={step.list.name} hint={t('import.summary', { added: step.added, total: step.list.tracks.length || step.added })} onPress={openPlaylist} right={<Chevron />} />
               <Row title={t('import.new', { n: step.added - step.repeats.length })} />
               <Row title={t('import.repeats', { n: step.repeats.length })} />
               <Row title={t('import.notFound', { n: step.missing.length })} />
@@ -151,7 +186,7 @@ export function ImportScreen() {
                   title={step.list.cut.waitSec ? t('import.cutWait', { got: step.list.cut.at, h: Math.max(1, Math.round(step.list.cut.waitSec / 3600)) }) : t('import.cut', { got: step.list.cut.at })}
                 />
               ) : (
-                step.list.total > step.list.tracks.length && <Row title={t('import.partial', { got: step.list.tracks.length, total: step.list.total })} />
+                step.list.tracks.length > 0 && step.list.total > step.list.tracks.length && <Row title={t('import.partial', { got: step.list.tracks.length, total: step.list.total })} />
               )}
             </Group>
             {step.repeats.length > 0 && (
