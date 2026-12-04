@@ -17,6 +17,7 @@ import * as Haptics from 'expo-haptics';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_ACCENTS } from '../theme/pop';
+import { SmartImage } from './Cover';
 import { GlassFill, glassShadow, popShadowOffset, pressLook, squareRadius } from './Glass';
 
 export const EASE = Easing.bezier(0.23, 1, 0.32, 1);
@@ -212,6 +213,40 @@ export function Avatar({ name, uri, size = 34, host, color, style }: { name: str
         <View style={[styles.star, { borderColor: pop ? popMode.ink : 'rgba(255,255,255,0.6)' }]}>
           <Text style={{ fontSize: 9, lineHeight: 11 }}>★</Text>
         </View>
+      )}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Cover art in a rounded square: remote image (YouTube thumbnails go through SmartImage), a file on this phone, or an icon
+export function CoverBox({ uri, size = 42, icon = 'musical-notes', color }: { uri?: string; size?: number; icon?: React.ComponentProps<typeof Ionicons>['name']; color?: string }) {
+  const { theme } = useTheme();
+  const pop = popMode.on;
+  const R = Math.max(8, Math.round(size * 0.24));
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: R,
+        borderCurve: 'circular',
+        overflow: 'hidden',
+        backgroundColor: color ?? 'rgba(127,127,127,0.3)',
+        borderWidth: pop ? 2 : 0,
+        borderColor: popMode.ink,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {uri ? (
+        uri.startsWith('http') ? (
+          <SmartImage url={uri} size={size * 2} style={StyleSheet.absoluteFill} />
+        ) : (
+          <Image source={{ uri }} style={StyleSheet.absoluteFill} />
+        )
+      ) : (
+        <Ionicons name={icon} size={size * 0.45} color={theme.colors.textSecondary} />
       )}
     </View>
   );

@@ -60,6 +60,7 @@ import { DockSettingsScreen } from './src/screens/DockSettingsScreen';
 import { AppIconScreen } from './src/screens/AppIconScreen';
 import { AdminDeviceScreen, AdminScreen } from './src/screens/AdminScreen';
 import { SupportScreen } from './src/screens/SupportScreen';
+import { RoomScreen } from './src/screens/RoomScreen';
 import { ImportScreen } from './src/screens/ImportScreen';
 import { loadFonts } from './src/theme/fonts';
 import { installDeviceReport } from './src/data/deviceReport';
@@ -416,6 +417,8 @@ function Root() {
                   <AppIconScreen />
                 ) : pg.type === 'support' ? (
                   <SupportScreen />
+                ) : pg.type === 'room' ? (
+                  <RoomScreen id={pg.id} />
                 ) : pg.type === 'import' ? (
                   <ImportScreen />
                 ) : pg.type === 'admin' ? (

@@ -1,0 +1,348 @@
+// Music room page (04/12): now-playing card with LIVE badge, listeners, chat, reactions and the host's queue.
+// Host only controls the music. Chat / Queue / People are floating popups (RoomPopups).
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import Animated, { FadeIn, FadeInDown, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { useTheme } from '../theme/ThemeProvider';
+import { useT } from '../i18n';
+import { useNav } from '../nav/Nav';
+import { useAnimatedBack } from '../nav/SwipeBack';
+import { useContentInsets } from '../components/FloatingDock';
+import { useActionSheet } from '../components/ActionSheet';
+import { popMode, POP_ACCENTS } from '../theme/pop';
+import { currentAccount } from '../data/auth';
+import { endLive, hostControl, leaveRoom, onReaction, sendReaction, useRoom } from '../data/rooms';
+import { Avatar, CoverBox, PopButton, PopCard, RollingNumber, alpha } from '../components/PopKit';
+import { ChatPopup, PeoplePopup, QueuePopup } from '../components/RoomPopups';
+import { squareRadius } from '../components/Glass';
+
+const REACTIONS = ['🔥', '❤️', '😂', '👏', '💜'];
+const MAX_AVATARS = 5;
+const MAX_QUEUE = 4;
+
+const fmtTime = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+// One emoji floating up and away, then removed by the parent
+function FloatingEmoji({ emoji, x, onDone }: { emoji: string; x: number; onDone: () => void }) {
+  const reduced = useReducedMotion();
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.set(withTiming(1, { duration: reduced ? 500 : 1700, easing: Easing.out(Easing.quad) }));
+    const id = setTimeout(onDone, reduced ? 520 : 1750);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const style = useAnimatedStyle(() => {
+    const v = p.get();
+    return {
+      opacity: v < 0.7 ? 1 : 1 - (v - 0.7) / 0.3,
+      transform: [{ translateY: reduced ? 0 : -v * 210 }, { translateX: reduced ? 0 : Math.sin(v * 7 + x) * 14 }, { scale: reduced ? 1 : 0.7 + 0.5 * Math.min(1, v * 4) }],
+    };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', bottom: 0, left: x }, style]}>
+      <Text style={{ fontSize: 30 }}>{emoji}</Text>
+    </Animated.View>
+  );
+}
+
+// Pulsing red dot of the LIVE badge
+function LiveDot() {
+  const reduced = useReducedMotion();
+  const v = useSharedValue(1);
+  useEffect(() => {
+    if (reduced) return;
+    let on = true;
+    const loop = () => {
+      if (!on) return;
+      v.set(withTiming(0.25, { duration: 700 }));
+      setTimeout(() => on && v.set(withTiming(1, { duration: 700 })), 700);
+    };
+    loop();
+    const id = setInterval(loop, 1400);
+    return () => {
+      on = false;
+      clearInterval(id);
+    };
+  }, [reduced, v]);
+  const style = useAnimatedStyle(() => ({ opacity: v.get() }));
+  return <Animated.View style={[{ width: 9, height: 9, borderRadius: 3, backgroundColor: '#E5484D' }, style]} />;
+}
+
+export function RoomScreen({ id }: { id: string }) {
+  const { theme } = useTheme();
+  const t = useT();
+  const { push, pop: popPage } = useNav();
+  const goBack = useAnimatedBack() ?? popPage;
+  const sheet = useActionSheet();
+  const insets = useContentInsets();
+  const reduced = useReducedMotion();
+  const { width, height } = useWindowDimensions();
+  const landscape = width > height;
+  const pop = popMode.on;
+  const { text, textSecondary } = theme.colors;
+  const { room, members, messages, status } = useRoom(id);
+  const myId = currentAccount()?.id ?? 'me';
+  const isHost = !!room && room.hostId === myId;
+
+  const [popup, setPopup] = useState<null | 'chat' | 'queue' | 'people'>(null);
+  const [seen, setSeen] = useState(0); // number of chat messages already read
+  const [floats, setFloats] = useState<{ k: number; emoji: string; x: number }[]>([]);
+  const floatKey = useRef(0);
+  const [now, setNow] = useState(Date.now());
+
+  // leave the room when this page closes
+  useEffect(() => () => leaveRoom(id), [id]);
+
+  // progress bar tick
+  useEffect(() => {
+    const tm = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(tm);
+  }, []);
+
+  // emojis from everyone (including me) float up
+  useEffect(
+    () =>
+      onReaction(id, (emoji) => {
+        const k = ++floatKey.current;
+        setFloats((f) => [...f.slice(-14), { k, emoji, x: 10 + Math.random() * Math.max(60, width - 120) }]);
+      }),
+    [id, width],
+  );
+
+  const textCount = messages.filter((m) => m.kind === 'text').length;
+  useEffect(() => {
+    if (popup === 'chat') setSeen(textCount);
+  }, [popup, textCount]);
+  const unread = Math.max(0, textCount - seen);
+
+  const askEnd = useCallback(() => {
+    if (!isHost || !room?.live) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    sheet.openActions(
+      { title: t('room.endLive'), subtitle: t('room.endLiveSub') },
+      [{ label: t('room.endLive'), icon: 'stop-circle', destructive: true, run: () => endLive(id) }],
+    );
+  }, [isHost, room?.live, sheet, t, id]);
+
+  const control = (a: 'play' | 'pause' | 'next' | 'prev') => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    hostControl(id, a);
+  };
+
+  const back = (
+    <PopButton square height={42} onPress={goBack} accessibilityLabel={t('room.back')} icon={<Ionicons name="chevron-back" size={22} color={text} />} />
+  );
+
+  if (!room) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
+        <Text style={{ color: text, fontSize: 18, fontWeight: '900' }}>{t('room.loadFailed')}</Text>
+        <PopButton height={46} label={t('room.back')} onPress={goBack} />
+      </View>
+    );
+  }
+
+  const ended = status === 'ended';
+  const np = room.nowPlaying;
+  const pos = np ? np.positionMs + (np.paused ? 0 : now - np.at) : 0;
+  const dur = np ? np.track.duration * 1000 : 0;
+  const frac = dur ? Math.min(1, pos / dur) : 0;
+  const shown = members.slice(0, MAX_AVATARS);
+  const extra = Math.max(0, members.length - MAX_AVATARS);
+  const queue = room.playlists.slice(0, MAX_QUEUE);
+  const more = room.playlists.length - queue.length;
+  const R = squareRadius(120);
+
+  const nowCard = (
+    <Animated.View entering={reduced ? FadeIn.duration(120) : FadeInDown.duration(260)} style={{ flex: landscape ? 1 : undefined }}>
+      <PopCard radius={26} solid={0.6} innerStyle={{ padding: 14, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <PopButton
+            height={34}
+            fill={ended ? undefined : '#FFFFFF'}
+            disabled={!isHost || ended}
+            onPress={askEnd}
+            accessibilityLabel={t('room.live')}
+            icon={ended ? <Ionicons name="stop-circle" size={16} color={textSecondary} /> : <LiveDot />}
+            label={ended ? t('room.ended') : t('room.live')}
+          />
+          <Text numberOfLines={1} style={{ flex: 1, color: textSecondary, fontSize: 12.5, fontWeight: '800', textAlign: 'right' }}>
+            #{room.code} · {room.privacy === 'public' ? t('room.public') : t('room.private')}
+          </Text>
+        </View>
+
+        <View style={{ alignItems: 'center' }}>
+          <View style={{ width: '62%', maxWidth: 260, aspectRatio: 1 }}>
+            <CoverBox uri={np?.track.thumb} size={Math.min(260, Math.round(width * 0.62))} color={np?.track.color} icon="musical-notes" />
+          </View>
+        </View>
+
+        <View style={{ gap: 3 }}>
+          <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '900', textAlign: 'center' }}>
+            {np?.track.title ?? room.name}
+          </Text>
+          <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>
+            {np?.track.artist ?? room.hostName}
+          </Text>
+        </View>
+
+        <View>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: pop ? alpha(popMode.ink, 0.15) : 'rgba(127,127,127,0.25)', overflow: 'hidden', borderWidth: pop ? 1.5 : 0, borderColor: popMode.ink }}>
+            <View style={{ width: `${frac * 100}%`, height: '100%', backgroundColor: pop ? POP_ACCENTS.lime : theme.colors.accent }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+            <Text style={{ color: textSecondary, fontSize: 11.5, fontWeight: '700' }}>{fmtTime(pos)}</Text>
+            <Text style={{ color: textSecondary, fontSize: 11.5, fontWeight: '700' }}>{fmtTime(dur)}</Text>
+          </View>
+        </View>
+
+        {isHost ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14 }}>
+            <PopButton square height={48} disabled={ended} onPress={() => control('prev')} accessibilityLabel="prev" icon={<Ionicons name="play-skip-back" size={20} color={text} />} />
+            <PopButton
+              square
+              height={58}
+              fill={POP_ACCENTS.lime}
+              disabled={ended}
+              onPress={() => control(np?.paused ? 'play' : 'pause')}
+              accessibilityLabel={np?.paused ? 'play' : 'pause'}
+              icon={<Ionicons name={np?.paused ? 'play' : 'pause'} size={26} color={pop ? '#111111' : text} />}
+            />
+            <PopButton square height={48} disabled={ended} onPress={() => control('next')} accessibilityLabel="next" icon={<Ionicons name="play-skip-forward" size={20} color={text} />} />
+          </View>
+        ) : (
+          <Text style={{ color: textSecondary, fontSize: 12.5, fontWeight: '700', textAlign: 'center' }}>{t('room.hostOnly')}</Text>
+        )}
+      </PopCard>
+    </Animated.View>
+  );
+
+  const side = (
+    <View style={{ flex: landscape ? 1 : undefined, gap: 12 }}>
+      <Animated.View entering={reduced ? FadeIn.duration(120) : FadeInDown.delay(60).duration(260)}>
+        <PopCard radius={22} solid={0.55} innerStyle={{ padding: 12, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PopButton
+              height={52}
+              style={{ flex: 1, justifyContent: 'flex-start' }}
+              onPress={() => setPopup('people')}
+              accessibilityLabel={t('room.listening')}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {shown.map((m, i) => (
+                  <Avatar key={m.userId} name={m.name} uri={m.avatar} size={30} host={m.isHost} style={{ marginLeft: i ? -8 : 0 }} />
+                ))}
+                {extra > 0 && (
+                  <View style={{ marginLeft: -8, height: 30, minWidth: 30, paddingHorizontal: 5, borderRadius: squareRadius(30), alignItems: 'center', justifyContent: 'center', backgroundColor: POP_ACCENTS.yellow, borderWidth: pop ? 2 : 0, borderColor: popMode.ink }}>
+                    <Text style={{ fontSize: 11, fontWeight: '900', color: '#111111' }}>+{extra}</Text>
+                  </View>
+                )}
+              </View>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
+                <Ionicons name="headset" size={16} color={textSecondary} />
+                <RollingNumber value={room.listenerCount} size={18} color={text} />
+              </View>
+            </PopButton>
+            <PopButton
+              height={52}
+              fill={POP_ACCENTS.sky}
+              icon={<Ionicons name="chatbubble-ellipses" size={20} color={pop ? '#111111' : text} />}
+              label={t('room.chat')}
+              badge={unread}
+              onPress={() => setPopup('chat')}
+            />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {REACTIONS.map((e) => (
+              <PopButton
+                key={e}
+                square
+                height={46}
+                disabled={ended}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  sendReaction(id, e);
+                }}
+                accessibilityLabel={e}
+              >
+                <Text style={{ fontSize: 22 }}>{e}</Text>
+              </PopButton>
+            ))}
+          </View>
+        </PopCard>
+      </Animated.View>
+
+      <Animated.View entering={reduced ? FadeIn.duration(120) : FadeInDown.delay(120).duration(260)}>
+        <PopCard radius={22} solid={0.55} innerStyle={{ padding: 12, gap: 9 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ color: text, fontSize: 15, fontWeight: '900' }}>{t('room.queue')}</Text>
+            <Text style={{ color: textSecondary, fontSize: 12.5, fontWeight: '800' }}>{t('room.nPlaylists', { n: room.playlists.length })}</Text>
+          </View>
+          {queue.map((p) => (
+            <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <CoverBox uri={p.thumb} size={38} icon={p.id === 'liked' ? 'heart' : 'musical-notes'} />
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} style={{ color: text, fontSize: 14, fontWeight: '800' }}>
+                  {p.title}
+                </Text>
+                <Text style={{ color: textSecondary, fontSize: 12, fontWeight: '600' }}>{t('room.songs', { n: p.count })}</Text>
+              </View>
+              {np?.playlistId === p.id && <Ionicons name="volume-high" size={16} color={textSecondary} />}
+            </View>
+          ))}
+          {more > 0 && <PopButton height={38} label={t('room.more', { n: more })} onPress={() => setPopup('queue')} />}
+          {more <= 0 && room.playlists.length > 0 && <PopButton height={38} label={t('room.queueTitle', { n: room.playlists.length })} onPress={() => setPopup('queue')} />}
+        </PopCard>
+      </Animated.View>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, paddingLeft: 16 + (insets.left ?? 0), paddingRight: 16 + (insets.right ?? 0), gap: 12 }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {back}
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ color: text, fontSize: 22, fontWeight: '900' }}>
+              {room.name}
+            </Text>
+            <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 12.5, fontWeight: '700' }}>
+              {room.hostName}
+            </Text>
+          </View>
+        </View>
+        {landscape ? (
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+            {nowCard}
+            {side}
+          </View>
+        ) : (
+          <>
+            {nowCard}
+            {side}
+          </>
+        )}
+      </ScrollView>
+
+      {/* reactions float over everything */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 90, height: 240 }}>
+        {floats.map((f) => (
+          <FloatingEmoji key={f.k} emoji={f.emoji} x={f.x} onDone={() => setFloats((l) => l.filter((x) => x.k !== f.k))} />
+        ))}
+      </View>
+
+      {popup === 'chat' && <ChatPopup roomId={id} members={members} messages={messages} onClose={() => setPopup(null)} />}
+      {popup === 'queue' && <QueuePopup room={room} onClose={() => setPopup(null)} />}
+      {popup === 'people' && <PeoplePopup members={members} myId={myId} onOpenUser={(uid) => push({ type: 'user', id: uid })} onClose={() => setPopup(null)} />}
+    </View>
+  );
+}
