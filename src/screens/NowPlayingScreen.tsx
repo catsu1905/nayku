@@ -1,5 +1,6 @@
 import { useRenderProbe } from '../components/JankMonitor';
 import React, { useCallback, useMemo, useEffect, useRef, useState } from 'react';
+import { squareRadius } from '../components/Glass';
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -70,7 +71,7 @@ function onColor(hex: string) {
 const popSkip = (k: number) => ({
   height: 54 * k,
   width: 54 * k,
-  borderRadius: 16,
+  borderRadius: squareRadius(54 * k), // Theme Studio → Button shape
   borderCurve: 'continuous' as const,
   backgroundColor: '#FFFFFF',
   borderWidth: 2.5,
@@ -80,7 +81,7 @@ const popSkip = (k: number) => ({
 const popPlay = (k: number) => ({
   width: 74 * k,
   height: 74 * k,
-  borderRadius: 22,
+  borderRadius: squareRadius(74 * k),
   borderCurve: 'continuous' as const,
   backgroundColor: POP_DARK ? '#F4F4F0' : '#111111',
   boxShadow: `5px 5px 0px ${POP_DARK ? '#000000' : 'rgba(0,0,0,0.3)'}`,
@@ -90,7 +91,7 @@ const popToggle = (on: boolean) => ({
   width: 44,
   height: 44,
   backgroundColor: on ? '#D4F25A' : '#FFFFFF',
-  borderRadius: 12,
+  borderRadius: squareRadius(44),
   borderWidth: 2.5,
   borderColor: '#111111',
   boxShadow: '3px 3px 0px #111111',

@@ -518,14 +518,14 @@ export function LibraryScreen() {
   // ================= Pop profile header (27/11) =================
   // Pop is flat, so the cover doesn't fade into the page: it sits in an outlined card with a hard shadow,
   // the avatar overlaps its bottom-left corner, and the name is set in the title font on the page colour
-  const popBtn = [styles.popBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: Math.min(popMode.line, 2.5) }, solidShadow(0.6)];
+  const popBtn = [styles.popBtn, { borderRadius: squareRadius(36), backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: Math.min(popMode.line, 2.5) }, solidShadow(0.6)];
   const popHero = (
     <View style={{ paddingTop: pad.top + 10, paddingHorizontal: H_PAD }}>
       <View style={[styles.popCover, solidShadow(1), { backgroundColor: profile.wallColor, borderColor: theme.colors.border, borderWidth: popMode.line }]}>
         <View style={[StyleSheet.absoluteFill, { borderRadius: 18, overflow: 'hidden' }]}>
           {!!profile.cover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
         </View>
-        <Tap kind="button" radius={10} shadow="self" onPress={() => editImage('cover')} hitSlop={8} style={[popBtn, { position: 'absolute', top: 10, right: 10 }]}>
+        <Tap kind="button" radius={squareRadius(36)} shadow="self" onPress={() => editImage('cover')} hitSlop={8} style={[popBtn, { position: 'absolute', top: 10, right: 10 }]}>
           <Ionicons name="camera-outline" size={18} color={theme.colors.text} />
         </Tap>
       </View>
@@ -548,7 +548,7 @@ export function LibraryScreen() {
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 }}>
           <View style={{ flex: 1 }} />
           <FollowerStack size={30} ring={theme.colors.border} textColor="#FFFFFF" />
-          <Tap kind="button" radius={10} shadow="self" onPress={() => setEditOpen(true)} hitSlop={8} style={popBtn}>
+          <Tap kind="button" radius={squareRadius(36)} shadow="self" onPress={() => setEditOpen(true)} hitSlop={8} style={popBtn}>
             <Ionicons name="pencil-outline" size={18} color={theme.colors.text} />
           </Tap>
         </View>
@@ -764,7 +764,7 @@ export function LibraryScreen() {
 
 const styles = StyleSheet.create({
   popCover: { height: 180, borderRadius: 18, borderCurve: 'continuous' },
-  popBtn: { width: 36, height: 36, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  popBtn: { width: 36, height: 36, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 112, height: 112, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarEdit: {
     position: 'absolute', right: 6, bottom: 6, width: 26, height: 26,

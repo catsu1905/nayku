@@ -102,7 +102,9 @@ export const SQUIRCLE = { borderCurve: 'continuous' as const };
 // Liquid Glass thật của iOS tự vẽ ánh sáng viền và không tắt được, nên khi tắt thì dùng kính tự vẽ (vẫn mờ, vẫn trong)
 // material / liquid: overrides used by the Glass Lab debug screen (compare each material, real Liquid Glass vs self-drawn)
 // smaller things (chips, small buttons) get a slightly shorter shadow
-export const popShadowOffset = (radius: number) => Math.max(3, Math.round(popMode.offset * (radius <= 20 ? 0.75 : 1)));
+// Button shape "round" doubles an icon button's radius (size·0.3 → size·0.5), so the small-thing cut-off moves with it:
+// a button up to 66pt stays "small" in both shapes (66·0.3 ≈ 20, 66·0.5 = 33) and its Pop shadow keeps the same length
+export const popShadowOffset = (radius: number) => Math.max(3, Math.round(popMode.offset * (radius <= (shapeMode.round ? 33 : 20) ? 0.75 : 1)));
 
 // Square buttons app-wide (Tyson 04/12): icon buttons are rounded squares, not circles. Corner radius for a button of this size
 // Theme Studio → Button shape: 'round' makes the same buttons fully round (shapeMode lives in theme/pop.ts, set by ThemeProvider next to setPopMode)

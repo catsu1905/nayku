@@ -531,10 +531,10 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const renderRow = useCallback(
     ({ item, index }: { item: Row; index: number }) => (
       <Stagger i={index}>
-        <SongRow item={item} playing={item.id === track.id} isLiked={liked.has(item.id)} dl={downloadState(item.id)} dlProgress={downloadProgress(item.id)} showThumb={!isAlbum} handlers={handlers} colors={theme.colors} />
+        <SongRow item={item} playing={item.id === track.id} isLiked={liked.has(item.id)} dl={downloadState(item.id)} dlProgress={downloadProgress(item.id)} showThumb={!isAlbum} handlers={handlers} colors={theme.colors} shape={theme.buttonShape} />
       </Stagger>
     ),
-    [track.id, liked, isAlbum, theme.colors, dlVer] // eslint-disable-line react-hooks/exhaustive-deps
+    [track.id, liked, isAlbum, theme.colors, theme.buttonShape, dlVer] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // ================= Màn hình ngang =================
@@ -626,7 +626,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             windowed
             renderItem={(it) => (
               <View style={popMode.on ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border }}>
-                <SongRow item={it.row} playing={it.row.id === track.id} isLiked={liked.has(it.row.id)} dl={downloadState(it.row.id)} dlProgress={downloadProgress(it.row.id)} showThumb handlers={handlers} colors={theme.colors} longPressMenu={false} />
+                <SongRow item={it.row} playing={it.row.id === track.id} isLiked={liked.has(it.row.id)} dl={downloadState(it.row.id)} dlProgress={downloadProgress(it.row.id)} showThumb handlers={handlers} colors={theme.colors} shape={theme.buttonShape} longPressMenu={false} />
               </View>
             )}
             onReorder={(ids) => (local ? reorderPlaylist(page.id, ids.map((id) => posOf.get(id)!)) : reorderLiked(ids.map((id) => trackOf.get(id)!)))}
@@ -683,6 +683,7 @@ function DownloadMark({ state, progress, track }: { state: DownloadState; progre
 const SongRow = React.memo(function SongRow({
   item, playing, isLiked, showHeart = true, dl = 'none', dlProgress = 0, showThumb, handlers, colors, longPressMenu = true,
 }: {
+  shape?: string; // Theme Studio → Button shape: only here so the memoised row redraws its Pop side boxes when it changes
   item: Row; playing: boolean; isLiked: boolean; showHeart?: boolean; dl?: DownloadState; dlProgress?: number; showThumb: boolean; handlers: Handlers;
   colors: { text: string; textSecondary: string; accent: string; accentText: string; onAccent?: string; surface: string; border?: string }; longPressMenu?: boolean;
 }) {
@@ -711,7 +712,7 @@ const SongRow = React.memo(function SongRow({
     // as the row. Each has its own hard shadow; a pressed box drops onto its shadow
     const o = popMode.offset ? Math.max(3, Math.round(popMode.offset * 0.75)) : 0;
     // every block sinks onto its own shadow through Tap (UI thread, same spring as the rest of the app)
-    const side = [styles.popSide, { borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, backgroundColor: popMode.fill }];
+    const side = [styles.popSide, { borderRadius: squareRadius(46), borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, backgroundColor: popMode.fill }];
     return (
       <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8, marginVertical: 4, marginRight: o }}>
         <Tap kind="card" shadow="self" popOffset={o} onPress={() => handlers.current.play(item)} onLongPress={longPressMenu ? () => handlers.current.menu(item) : undefined} style={[styles.row, popRow(playing, colors.accent), { flex: 1, marginVertical: 0 }]}>
@@ -761,6 +762,6 @@ const styles = StyleSheet.create({
   thumb: { width: 48, height: 48, borderRadius: 4 },
   more: { width: 32, alignItems: 'flex-end' },
   heart: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
-  popSide: { width: 46, borderRadius: 14, borderCurve: 'circular', alignItems: 'center', justifyContent: 'center' },
+  popSide: { width: 46, borderCurve: 'circular', alignItems: 'center', justifyContent: 'center' },
   dlDot: { width: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
 });

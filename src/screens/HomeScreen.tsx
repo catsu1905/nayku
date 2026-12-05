@@ -725,7 +725,7 @@ function Trending() {
             {popMode.on ? (
               // Pop: three separate boxes in a row — rank, song, menu (Tyson 27/11). Playing song = accent song box
               <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8, marginVertical: 4 }}>
-                <View style={[styles.popBox, popInner(), { width: 44 }, i < 3 && { backgroundColor: accent }]}>
+                <View style={[styles.popBox, popInner(), { width: 44, borderRadius: squareRadius(44) }, i < 3 && { backgroundColor: accent }]}>
                   <Text style={{ color: i < 3 ? theme.colors.onAccent : text, fontSize: 17, fontWeight: '900' }}>{i + 1}</Text>
                 </View>
                 <Tap
@@ -742,7 +742,7 @@ function Trending() {
                     <Text numberOfLines={1} style={{ color: s.id === track.id ? theme.colors.onAccent : textSecondary, fontSize: 13 }}>{s.artist}</Text>
                   </View>
                 </Tap>
-                <Tap kind="button" radius={14} onPress={() => songMenu(s)} hitSlop={6} style={[styles.popBox, popInner(), { width: 44 }]}>
+                <Tap kind="button" radius={squareRadius(44)} onPress={() => songMenu(s)} hitSlop={6} style={[styles.popBox, popInner(), { width: 44, borderRadius: squareRadius(44) }]}>
                   <Ionicons name="ellipsis-horizontal" size={20} color={text} />
                 </Tap>
               </View>
@@ -1162,7 +1162,7 @@ const styles = StyleSheet.create({
   trendBlock: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 10, paddingVertical: 8, borderRadius: 16 },
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
   rankThumb: { width: 46, height: 46, borderRadius: 4 },
-  popBox: { borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  popBox: { alignItems: 'center', justifyContent: 'center' },
 });
 
 // Portrait Home list: the header (greeting + tab buttons) on top, then For You / Rooms (`body`), or Community's posts as

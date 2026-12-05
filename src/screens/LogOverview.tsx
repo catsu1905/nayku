@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { squareRadius } from '../components/Glass';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -71,7 +72,7 @@ export function LogDayList({ days, label, onOpen, onSend }: Props) {
             <Text style={{ color: text, fontWeight: '700', fontSize: 16 }}>{label(m.day)}</Text>
             <Badges m={m} />
           </View>
-          <Tap kind="button" radius={14} onPress={() => onSend(m)} hitSlop={6} style={[styles.sendBtn, { borderColor: border }]} accessibilityLabel={t('log.share')}>
+          <Tap kind="button" radius={squareRadius(44)} onPress={() => onSend(m)} hitSlop={6} style={[styles.sendBtn, { borderRadius: squareRadius(44), borderColor: border }]} accessibilityLabel={t('log.share')}>
             <Ionicons name="share-outline" size={20} color={text} />
           </Tap>
           <Ionicons name="chevron-forward" size={18} color={textSecondary} />
@@ -157,7 +158,7 @@ export function LogCalendar({ days, label, onOpen, onSend }: Props) {
             {pickedMeta ? <Badges m={pickedMeta} /> : <Text style={{ color: textSecondary, marginTop: 6 }}>{t('log.noLogDay')}</Text>}
           </View>
           {pickedMeta && (
-            <Tap kind="button" radius={14} onPress={() => onSend(pickedMeta)} hitSlop={6} style={[styles.sendBtn, { borderColor: border }]} accessibilityLabel={t('log.share')}>
+            <Tap kind="button" radius={squareRadius(44)} onPress={() => onSend(pickedMeta)} hitSlop={6} style={[styles.sendBtn, { borderRadius: squareRadius(44), borderColor: border }]} accessibilityLabel={t('log.share')}>
               <Ionicons name="share-outline" size={20} color={text} />
             </Tap>
           )}
@@ -187,7 +188,7 @@ const styles = StyleSheet.create({
   seg: { width: 44, height: 34, alignItems: 'center', justifyContent: 'center' },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1, backgroundColor: 'rgba(229,72,77,0.12)' },
-  sendBtn: { width: 44, height: 44, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  sendBtn: { width: 44, height: 44, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   badge: { fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   calBox: { padding: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth },
   navBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
