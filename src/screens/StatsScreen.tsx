@@ -31,6 +31,7 @@ function rangeSpec(r: Range) {
 const fmtNum = (n: number, lang: string) => Math.round(n).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US');
 
 export function StatsScreen() {
+  const CIRCLE_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
   const { theme } = useTheme();
   const { text, textSecondary, accent, accentText, onAccent } = theme.colors;
   const light = theme.colors.glassTint !== 'dark';
@@ -82,7 +83,7 @@ export function StatsScreen() {
         }}
       >
         <View style={styles.topBar}>
-          <Tap kind="button" radius={CIRCLE_R} shadow="fill" onPress={goBack} hitSlop={10} style={styles.circle}>
+          <Tap kind="button" radius={CIRCLE_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.circle, { borderRadius: CIRCLE_R }]}>
             {(p) => (
               <>
                 <GlassFill radius={CIRCLE_R} solid={0.35} slab press={p} />
@@ -240,11 +241,10 @@ export function StatsScreen() {
 }
 
 const R = 22;
-const CIRCLE_R = squareRadius(38);
 
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  circle: { width: 38, height: 38, borderRadius: CIRCLE_R, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 20, fontWeight: '800' },
   ranges: { flexDirection: 'row', gap: 8, marginTop: 18, marginBottom: 6 },
   range: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, ...SQUIRCLE },

@@ -8,7 +8,7 @@ import { defaultTheme } from './defaultTheme';
 import { AmbientPresetId, PRESETS, ThemePresetId } from './presets';
 import { CoverTint, useCoverTint } from './coverTint';
 import { smokePalette, SMOKE_TONES, type SmokeTone } from './smokeTones';
-import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_ORDER, POP_THEMES, popSystemTheme, setPopMode, type PopSettings } from './pop';
+import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_ORDER, POP_THEMES, popSystemTheme, setPopMode, shapeMode, type PopSettings } from './pop';
 import { log as appLog } from '../data/applog';
 import { Edge, HomeSection, LibraryLayout, MiniAnchor, Position, TabId, Theme, TrendingRange } from './types';
 import { deviceCountry, deviceTrendingRegion } from './deviceRegion';
@@ -135,6 +135,7 @@ function sanitize(t: Theme): Theme {
       material: ['matte', 'smoke'].includes(t.glass.material as string) ? 'frost' : ['clear', 'frost', 'neon'].includes(t.glass.material as string) ? t.glass.material : d.glass.material,
       neon: typeof t.glass.neon === 'string' && /^(#[0-9a-fA-F]{6})?$/.test(t.glass.neon) ? t.glass.neon : '',
     },
+    buttonShape: t.buttonShape === 'round' ? 'round' : 'square',
     effects: {
       ...t.effects,
       meteorLevel: clampN(t.effects.meteorLevel ?? 1, 0, 3, 1),
@@ -197,6 +198,7 @@ interface ThemeContextValue {
   setBackground: (patch: Partial<Theme['background']>) => void;
   setGlassBlur: (blur: number) => void;
   setGlassMaterial: (m: 'clear' | 'frost' | 'neon') => void;
+  setButtonShape: (s: 'square' | 'round') => void;
   setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
   setPop: (patch: Partial<PopSettings>) => void; // Pop theme / look options
@@ -306,6 +308,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setThemeState((t) => ({ ...t, miniPlayer: { ...t.miniPlayer, ...patch } }));
 
     setPopMode(theme.style === 'pop', theme.colors, theme.pop);
+    shapeMode.round = theme.buttonShape === 'round';
     return {
       theme: orient(withCover(theme, coverTint), landscape),
       landscape,
@@ -336,6 +339,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setBackground: (patch) => setThemeState((t) => derive({ ...t, background: { ...t.background, ...patch } })),
       setGlassBlur: (blur) => setThemeState((t) => ({ ...t, glass: { ...t.glass, blur: Math.max(0, Math.min(100, blur)) } })),
       setGlassMaterial: (material) => setThemeState((t) => ({ ...t, glass: { ...t.glass, material } })),
+      setButtonShape: (buttonShape) => setThemeState((t) => ({ ...t, buttonShape })),
       setGlassNeon: (neon) => setThemeState((t) => ({ ...t, glass: { ...t.glass, neon } })),
       setPop: (patch) => {
         appLog('ui', `pop → ${JSON.stringify(patch)}`);

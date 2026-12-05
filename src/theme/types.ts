@@ -45,6 +45,7 @@ export interface Theme {
   style: UiStyle; // Theme Studio → Default (glass) / Pop
   pop: PopSettings; // Pop's own theme + look options (glass keeps preset / glass / effects)
   glass: { blur: number; material?: 'clear' | 'frost' | 'neon'; neon?: string }; // độ mờ kính (0..100) + loại kính: Trong / Mờ / Neon; neon: màu đèn ('' = màu nhấn theme)
+  buttonShape: 'square' | 'round'; // Theme Studio → Button shape (Tyson 05/12)
   // Hiệu ứng nền của từng bộ: tuyết rơi (Snow), lá rơi (Green), bong bóng + cá (Ocean), hạt cà phê (Latte)
   // meteorLevel: mật độ sao băng của bộ Mưa sao băng (0 = ít, 1 = vừa, 2 = nhiều, 3 = bão sao băng)
   // smokeTone: dải màu của bộ Khói màu · smokeSpeed: tốc độ khói (0.3 = rất chậm … 2 = nhanh)

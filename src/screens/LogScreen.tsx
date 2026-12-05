@@ -35,6 +35,7 @@ const TAG_COLOR: Record<LogTag, string> = {
 
 // Nhật ký dò lỗi (Cài đặt → Nhật ký): dòng mới nhất ở trên, lọc theo loại, chép / gửi, xoá
 export function LogScreen({ day = null }: { day?: string | null }) {
+  const CIRCLE_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
   const { theme } = useTheme();
   const { text, textSecondary, surface, accent, accentText, onAccent, border } = theme.colors;
   const t = useT();
@@ -109,7 +110,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
   const header = (
     <View>
       <View style={styles.topBar}>
-        <Tap kind="button" radius={CIRCLE_R} onPress={goBack} hitSlop={10} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('common.back')}>
+        <Tap kind="button" radius={CIRCLE_R} onPress={goBack} hitSlop={10} style={[styles.circle, { borderRadius: CIRCLE_R, backgroundColor: surface }]} accessibilityLabel={t('common.back')}>
           <Ionicons name="chevron-back" size={24} color={text} />
         </Tap>
         <View style={{ flex: 1, marginHorizontal: 12 }}>
@@ -123,13 +124,13 @@ export function LogScreen({ day = null }: { day?: string | null }) {
           )}
         </View>
         {day ? (
-          <Tap kind="button" radius={CIRCLE_R} onPress={share} hitSlop={8} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('log.share')}>
+          <Tap kind="button" radius={CIRCLE_R} onPress={share} hitSlop={8} style={[styles.circle, { borderRadius: CIRCLE_R, backgroundColor: surface }]} accessibilityLabel={t('log.share')}>
             <Ionicons name="share-outline" size={20} color={text} />
           </Tap>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <ViewToggle value={view} onChange={setView} />
-            <Tap kind="button" radius={CIRCLE_R} onPress={clear} hitSlop={8} style={[styles.circle, { backgroundColor: surface }]} accessibilityLabel={t('log.clear')}>
+            <Tap kind="button" radius={CIRCLE_R} onPress={clear} hitSlop={8} style={[styles.circle, { borderRadius: CIRCLE_R, backgroundColor: surface }]} accessibilityLabel={t('log.clear')}>
               <Ionicons name="trash-outline" size={20} color={text} />
             </Tap>
           </View>
@@ -302,11 +303,10 @@ export function LogScreen({ day = null }: { day?: string | null }) {
   );
 }
 
-const CIRCLE_R = squareRadius(38);
 
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  circle: { width: 38, height: 38, borderRadius: CIRCLE_R, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 20, fontWeight: '800' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
   dot: { width: 8, height: 8, borderRadius: 4 },

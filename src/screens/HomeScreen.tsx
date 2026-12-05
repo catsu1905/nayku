@@ -413,6 +413,7 @@ function useOpenContext() {
 // xếp lại, không bị giật về đầu nữa. Chỉ làm mới khi bấm nút ↻ cạnh tiêu đề, hoặc lần mở app sau.
 // Có mục mới chưa hiện thì nút ↻ sáng màu nhấn
 function Recent({ list }: { list?: boolean }) {
+  const EDIT_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
   const { theme } = useTheme();
   const t = useT();
   const dbv = useDbVersion();
@@ -440,7 +441,7 @@ function Recent({ list }: { list?: boolean }) {
       title={t('home.section.recent')}
       right={
         items.length ? (
-          <Tap kind="button" radius={EDIT_R} shadow="fill" onPress={reload} hitSlop={10} style={styles.editBtn}>
+          <Tap kind="button" radius={EDIT_R} shadow="fill" onPress={reload} hitSlop={10} style={[styles.editBtn, { borderRadius: EDIT_R }]}>
             {(p) => (
               <>
                 <GlassFill radius={EDIT_R} solid={0.35} slab press={p} />
@@ -1132,12 +1133,11 @@ const popIn = () => {
     animations: { opacity: withTiming(1, { duration: 160, easing: ease }), transform: [{ scale: withTiming(1, { duration: 160, easing: ease }) }] },
   };
 };
-const EDIT_R = squareRadius(38);
 
 const styles = StyleSheet.create({
   greeting: { flex: 1, fontSize: 26, fontWeight: '800' },
-  donateBtn: { height: 38, paddingHorizontal: 12, borderRadius: EDIT_R, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  editBtn: { width: 38, height: 38, borderRadius: EDIT_R, alignItems: 'center', justifyContent: 'center' },
+  donateBtn: { height: 38, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  editBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   editBox: { borderRadius: 12, padding: 14, marginBottom: 24 },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 },

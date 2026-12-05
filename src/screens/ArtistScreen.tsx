@@ -23,8 +23,6 @@ import { squareRadius } from '../components/Glass';
 import { Tap } from '../components/Tap';
 
 const PAD = 16;
-const BACK_R = squareRadius(38);
-const PLAY_R = squareRadius(56);
 const HERO_H = 340;
 const CARD = 140;
 
@@ -34,6 +32,8 @@ const pageCache = new Map<string, ArtistPage>();
 // Trang nghệ sĩ: ảnh lớn + tên, nút Theo dõi (lưu vào Thư viện), phát / trộn bài,
 // bài hát nổi bật, rồi các kệ Album, Đĩa đơn, Video, Nghệ sĩ tương tự lấy từ YouTube Music
 export function ArtistScreen({ page }: { page: ArtistNavPage }) {
+  const BACK_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
+  const PLAY_R = squareRadius(56);
   const { theme } = useTheme();
   const t = useT();
   const pad = useContentInsets();
@@ -132,11 +132,11 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
             <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} locations={[0, 0.45]} style={StyleSheet.absoluteFill} />
             </FadeBottom>
           </StretchyBg>
-          <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { top: pad.top + 8, left: PAD }]}>
+          <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { borderRadius: BACK_R, top: pad.top + 8, left: PAD }]}>
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </Tap>
           {/* Tuỳ chọn nghệ sĩ: đăng lên hồ sơ, chia sẻ link */}
-          <Tap kind="button" radius={BACK_R} onPress={openMore} hitSlop={10} style={[styles.back, { top: pad.top + 8, right: PAD }]}>
+          <Tap kind="button" radius={BACK_R} onPress={openMore} hitSlop={10} style={[styles.back, { borderRadius: BACK_R, top: pad.top + 8, right: PAD }]}>
             <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
           </Tap>
           <Text numberOfLines={2} style={[styles.name, { color: text }]}>{name}</Text>
@@ -152,7 +152,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
             <Tap kind="button" radius={16} haptic="select" onPress={() => playAll(true)} hitSlop={8} disabled={!songs.length}>
               <Ionicons name="shuffle" size={28} color={shuffle ? accentText : textSecondary} />
             </Tap>
-            <Tap kind="button" radius={PLAY_R} haptic="light" onPress={() => playAll(false)} disabled={!songs.length} style={[styles.play, { backgroundColor: accent, opacity: songs.length ? 1 : 0.4 }]}>
+            <Tap kind="button" radius={PLAY_R} haptic="light" onPress={() => playAll(false)} disabled={!songs.length} style={[styles.play, { borderRadius: PLAY_R, backgroundColor: accent, opacity: songs.length ? 1 : 0.4 }]}>
               <Ionicons name="play" size={28} color={onAccent} style={{ marginLeft: 3 }} />
             </Tap>
           </View>
@@ -216,13 +216,13 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
 
 const styles = StyleSheet.create({
   back: {
-    position: 'absolute', zIndex: 2, width: 38, height: 38, borderRadius: BACK_R,
+    position: 'absolute', zIndex: 2, width: 38, height: 38,
     backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center',
   },
   name: { position: 'absolute', left: PAD, right: PAD, bottom: 12, fontSize: 38, fontWeight: '900' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 22, marginTop: 8, marginBottom: 4 },
   follow: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: 1 },
-  play: { width: 56, height: 56, borderRadius: PLAY_R, alignItems: 'center', justifyContent: 'center' },
+  play: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   section: { fontSize: 20, fontWeight: '800', marginTop: 22, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   thumb: { width: 52, height: 52, borderRadius: 4 },

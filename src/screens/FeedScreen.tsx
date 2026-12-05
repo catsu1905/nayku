@@ -14,6 +14,7 @@ import { Tap } from '../components/Tap';
 // Bảng tin đầy đủ (bấm >> ở mục Bảng tin trên Home): kéo xuống ở đầu trang để làm mới,
 // cuộn tới cuối tự tải thêm bài cũ hơn. Không có thanh cuộn
 export function FeedScreen() {
+  const BACK_R = squareRadius(40); // computed while rendering so Theme Studio → Button shape applies
   const { theme } = useTheme();
   const t = useT();
   const { pop } = useNav();
@@ -34,7 +35,7 @@ export function FeedScreen() {
         contentContainerStyle={{ paddingTop: pad.top + 8, paddingBottom: pad.bottom + pad.endPadding, paddingHorizontal: 16 }}
         ListHeaderComponent={
           <View style={styles.head}>
-            <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { backgroundColor: surface }]}>
+            <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { borderRadius: BACK_R, backgroundColor: surface }]}>
               <Ionicons name="chevron-back" size={22} color={text} />
             </Tap>
             <Text style={{ color: text, fontSize: 28, fontWeight: '800' }}>{t('community.feed')}</Text>
@@ -58,10 +59,9 @@ export function FeedScreen() {
   );
 }
 
-const BACK_R = squareRadius(40);
 
 const styles = StyleSheet.create({
 
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
-  back: { width: 40, height: 40, borderRadius: BACK_R, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 });

@@ -94,6 +94,8 @@ function CoverBox({ item, size, radius }: { item: LibraryEntry; size: number; ra
 }
 
 export function LibraryScreen() {
+  const SMALL_R = squareRadius(34); // computed while rendering so Theme Studio → Button shape applies
+  const PLUS_R = squareRadius(30);
   const df = useDisplayFont();
   const pop = useTheme().theme.style === 'pop';
   const { theme, landscape, setLibraryLayout, setLibraryOrder } = useTheme();
@@ -589,7 +591,7 @@ export function LibraryScreen() {
               </>
             ) : null}
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
-            <Tap kind="button" radius={SMALL_R} onPress={() => editImage('cover')} hitSlop={8} style={[styles.coverBtn, { top: 10, right: 10 }]}>
+            <Tap kind="button" radius={SMALL_R} onPress={() => editImage('cover')} hitSlop={8} style={[styles.coverBtn, { borderRadius: SMALL_R, top: 10, right: 10 }]}>
               <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
             </Tap>
             <Tap kind="button" radius={14} onPress={() => editImage('avatar')} style={[styles.avatar, { width: 84, height: 84, backgroundColor: profile.avatarColor }]}>
@@ -606,7 +608,7 @@ export function LibraryScreen() {
             <View style={styles.followersRow}>
               <FollowerStack size={28} ring="rgba(0,0,0,0.3)" />
               <View style={{ flex: 1 }} />
-              <Tap kind="button" radius={SMALL_R} onPress={() => setEditOpen(true)} hitSlop={8} style={styles.penBtn}>
+              <Tap kind="button" radius={SMALL_R} onPress={() => setEditOpen(true)} hitSlop={8} style={[styles.penBtn, { borderRadius: SMALL_R }]}>
                 <Ionicons name="pencil-outline" size={18} color="#FFFFFF" />
               </Tap>
             </View>
@@ -689,7 +691,7 @@ export function LibraryScreen() {
           radius={SMALL_R}
           onPress={() => editImage('cover')}
           hitSlop={8}
-          style={[styles.coverBtn, { top: pad.top + 10, right: pad.right + H_PAD }]}
+          style={[styles.coverBtn, { borderRadius: SMALL_R, top: pad.top + 10, right: pad.right + H_PAD }]}
         >
           <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
         </Tap>
@@ -704,7 +706,7 @@ export function LibraryScreen() {
               <Ionicons name="person" size={52} color="rgba(255,255,255,0.85)" />
             )}
             {/* Biểu tượng nhỏ cho biết bấm vào để đổi ảnh */}
-            <View style={styles.avatarEdit}>
+            <View style={[styles.avatarEdit, { borderRadius: squareRadius(26) }]}>
               <Ionicons name="camera" size={14} color="#FFFFFF" />
             </View>
           </Tap>
@@ -715,14 +717,14 @@ export function LibraryScreen() {
             </Text>
             <View style={styles.followersRow}>
               {/* + : import a playlist from Spotify */}
-              <Tap kind="button" radius={PLUS_R} onPress={() => push({ type: 'import' })} hitSlop={6} accessibilityLabel={t('import.title')} style={[styles.plusBtn, { borderColor: hero.sub }]}>
+              <Tap kind="button" radius={PLUS_R} onPress={() => push({ type: 'import' })} hitSlop={6} accessibilityLabel={t('import.title')} style={[styles.plusBtn, { borderRadius: PLUS_R, borderColor: hero.sub }]}>
                 <Ionicons name="add" size={18} color={hero.text} />
               </Tap>
               <View style={{ marginLeft: 10 }}>
                 <FollowerStack ring={theme.background.color} />
               </View>
               {/* Nút bút (cùng cỡ với nút đổi ảnh bìa): mở popup sửa tên và hashtag */}
-              <Tap kind="button" radius={SMALL_R} onPress={() => setEditOpen(true)} hitSlop={8} style={[styles.penBtn, { marginLeft: 10 }]}>
+              <Tap kind="button" radius={SMALL_R} onPress={() => setEditOpen(true)} hitSlop={8} style={[styles.penBtn, { borderRadius: SMALL_R, marginLeft: 10 }]}>
                 <Ionicons name="pencil-outline" size={18} color="#FFFFFF" />
               </Tap>
             </View>
@@ -760,30 +762,27 @@ export function LibraryScreen() {
   );
 }
 
-const SMALL_R = squareRadius(34);
-const PLUS_R = squareRadius(30);
-
 const styles = StyleSheet.create({
   popCover: { height: 180, borderRadius: 18, borderCurve: 'continuous' },
   popBtn: { width: 36, height: 36, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 112, height: 112, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarEdit: {
-    position: 'absolute', right: 6, bottom: 6, width: 26, height: 26, borderRadius: squareRadius(26),
+    position: 'absolute', right: 6, bottom: 6, width: 26, height: 26,
     backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center',
   },
   // Cùng cỡ và kiểu với nút đổi ảnh bìa (coverBtn)
   penBtn: {
-    width: 34, height: 34, borderRadius: SMALL_R,
+    width: 34, height: 34,
     backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',
   },
   coverBtn: {
-    position: 'absolute', zIndex: 2, width: 34, height: 34, borderRadius: SMALL_R,
+    position: 'absolute', zIndex: 2, width: 34, height: 34,
     backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',
   },
   landCard: { borderRadius: 22, overflow: 'hidden', padding: 16, paddingTop: 22 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13, borderRadius: 14 },
   followersRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
-  plusBtn: { width: 30, height: 30, borderRadius: PLUS_R, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  plusBtn: { width: 30, height: 30, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   follower: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderCurve: 'continuous' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },

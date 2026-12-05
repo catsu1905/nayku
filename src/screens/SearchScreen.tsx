@@ -363,7 +363,7 @@ export function SearchScreen() {
                         <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 4 }}>{top.subtitle}</Text>
                       </View>
                       {top.song && (
-                        <View style={[styles.topPlay, { backgroundColor: accent }]}>
+                        <View style={[styles.topPlay, { borderRadius: squareRadius(40), backgroundColor: accent }]}>
                           <Ionicons name="play" size={20} color={theme.colors.onAccent} style={{ marginLeft: 2 }} />
                         </View>
                       )}
@@ -891,7 +891,7 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 },
   sectionHead: { fontSize: 18, fontWeight: '800', marginTop: 14, marginBottom: 4 },
   topCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 10, marginBottom: 4 },
-  topPlay: { width: 40, height: 40, borderRadius: squareRadius(40), alignItems: 'center', justifyContent: 'center' },
+  topPlay: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   cover: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
 });

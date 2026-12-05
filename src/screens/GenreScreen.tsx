@@ -19,8 +19,6 @@ import { squareRadius } from '../components/Glass';
 import { Tap } from '../components/Tap';
 
 const PAD = 16;
-const BACK_R = squareRadius(40);
-const PLAY_R = squareRadius(56);
 const CARD = GENRE_CARD;
 const HERO_H = 230;
 
@@ -28,6 +26,8 @@ const HERO_H = 230;
 //  - phần đầu: màu của ô thể loại tan dần vào nền, tên thể loại thật to, nút Phát (trộn bài từ playlist nổi bật)
 //  - bên dưới: các kệ playlist của thể loại đó lấy từ YouTube Music (nổi bật, cộng đồng...)
 export function GenreScreen({ page }: { page: GenrePage }) {
+  const BACK_R = squareRadius(40); // computed while rendering so Theme Studio → Button shape applies
+  const PLAY_R = squareRadius(56);
   const { theme } = useTheme();
   const t = useT();
   const pad = useContentInsets();
@@ -100,7 +100,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
           <StretchyBg scrollY={scrollY} height={HERO_H + pad.top}>
             <LinearGradient colors={[page.color, page.color + 'AA', page.color.slice(0, 7) + '00']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
           </StretchyBg>
-          <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { top: pad.top + 6, left: PAD }]}>
+          <Tap kind="button" radius={BACK_R} onPress={goBack} hitSlop={10} style={[styles.back, { borderRadius: BACK_R, top: pad.top + 6, left: PAD }]}>
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </Tap>
           <View style={styles.heroBottom}>
@@ -111,7 +111,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
               haptic="light"
               onPress={playGenre}
               disabled={!shelves || starting}
-              style={[styles.play, { backgroundColor: accent, opacity: shelves ? 1 : 0.4 }]}
+              style={[styles.play, { borderRadius: PLAY_R, backgroundColor: accent, opacity: shelves ? 1 : 0.4 }]}
             >
               {starting ? (
                 <ActivityIndicator color={theme.colors.onAccent} />
@@ -159,11 +159,11 @@ export function GenreScreen({ page }: { page: GenrePage }) {
 
 const styles = StyleSheet.create({
   back: {
-    position: 'absolute', zIndex: 2, width: 40, height: 40, borderRadius: BACK_R,
+    position: 'absolute', zIndex: 2, width: 40, height: 40,
     backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center',
   },
   heroBottom: { position: 'absolute', left: PAD, right: PAD, bottom: 8, flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   title: { flex: 1, fontSize: 40, fontWeight: '900' },
-  play: { width: 56, height: 56, borderRadius: PLAY_R, alignItems: 'center', justifyContent: 'center' },
+  play: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   section: { fontSize: 20, fontWeight: '800', marginTop: 22, marginBottom: 10, paddingHorizontal: PAD },
 });

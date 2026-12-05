@@ -55,6 +55,8 @@ const fmtTotal = (sec: number, t: Translate) => {
 //  - cuối trang: số bài • tổng thời lượng
 // Dùng cho: playlist / album trên YouTube Music, Liked Songs, playlist tự tạo
 export function CollectionScreen({ page }: { page: CollectionPage }) {
+  const TOP_R = squareRadius(42); // computed while rendering so Theme Studio → Button shape applies
+  const ROUND_R = squareRadius(48);
   const { theme, landscape } = useTheme();
   const t = useT();
   const pad = useContentInsets();
@@ -387,7 +389,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           disabled={!allRows.length}
           accessibilityLabel={t('col.sortAz')}
           accessibilityState={{ selected: az }}
-          style={[styles.roundBtn, gs, { opacity: allRows.length ? 1 : 0.4 }]}
+          style={[styles.roundBtn, { borderRadius: ROUND_R }, gs, { opacity: allRows.length ? 1 : 0.4 }]}
         >
           {(p) => (
             <>
@@ -404,7 +406,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           onPress={onDownloadAll}
           disabled={!allRows.length}
           accessibilityLabel={t(allDl ? 'col.dlDone' : batch ? 'col.dlStop' : 'col.dlAll')}
-          style={[styles.roundBtn, gs, allDl && { borderWidth: 1.5, borderColor: DL_GREEN }, { opacity: allRows.length ? 1 : 0.4 }]}
+          style={[styles.roundBtn, { borderRadius: ROUND_R }, gs, allDl && { borderWidth: 1.5, borderColor: DL_GREEN }, { opacity: allRows.length ? 1 : 0.4 }]}
         >
           {(p) => (
           <>
@@ -420,7 +422,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           </>
           )}
         </Tap>
-        <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={() => playAll(true)} disabled={!rows.length} accessibilityLabel="Shuffle" style={[styles.roundBtn, gs, { opacity: rows.length ? 1 : 0.4 }]}>
+        <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={() => playAll(true)} disabled={!rows.length} accessibilityLabel="Shuffle" style={[styles.roundBtn, { borderRadius: ROUND_R }, gs, { opacity: rows.length ? 1 : 0.4 }]}>
           {(p) => (
             <>
               {roundGlass(p)}
@@ -478,7 +480,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
         </FadeBottom>
         </StretchyBg>
         <View style={[styles.topBar, { top: pad.top + 6, left: pad.left + 16, right: pad.right + 16 }]}>
-          <Tap kind="button" radius={TOP_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.glassBtn, glassShadow(0.5)]}>
+          <Tap kind="button" radius={TOP_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.glassBtn, { borderRadius: TOP_R }, glassShadow(0.5)]}>
             {(p) => (
               <>
                 <GlassFill radius={TOP_R} dark press={p} />
@@ -486,7 +488,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
               </>
             )}
           </Tap>
-          <Tap kind="button" radius={TOP_R} shadow="fill" onPress={openMore} hitSlop={10} style={[styles.glassBtn, glassShadow(0.5)]}>
+          <Tap kind="button" radius={TOP_R} shadow="fill" onPress={openMore} hitSlop={10} style={[styles.glassBtn, { borderRadius: TOP_R }, glassShadow(0.5)]}>
             {(p) => (
               <>
                 <GlassFill radius={TOP_R} dark press={p} />
@@ -545,7 +547,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
         <ScrollView style={{ width: leftW, flexGrow: 0 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: pad.top + 10, paddingBottom: pad.bottom + pad.endPadding, paddingHorizontal: 16 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Tap kind="button" radius={TOP_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.glassBtn, gs]}>
+            <Tap kind="button" radius={TOP_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.glassBtn, { borderRadius: TOP_R }, gs]}>
               {(p) => (
                 <>
                   <GlassFill radius={TOP_R} solid={0.45} slab press={p} />
@@ -553,7 +555,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
                 </>
               )}
             </Tap>
-            <Tap kind="button" radius={TOP_R} shadow="fill" onPress={openMore} hitSlop={10} style={[styles.glassBtn, gs]}>
+            <Tap kind="button" radius={TOP_R} shadow="fill" onPress={openMore} hitSlop={10} style={[styles.glassBtn, { borderRadius: TOP_R }, gs]}>
               {(p) => (
                 <>
                   <GlassFill radius={TOP_R} solid={0.45} slab press={p} />
@@ -742,20 +744,18 @@ const SongRow = React.memo(function SongRow({
 });
 
 // Square buttons (rounded squares, 04/12)
-const TOP_R = squareRadius(42);
-const ROUND_R = squareRadius(48);
 
 const styles = StyleSheet.create({
   topBar: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-between' },
   glassBtn: {
-    width: 42, height: 42, borderRadius: TOP_R, alignItems: 'center', justifyContent: 'center',
+    width: 42, height: 42, alignItems: 'center', justifyContent: 'center',
   },
   title: { fontSize: 28, fontWeight: '900', textAlign: 'center' },
   owner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   ownerThumb: { width: 26, height: 26, borderRadius: 13 },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 20, marginBottom: 14 },
   actionGroup: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  roundBtn: { width: 48, height: 48, borderRadius: ROUND_R, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  roundBtn: { width: 48, height: 48, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   playBtn: { flex: 1, maxWidth: 180, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 26 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   thumb: { width: 48, height: 48, borderRadius: 4 },

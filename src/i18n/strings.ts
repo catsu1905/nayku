@@ -708,6 +708,9 @@ export const vi = {
   'settings.playerClassic': "Mặc định",
   'settings.playerVinyl': "Đĩa than",
   'studio.material.neon': "Neon",
+  'studio.buttonShape': 'Kiểu nút',
+  'studio.buttonShape.square': 'Vuông',
+  'studio.buttonShape.round': 'Tròn',
   'studio.neon.auto': "Theo màu nhấn",
 };
 
@@ -1400,5 +1403,8 @@ export const en: Record<StringKey, string> = {
   'settings.playerClassic': "Classic",
   'settings.playerVinyl': "Vinyl",
   'studio.material.neon': "Neon",
+  'studio.buttonShape': 'Button shape',
+  'studio.buttonShape.square': 'Square',
+  'studio.buttonShape.round': 'Round',
   'studio.neon.auto': "Accent color",
 };

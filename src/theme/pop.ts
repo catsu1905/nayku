@@ -91,6 +91,8 @@ export const popSystemTheme = (scheme: string | null | undefined): PopThemeId =>
 
 // glassShadow() is a plain function called from many places, so the current Pop look is kept here for it.
 // ThemeProvider updates it while building the theme value (before any child renders).
+// Theme Studio → Button shape: 'round' makes icon buttons fully round. Set by ThemeProvider next to setPopMode, read by squareRadius (Glass.tsx)
+export const shapeMode = { round: false };
 export const popMode = { on: false, ink: '#111111', line: 2.5, offset: 4, shadow: '#111111', fill: '#FFFFFF' };
 export function setPopMode(on: boolean, colors: Palette, pop: PopSettings) {
   popMode.on = on;

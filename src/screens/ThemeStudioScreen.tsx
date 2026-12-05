@@ -92,7 +92,7 @@ function GlassTile({ id, selected, size, onPress }: { id: ThemePresetId | 'syste
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const { theme, setBackground, setGlassBlur, setGlassMaterial, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
+  const { theme, setBackground, setGlassBlur, setGlassMaterial, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
   const t = useT();
@@ -245,6 +245,17 @@ export function ThemeStudioScreen() {
                   if (m === 'frost' && (theme.glass.material ?? 'clear') !== 'frost') setGlassBlur(15);
                 }}
                 labels={{ clear: t('studio.material.clear'), frost: t('studio.material.frost'), neon: t('studio.material.neon') }}
+              />
+            }
+          />
+          <Row
+            title={t('studio.buttonShape')}
+            right={
+              <Seg
+                options={['square', 'round'] as const}
+                value={theme.buttonShape}
+                onSelect={setButtonShape}
+                labels={{ square: t('studio.buttonShape.square'), round: t('studio.buttonShape.round') }}
               />
             }
           />
