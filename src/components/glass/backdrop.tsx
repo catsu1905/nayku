@@ -34,21 +34,33 @@ export function GlassBackdropProvider({ children }: { children: React.ReactNode 
   const material = theme.glass.material;
   const wanted = !pop && material !== 'neon' && theme.glass.lens !== false && Platform.OS !== 'web';
 
-  // the user's photo background, decoded once per file
+  // the user's photo background, decoded once per file. 06/12: glass over a photo background came out solid black — Skia
+  // could not decode the picked photo (iPhone photos are HEIC), so the backdrop was the black theme colour only. Now the
+  // photo is first turned into a screen-sized JPEG by expo-image-manipulator (decodes HEIC, and a 12 MP photo is not kept
+  // in memory), and while there is no decoded photo the glass gets no backdrop at all (plain blur), never a black one
   const [photo, setPhoto] = useState<SkImage | null>(null);
   useEffect(() => {
     setPhoto(null);
     if (!wanted || type !== 'image' || !uri) return;
     let dead = false;
-    Skia.Data.fromURI(uri)
-      .then((d) => {
-        if (!dead) setPhoto(Skia.Image.MakeImageFromEncoded(d));
-      })
-      .catch((e) => console.warn('[glass] backdrop photo', e));
+    (async () => {
+      let src = uri;
+      try {
+        const { ImageManipulator, SaveFormat } = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
+        const ref = await ImageManipulator.manipulate(uri).resize({ width: Math.ceil(Math.max(W, H) * 2) }).renderAsync();
+        src = (await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 })).uri;
+      } catch (e) {
+        console.warn('[glass] backdrop photo resize', e);
+      }
+      const d = await Skia.Data.fromURI(src);
+      const img = Skia.Image.MakeImageFromEncoded(d);
+      if (!img) console.warn('[glass] backdrop photo: could not decode', src);
+      if (!dead) setPhoto(img);
+    })().catch((e) => console.warn('[glass] backdrop photo', e));
     return () => {
       dead = true;
     };
-  }, [wanted, type, uri]);
+  }, [wanted, type, uri]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const smokeKey = theme.preset === 'smoke' ? `${theme.effects.smokeTone}|${theme.effects.smokeTone === 'cover' && cover ? cover.bg + cover.accent : ''}` : '';
   const key = [wanted, W, H, theme.preset, type, uri, color, dim, theme.colors.glassTint, theme.colors.accent, theme.colors.bg, smokeKey, !!photo].join('|');
@@ -58,7 +70,8 @@ export function GlassBackdropProvider({ children }: { children: React.ReactNode 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    if (!wanted || W < 1 || H < 1 || (media && type === 'video')) {
+    // no backdrop (plain blur) for video, and for a photo that is not decoded (yet): a backdrop without it is just black
+    if (!wanted || W < 1 || H < 1 || (media && type === 'video') || (media && type === 'image' && !photo)) {
       setBuilt({ key, image: null });
       return;
     }
