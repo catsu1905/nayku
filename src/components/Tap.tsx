@@ -72,6 +72,9 @@ export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk 
 
   return (
     <APressable
+      // An animated style leaves its last values on the native view when a key stops being returned: after switching
+      // Pop → glass the Pop hard shadow (boxShadow) stayed on every button (Home bento, 05/12). Remount when the press look changes
+      key={sink ? `sink${o}` : 'plain'}
       ref={ref}
       accessibilityRole="button"
       disabled={disabled}
