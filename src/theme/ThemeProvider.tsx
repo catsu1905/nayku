@@ -139,7 +139,7 @@ function sanitize(t: Theme): Theme {
       rim: t.glass.rim !== false,
       // 06/12: off by default (iOS glass cannot see other iOS glass under it, so the dock showed only the background)
       cardsIos: t.glass.cardsIos === true,
-      cardLook: isLensLook(t.glass.cardLook) ? t.glass.cardLook : 'clean',
+      cardLook: isLensLook(t.glass.cardLook) ? t.glass.cardLook : 'ios',
       neon: typeof t.glass.neon === 'string' && /^(#[0-9a-fA-F]{6})?$/.test(t.glass.neon) ? t.glass.neon : '',
     },
     buttonShape: t.buttonShape === 'round' ? 'round' : 'square',

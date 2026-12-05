@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { GlassScroll } from '../components/glass/scrollContext';
 import { useOffline } from '../data/net';
 import { batchOf, cancelBatch, downloadAll, downloadProgress, downloadState, isDownloaded, removeAll, setOnlyDownloaded, useDownloadVersion, useOnlyDownloaded, type DownloadState } from '../data/downloads';
 import Svg, { Circle } from 'react-native-svg';
@@ -639,6 +640,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
 
   return (
     <View style={StyleSheet.absoluteFill}>
+      <GlassScroll y={scrollY}>
       <Animated.FlatList showsVerticalScrollIndicator={false}
         data={entered ? rows : rows.slice(0, 6)}
         onScroll={onScroll}
@@ -652,6 +654,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
         extraData={rowExtra}
         renderItem={renderRow}
       />
+      </GlassScroll>
     </View>
   );
 }

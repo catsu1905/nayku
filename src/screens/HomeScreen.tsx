@@ -1,4 +1,5 @@
 import { useRenderProbe } from '../components/JankMonitor';
+import { GlassScroll } from '../components/glass/scrollContext';
 import { SplitPane } from '../components/SplitPane';
 import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
 import { Tap } from '../components/Tap';
@@ -1096,7 +1097,9 @@ export function HomeScreen() {
   );
   return (
     <View style={{ flex: 1 }}>
-      <HomeList header={header('up')} body={body} community={community} onScroll={dockScroll} listRef={listRef} rowEnter={rowEnter} />
+      <GlassScroll y={homeY}>
+        <HomeList header={header('up')} body={body} community={community} onScroll={dockScroll} listRef={listRef} rowEnter={rowEnter} />
+      </GlassScroll>
       {pill}
     </View>
   );

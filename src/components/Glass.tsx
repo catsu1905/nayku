@@ -254,7 +254,7 @@ export function GlassFill({
   }
 
   // Liquid: cards (and everything when iOS glass is unavailable) use the look picked for cards
-  const look = LENS[isLens(material) ? material : material === 'liquid' ? theme.glass.cardLook ?? 'clean' : 'glow'];
+  const look = LENS[isLens(material) ? material : material === 'liquid' ? theme.glass.cardLook ?? 'ios' : 'glow'];
   const frost = look.frost + 6 * g.level;
   const canLens = real && lens && !noLens && theme.glass.lens !== false && !!backdrop.image;
   const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;

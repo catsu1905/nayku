@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { GlassScroll } from '../components/glass/scrollContext';
 import { FadeBottom } from '../components/FadeBottom';
 import { ActivityIndicator, PixelRatio, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -116,6 +117,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
 
   return (
     <View style={StyleSheet.absoluteFill}>
+      <GlassScroll y={scrollY}>
       <Animated.ScrollView showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
         {/* Ảnh lớn của nghệ sĩ, tên đè lên phần dưới ảnh */}
         <View style={{ height: HERO_H }}>
@@ -210,6 +212,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
           </View>
         ))}
       </Animated.ScrollView>
+      </GlassScroll>
     </View>
   );
 }

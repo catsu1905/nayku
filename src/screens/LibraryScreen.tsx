@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { GlassScroll } from '../components/glass/scrollContext';
 import { useActionSheet } from '../components/ActionSheet';
 import { useOffline } from '../data/net';
 import { isDownloaded, setOnlyDownloaded, useDownloads, useOnlyDownloaded } from '../data/downloads';
@@ -649,6 +650,7 @@ export function LibraryScreen() {
   }
 
   return (
+    <GlassScroll y={scrollY}>
     <ReorderableScrollView bounces scrollYOut={scrollY} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
       {/* vừa xoay về dọc: trượt từ dưới lên vào chỗ (rotateEnter.ts) */}
       <Animated.View entering={enter(0, 'up')} style={{ width: '100%' }}>
@@ -761,6 +763,7 @@ export function LibraryScreen() {
       </Animated.View>
       {overlays}
     </ReorderableScrollView>
+    </GlassScroll>
   );
 }
 

@@ -1,8 +1,9 @@
 import { SplitPane } from '../components/SplitPane';
+import { GlassScroll } from '../components/glass/scrollContext';
 import { SESSION_EXPIRED, syncProfile, useProfile, useProfileSyncError } from '../data/profile';
 import React from 'react';
 import { Alert, Image, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
@@ -63,6 +64,11 @@ export function SettingsScreen() {
   const { theme, landscape, resetTheme, setLanguage, setPlayerLook } = useTheme();
   const t = useT();
   const { push } = useNav();
+  // the list offset, for the refracting glass of the rows (glass/scrollContext.tsx)
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
   const pad = useContentInsets();
   const session = useSession();
   const profile = useProfile();
@@ -215,8 +221,11 @@ export function SettingsScreen() {
   }
 
   return (
-    <ScrollView
+    <GlassScroll y={scrollY}>
+    <Animated.ScrollView
       showsVerticalScrollIndicator={false}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       contentContainerStyle={{
         paddingTop: pad.top + 16,
         paddingBottom: pad.bottom + pad.endPadding,
@@ -234,7 +243,8 @@ export function SettingsScreen() {
         {help}
         {signOutButton}
       </Animated.View>
-    </ScrollView>
+    </Animated.ScrollView>
+    </GlassScroll>
   );
 }
 

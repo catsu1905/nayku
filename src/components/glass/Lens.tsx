@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { Canvas, FilterMode, MipmapMode, Picture, Skia, TileMode, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import Animated, { measure, useAnimatedRef, useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { lensPeak, type LensLook } from './materials';
+import { useGlassScroll } from './scrollContext';
 
 // The refracting part of the glass: the background image (backdrop.tsx), sampled at this glass's screen position and
 // bent at the edge. Optics from quickliquid's PHYSICS.md, as on the test page: a rounded-rect glass slab whose edge rolls
@@ -77,16 +78,39 @@ export function Lens({ image, scale, radius, look }: { image: SkImage; scale: nu
   // where this glass is on screen, read every frame on the UI thread (it moves while its page scrolls)
   const box = useSharedValue([0, 0, 0, 0]);
   // A screen can hold dozens of glasses (and hidden tabs keep theirs mounted), so a glass that has not moved for a
-  // while only checks every 4th frame; once it moves it checks every frame again (at most ~3 frames late to start)
+  // while only checks every 4th frame; once it moves it checks every frame again.
+  // Inside a list that shares its scroll offset (GlassScroll): measure only while the list is still (measure lags during
+  // a scroll) and remember the position in list coordinates; while scrolling, move by the live offset
+  const scroll = useGlassScroll();
   const idle = useSharedValue(0);
   const tick = useSharedValue(0);
+  const still = useSharedValue(0); // frames the list offset has not changed
+  const lastS = useSharedValue(0);
+  const baseY = useSharedValue(Number.NaN); // glass top in list coordinates = pageY + offset at the last good measure
   useFrameCallback(() => {
     'worklet';
+    const b = box.value;
+    if (scroll) {
+      const s = scroll.value;
+      if (Math.abs(s - lastS.value) > 0.01) {
+        lastS.value = s;
+        still.value = 0;
+        if (!Number.isNaN(baseY.value) && b[2] > 0) {
+          box.value = [b[0], baseY.value - s, b[2], b[3]];
+          idle.value = 0;
+        }
+        return;
+      }
+      if (still.value < 3) {
+        still.value += 1;
+        return; // let the layout settle before trusting measure again
+      }
+    }
     tick.value = (tick.value + 1) % 4;
     if (idle.value > 20 && tick.value !== 0) return;
     const m = measure(ref);
     if (!m) return;
-    const b = box.value;
+    if (scroll) baseY.value = m.pageY + scroll.value;
     if (Math.abs(m.pageX - b[0]) > 0.25 || Math.abs(m.pageY - b[1]) > 0.25 || m.width !== b[2] || m.height !== b[3]) {
       box.value = [m.pageX, m.pageY, m.width, m.height];
       idle.value = 0;

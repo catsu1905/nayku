@@ -9,12 +9,12 @@
 //  rim       edge style: 'hair' thin line, 'none', 'glow' (ColorOS 17 contour glow), 'shade' (vivo frosted shading)
 //  mag       slight zoom in the middle (1 = none)
 
-export type LensMaterial = 'clean' | 'crystal' | 'droplet' | 'glow' | 'frosted' | 'smoky' | 'mist' | 'thin';
+export type LensMaterial = 'ios' | 'clean' | 'crystal' | 'droplet' | 'glow' | 'frosted' | 'smoky' | 'mist' | 'thin';
 // 'liquid': real iOS Liquid Glass (the dock's glass) on everything, iOS 26+ only; elsewhere it is drawn as 'clean'
 export type GlassMaterial = LensMaterial | 'liquid' | 'neon';
-export const GLASS_MATERIALS: GlassMaterial[] = ['liquid', 'clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon'];
+export const GLASS_MATERIALS: GlassMaterial[] = ['liquid', 'ios', 'clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon'];
 
-export type LensRim = 'hair' | 'none' | 'glow' | 'shade';
+export type LensRim = 'hair' | 'none' | 'glow' | 'shade' | 'gloss';
 export interface LensLook {
   strength: number;
   bezel: number | 'dome';
@@ -27,6 +27,9 @@ export interface LensLook {
 }
 
 export const LENS: Record<LensMaterial, LensLook> = {
+  // "Like iOS" (06/12): tuned to sit next to the dock's real iOS glass — clear middle, a strong bent edge, a faint lift and
+  // a soft gloss on the top-left edge (much softer than iOS's white rim). For cards under iOS-glass controls
+  ios: { strength: 20, bezel: 18, chroma: 0.25, frost: 0.5, tintDark: 'rgba(255,255,255,0.07)', tintLight: 'rgba(255,255,255,0.22)', rim: 'gloss', mag: 1.03 },
   clean: { strength: 16, bezel: 16, chroma: 0, frost: 1.5, tintDark: 'rgba(255,255,255,0.05)', tintLight: 'rgba(255,255,255,0.20)', rim: 'hair', mag: 1 },
   crystal: { strength: 22, bezel: 20, chroma: 0, frost: 0, tintDark: 'rgba(0,0,0,0)', tintLight: 'rgba(255,255,255,0.10)', rim: 'none', mag: 1 },
   droplet: { strength: 26, bezel: 'dome', chroma: 0.5, frost: 0, tintDark: 'rgba(255,255,255,0.04)', tintLight: 'rgba(255,255,255,0.14)', rim: 'none', mag: 1.08 },
@@ -55,6 +58,10 @@ export function rimShadow(rim: LensRim, dark: boolean): string | undefined {
       return dark
         ? 'inset 0px 0px 0px 1px rgba(255,255,255,0.07), inset 0px 0px 12px rgba(255,255,255,0.12), inset 0px -10px 16px -8px rgba(255,255,255,0.24), inset 0px 8px 14px -10px rgba(255,255,255,0.14)'
         : 'inset 0px 0px 0px 0.5px rgba(0,0,0,0.06), inset 0px 0px 12px rgba(255,255,255,0.35), inset 0px -10px 16px -8px rgba(255,255,255,0.6)';
+    case 'gloss':
+      return dark
+        ? 'inset 1px 1px 0px rgba(255,255,255,0.30), inset -1px -1px 0px rgba(255,255,255,0.10), inset 0px 0px 0px 0.5px rgba(255,255,255,0.16), inset 0px 10px 18px -12px rgba(255,255,255,0.18)'
+        : 'inset 1px 1px 0px rgba(255,255,255,0.75), inset -1px -1px 0px rgba(0,0,0,0.05), inset 0px 0px 0px 0.5px rgba(0,0,0,0.07)';
     case 'shade':
       return dark
         ? 'inset 0px 0px 22px rgba(0,0,0,0.25), inset 0px 12px 24px rgba(255,235,225,0.08), inset 0px 0px 0px 0.75px rgba(255,255,255,0.12)'
