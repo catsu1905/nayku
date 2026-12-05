@@ -55,7 +55,9 @@ export function Row({
   const body = (
     <>
       {left}
-      <View style={{ flex: 1 }}>
+      {/* the title keeps at least ~45% of the row: a wide control (a 4-option Seg) moves to its own line, right-aligned,
+          instead of squeezing the title into one letter per line (Theme Studio, 05/12) */}
+      <View style={{ flex: 1, minWidth: '45%' }}>
         <Text style={{ color: danger ? '#E5484D' : theme.colors.text, fontSize: 15.5, fontWeight: '700' }}>{title}</Text>
         {!!hint && <Text style={{ color: theme.colors.textSecondary, fontSize: 13, marginTop: 2, lineHeight: 17 }}>{hint}</Text>}
       </View>
@@ -137,7 +139,7 @@ const styles = StyleSheet.create({
   tagText: { color: '#111111', fontWeight: '900', fontSize: 13 },
   glassLabel: { fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4 },
   card: { borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, minHeight: 52 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 12, paddingVertical: 13, minHeight: 52 },
   seg: { flexDirection: 'row', overflow: 'hidden' },
   segItem: { paddingHorizontal: 11, paddingVertical: 6 },
 });
