@@ -49,6 +49,7 @@ AsyncStorage.getItem(MODE_KEY)
     // 'hall' was taken out of the sound sheet (05/12, kept in the engine): a saved 'hall' starts as off
     if (v === '8d') {
       mode = v;
+      uiMode = v;
       modeListeners.forEach((l) => l());
     }
   })
@@ -65,25 +66,48 @@ AsyncStorage.getItem(SPEED_KEY)
   .then((v) => {
     if (v && v !== 'normal' && (FX_SPEEDS as string[]).includes(v) && fxSupported()) {
       speed = v as FxSpeed;
+      uiSpeed = speed;
       liveRate = rate();
       audio().setRate(rate());
       modeListeners.forEach((l) => l());
     }
   })
   .catch(() => {});
+// ---------- What the user picked vs what the engine runs ----------
+// Spamming 8D / Slowed / Sped up / Nightcore made the sound crackle (user report 05/12): every tap built a new effect chain
+// (reverb impulses computed on the JS thread, a few hundred ms each) and started a morph on top of the one still running.
+// Now the sheet shows the pick at once (uiMode / uiSpeed), and the engine follows only once the taps settle (latest wins)
+let uiMode: FxMode = 'off';
+let uiSpeed: FxSpeed = 'normal';
+const SETTLE_MS = 220;
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleCommit() {
+  if (settleTimer) clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    settleTimer = null;
+    if (uiSpeed !== speed) engineSetSpeed(uiSpeed);
+    if (uiMode !== mode) engineSetMode(uiMode);
+  }, SETTLE_MS);
+}
+
 export function getFxSpeed() {
-  return speed;
+  return uiSpeed;
 }
 export function setFxSpeed(s: FxSpeed) {
   if (s !== 'normal' && !fxSupported()) {
     showToast('fx.needBuild');
     return;
   }
+  if (s === uiSpeed) return;
+  uiSpeed = s;
+  AsyncStorage.setItem(SPEED_KEY, s).catch(() => {});
+  modeListeners.forEach((l) => l());
+  scheduleCommit();
+}
+function engineSetSpeed(s: FxSpeed) {
   if (s === speed) return;
   const wasLive = engineOn() && mix > 0.5 && !!source && source.id === curId;
   speed = s;
-  AsyncStorage.setItem(SPEED_KEY, s).catch(() => {});
-  modeListeners.forEach((l) => l());
   flog(`đổi tốc độ → ${s} (${rate()}x)`);
   if (!wasLive) {
     stopGlide();
@@ -201,23 +225,28 @@ export function useFxSpeed(): FxSpeed {
         modeListeners.delete(l);
       };
     },
-    () => speed
+    () => uiSpeed
   );
 }
 
 export function getFxMode() {
-  return mode;
+  return uiMode;
 }
 export function setFxMode(m: FxMode) {
   if (m !== 'off' && !fxSupported()) {
     showToast('fx.needBuild');
     return;
   }
+  if (m === uiMode) return;
+  uiMode = m;
+  AsyncStorage.setItem(MODE_KEY, m).catch(() => {});
+  modeListeners.forEach((l) => l());
+  scheduleCommit();
+}
+function engineSetMode(m: FxMode) {
   if (m === mode) return;
   const wasOn = engineOn();
   mode = m;
-  AsyncStorage.setItem(MODE_KEY, m).catch(() => {});
-  modeListeners.forEach((l) => l());
   // Đổi chế độ do người dùng bấm: nhạc nhỏ xuống một chút, đổi, rồi to dần lên trong ~1,5 giây
   // (vào 8D thì tiếng còn từ từ lan dần ra hai bên tai)
   const live = wasOn && mix > 0.5 && !!source && source.id === curId;
@@ -244,7 +273,7 @@ export function useFxMode(): FxMode {
         modeListeners.delete(l);
       };
     },
-    () => mode
+    () => uiMode
   );
 }
 
@@ -369,7 +398,22 @@ function context(): Ctx | null {
 
 // Tiếng vang giả lập: tiếng ồn tắt dần theo hàm mũ, tiếng cao tắt nhanh hơn tiếng trầm (giống phòng thật),
 // cộng vài tiếng dội sớm từ tường trong 80ms đầu. Hai kênh khác nhau một chút cho tiếng rộng ra hai bên
+// Built once per audio context and reused: generating one took a few hundred ms on the JS thread, on every mode change
+const impulses = new Map<string, Buf>();
+let impulseCtx: Ctx | null = null;
 function impulse(c: Ctx, seconds: number, early: number, damp: number): Buf {
+  if (impulseCtx !== c) {
+    impulses.clear();
+    impulseCtx = c;
+  }
+  const key = `${seconds}|${early}|${damp}`;
+  const hit = impulses.get(key);
+  if (hit) return hit;
+  const b = makeImpulse(c, seconds, early, damp);
+  impulses.set(key, b);
+  return b;
+}
+function makeImpulse(c: Ctx, seconds: number, early: number, damp: number): Buf {
   const rate = c.sampleRate;
   const len = Math.floor(rate * seconds);
   const buf = c.createBuffer(2, len, rate);
@@ -798,10 +842,14 @@ function dropSource() {
   source = null;
 }
 
+let loadingId: string | null = null; // song whose source is being opened (spam taps must not restart it)
+let loadingTok = -1; // its load token: a newer load or a cancel (loadToken++) makes the guard lapse by itself
 async function loadTrack(id: string) {
   const token = ++loadToken;
   const c = context();
   if (!c) return;
+  loadingId = id;
+  loadingTok = token;
   try {
     const uri = await fileFor(id);
     if (token !== loadToken) return;
@@ -836,8 +884,13 @@ async function loadTrack(id: string) {
     flog(`không dựng được bài ${id}: ${String(e)}`);
     if (failedId !== id) showToast('fx.trackFail');
     failedId = id;
+  } finally {
+    if (loadingTok === token) loadingId = null;
   }
 }
+
+let morphUntil = 0; // a morph between two chains runs until then
+let morphTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Đặt lại toàn bộ theo chế độ hiện tại
 // instant: đổi ngay (không morph)
@@ -858,7 +911,16 @@ function applyMode(instant = false) {
   }
   const c = context();
   if (!c) return;
-  if (chain?.key !== chainKey()) {
+  if (chain?.key !== chainKey() && Date.now() < morphUntil) {
+    // A morph is still running: never stack a third chain on it (its gain would jump mid-ramp → a click).
+    // Come back when it ends; whatever is picked by then is what gets built
+    if (!morphTimer) {
+      morphTimer = setTimeout(() => {
+        morphTimer = null;
+        if (engineOn()) applyMode();
+      }, morphUntil - Date.now() + 30);
+    }
+  } else if (chain?.key !== chainKey()) {
     const old = chain;
     const live = !!old && mix > 0.5 && !!source && source.id === curId && last.playing && !instant;
     if (old && live) {
@@ -872,6 +934,7 @@ function applyMode(instant = false) {
       nw.exit.gain.setValueAtTime(0, t0);
       nw.exit.gain.linearRampToValueAtTime(1, t0 + MORPH);
       chain = nw;
+      morphUntil = Date.now() + MORPH * 1000;
       flog(`morph ${old.key} → ${nw.key}`);
       setTimeout(() => old.stop(), MORPH * 1000 + 300);
     } else {
@@ -879,7 +942,7 @@ function applyMode(instant = false) {
       chain = buildChain(c, mode, reverbOn());
     }
   }
-  if (curId && source?.id !== curId) loadTrack(curId);
+  if (curId && source?.id !== curId && !(loadingId === curId && loadingTok === loadToken)) loadTrack(curId);
   sync(true);
 }
 
