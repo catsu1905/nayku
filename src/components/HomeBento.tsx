@@ -112,17 +112,20 @@ export function HomeBento({
   const date = new Date().toLocaleDateString(theme.language === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'long', day: 'numeric', month: 'short' });
   const name = session && session.mode === 'account' ? session.username : '';
   const second = name ? `${name} · ${date}` : date;
+  const lift = !popMode.on && theme.colors.glassTint === 'dark'; // dark glass themes only: a light theme would get a muddy halo
   const iconColor = (fill?: boolean) => (popMode.on && fill ? '#111111' : theme.colors.text);
   return (
     <View onLayout={onLayout} style={{ gap }}>
-      <PopCard innerStyle={{ paddingHorizontal: 16, paddingVertical: landscape ? 10 : 14 }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.greeting, { color: theme.colors.text, fontSize: landscape ? 24 : 28 }, fontStyle]}>
+      {/* Greeting sits straight on the background, no card (Tyson 05/12). Glass themes: a soft text shadow keeps it
+          readable over photos, video and starry skies; Pop stays flat */}
+      <View style={{ paddingHorizontal: 4, paddingTop: landscape ? 2 : 6, paddingBottom: 2 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.greeting, { color: theme.colors.text, fontSize: landscape ? 26 : 32 }, lift && styles.lift, fontStyle]}>
           {greeting}
         </Text>
-        <Text numberOfLines={1} style={{ color: theme.colors.textSecondary, fontSize: 14, fontWeight: '700', marginTop: 2 }}>
+        <Text numberOfLines={1} style={[{ color: theme.colors.textSecondary, fontSize: 14, fontWeight: '700', marginTop: 2 }, lift && styles.lift]}>
           {second}
         </Text>
-      </PopCard>
+      </View>
       <View style={{ flexDirection: 'row', gap }}>
         <View style={{ flex: 2, minWidth: 0 }}>
           <PopButton height={rowH} fill={POP_ACCENTS.coral} label={t('donate.button')} accessibilityLabel={t('donate.button')} onPress={onDonate} style={{ width: '100%' }} icon={<Ionicons name="cash-outline" size={20} color={iconColor(true)} />} />
@@ -140,5 +143,6 @@ export function HomeBento({
 }
 
 const styles = StyleSheet.create({
+  lift: { textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   greeting: { fontWeight: '800' },
 });

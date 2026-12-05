@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { GlassFill, hasLiquidGlass, type GlassMaterial } from '../components/Glass';
+import { GlassFill, hasLiquidGlass, liquidGlassModule as LG, type GlassMaterial } from '../components/Glass';
 
 // GLASS LAB (beta debug only): for every glass material, the dock version (real iOS Liquid Glass) next to the
 // self-drawn version used everywhere else in the app, on a busy background and on a black one (dark-mode check),
@@ -47,9 +47,51 @@ function Btn({ material, round }: { material: GlassMaterial; round: boolean }) {
   );
 }
 
+// EXPERIMENT 05/12 — real iOS Liquid Glass WITHOUT its white rim (Tyson: keep the refraction, lose the white edge, like
+// ColorOS 17). The rim is drawn by iOS at the glass view's own edge and cannot be turned off, so the glass view is made
+// `crop` pt bigger on every side and the parent clips it back to the visible shape: the rim falls outside the clip,
+// the refracting band just inside it should stay. Unknown until seen on a device: whether iOS still draws the glass
+// when its parent clips it, and how much of the refraction band survives each crop.
+function CroppedGlass({ crop, label, height = 64 }: { crop: number; label: string; height?: number }) {
+  const r = height / 2;
+  return (
+    <View style={{ width: '46%', height, borderRadius: r, overflow: 'hidden', borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' }}>
+      {LG && (
+        <LG.GlassView
+          pointerEvents="none"
+          glassEffectStyle="clear"
+          colorScheme="dark"
+          style={{ position: 'absolute', left: -crop, top: -crop, right: -crop, bottom: -crop, borderRadius: r + crop, overflow: 'hidden' }}
+        />
+      )}
+      <Text style={styles.cardText}>{label}</Text>
+    </View>
+  );
+}
+
+function RimTest({ text, sub }: { text: string; sub: string }) {
+  if (!LG) return <Text style={{ color: sub, fontSize: 12 }}>Liquid Glass rim test: needs iOS 26 (not available on this device).</Text>;
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: text, fontWeight: '700' }}>Liquid Glass, rim cropped (0 = normal dock glass)</Text>
+      {[0, 3, 6, 10].map((c) => (
+        <View key={c} style={[styles.sample, { height: 96 }]}>
+          <Busy />
+          <CroppedGlass crop={c} label={`crop ${c}`} />
+          <View style={{ width: '46%', height: 64, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' }}>
+            <View style={{ position: 'absolute', left: 0, right: 0, top: 18, height: 28, backgroundColor: '#ffd166' }} />
+            <CroppedGlass crop={c} label="on black" height={48} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function GlassLab({ text, sub }: { text: string; sub: string }) {
   return (
     <View style={{ marginTop: 8, gap: 12 }}>
+      <RimTest text={text} sub={sub} />
       <Text style={{ color: sub, fontSize: 12 }}>
         Left: dock glass ({hasLiquidGlass ? 'real Liquid Glass' : 'no Liquid Glass on this device'}). Right: glass inside pages (self-drawn). Uses the current
         "Glass blur" level from Theme Studio.
