@@ -8,7 +8,7 @@ import { BlurView } from 'expo-blur';
 import Animated, { Easing, interpolate, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { SmartImage } from './Cover';
-import { ArtSlab, GlassInside, glassShadow as liftShadow } from './Glass';
+import { ArtSlab, GlassInside, NoLens, glassShadow as liftShadow } from './Glass';
 import { Freeze } from './Freeze';
 import { useTheme } from '../theme/ThemeProvider';
 import { useScreenSize } from './ScreenSize';
@@ -460,8 +460,11 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
           <TransitionContext.Provider value={ctx}>
             <Animated.View style={[{ width: '100%', height: '100%' }, screen]} shouldRasterizeIOS={moving} renderToHardwareTextureAndroid={moving}>
               {/* kính trong player (ô lời, nút...) dùng kính tự vẽ — xem GlassInside trong Glass.tsx */}
+              {/* the player draws its own cover backdrop, not the app background: its glass does not refract (NoLens) */}
               <GlassInside>
-                <Freeze freeze={frozen && !mounted && !warm}>{children}</Freeze>
+                <NoLens>
+                  <Freeze freeze={frozen && !mounted && !warm}>{children}</Freeze>
+                </NoLens>
               </GlassInside>
             </Animated.View>
             {/* Nhoè chuyển động: lúc mới nở ra màn player mờ nhoè, nét dần khi gần to hẳn (đóng thì ngược lại) —

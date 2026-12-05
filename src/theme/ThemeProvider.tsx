@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { migrateMaterial, type GlassMaterial } from '../components/glass/materials';
 import { noteOrientation } from '../components/rotateEnter';
 import { Appearance, useColorScheme, View } from 'react-native';
 import { useScreenSize } from '../components/ScreenSize';
@@ -132,7 +133,9 @@ function sanitize(t: Theme): Theme {
     glass: {
       blur: clampN(t.glass.blur, 0, 100, d.glass.blur),
       // 27/11: 'matte' was renamed to 'frost', and 'smoke' was removed (moved to 'frost')
-      material: ['matte', 'smoke'].includes(t.glass.material as string) ? 'frost' : ['clear', 'frost', 'neon'].includes(t.glass.material as string) ? t.glass.material : d.glass.material,
+      // 05/12: the 8 lens looks; older ids are mapped (Glow 'clear' → glow, Frosted 'frost' / 'matte' / 'smoke' → frosted)
+      material: migrateMaterial(t.glass.material, d.glass.material ?? 'glow'),
+      lens: t.glass.lens !== false,
       neon: typeof t.glass.neon === 'string' && /^(#[0-9a-fA-F]{6})?$/.test(t.glass.neon) ? t.glass.neon : '',
     },
     buttonShape: t.buttonShape === 'round' ? 'round' : 'square',
@@ -197,7 +200,8 @@ interface ThemeContextValue {
   setPreset: (id: ThemePresetId, followSystem?: boolean) => void;
   setBackground: (patch: Partial<Theme['background']>) => void;
   setGlassBlur: (blur: number) => void;
-  setGlassMaterial: (m: 'clear' | 'frost' | 'neon') => void;
+  setGlassMaterial: (m: GlassMaterial) => void;
+  setGlassLens: (on: boolean) => void;
   setButtonShape: (s: 'square' | 'round') => void;
   setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
@@ -339,6 +343,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setBackground: (patch) => setThemeState((t) => derive({ ...t, background: { ...t.background, ...patch } })),
       setGlassBlur: (blur) => setThemeState((t) => ({ ...t, glass: { ...t.glass, blur: Math.max(0, Math.min(100, blur)) } })),
       setGlassMaterial: (material) => setThemeState((t) => ({ ...t, glass: { ...t.glass, material } })),
+      setGlassLens: (lens) => setThemeState((t) => ({ ...t, glass: { ...t.glass, lens } })),
       setButtonShape: (buttonShape) => setThemeState((t) => ({ ...t, buttonShape })),
       setGlassNeon: (neon) => setThemeState((t) => ({ ...t, glass: { ...t.glass, neon } })),
       setPop: (patch) => {

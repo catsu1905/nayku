@@ -118,7 +118,7 @@ export function ChatPanel({ roomId, members, messages }: { roomId: string; membe
               item.id.startsWith('tmp:') ? { opacity: 0.65 } : null, // still on its way to the server
             ]}
           >
-            {!mine && !pop && <GlassFill radius={R} solid={0.5} slab />}
+            {!mine && !pop && <GlassFill radius={R} solid={0.5} slab lens={false} />}
             <Text style={{ color: ink, fontSize: 15, lineHeight: 20 }}>{item.text}</Text>
             <Text style={{ color: ink, opacity: 0.6, fontSize: 11, fontWeight: '700', alignSelf: 'flex-end', marginTop: 2 }}>{hhmm(item.at)}</Text>
           </View>

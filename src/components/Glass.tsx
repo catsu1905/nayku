@@ -10,6 +10,11 @@ import { useTheme } from '../theme/ThemeProvider';
 import { POP_DARK, popMode, shapeMode } from '../theme/pop';
 import { Ionicons } from '@expo/vector-icons';
 import { SmartImage } from './Cover';
+import { isLens, LENS, rimShadow, type GlassMaterial } from './glass/materials';
+import { useGlassBackdrop } from './glass/backdropContext';
+// Skia only on iOS / Android (web has no refraction)
+const LensMod: typeof import('./glass/Lens') | null = Platform.OS === 'web' ? null : require('./glass/Lens');
+const Lens = LensMod?.Lens ?? null;
 import type { Track } from '../data/mock';
 
 // Lớp kính mờ (frosted) phủ kín khung chứa nó, đặt làm con đầu tiên của dock, mini player, popup...
@@ -59,6 +64,11 @@ const GlassInsideCtx = createContext(false);
 export function GlassInside({ children }: { children: React.ReactNode }) {
   return <GlassInsideCtx.Provider value>{children}</GlassInsideCtx.Provider>;
 }
+// Glass that does not sit on the app background (the player draws its own cover backdrop): no refraction inside
+const NoLensCtx = createContext(false);
+export function NoLens({ children }: { children: React.ReactNode }) {
+  return <NoLensCtx.Provider value>{children}</NoLensCtx.Provider>;
+}
 
 // Ba loại kính (Theme Studio): Trong / Mờ / Khói. Thanh "Độ mờ kính" chỉnh độ đậm bên trong loại đó
 // Frosted (frost): the system's thick blur material, like the glass Tyson sees in the iOS app switcher — heavy blur,
@@ -66,7 +76,7 @@ export function GlassInside({ children }: { children: React.ReactNode }) {
 // 27/11: the old self-drawn 'frost' was removed; 'frost' (Frosted) now uses the system thick-blur material that used to be
 // called 'matte' (Tyson: that one is the real frosted look). Saved 'matte' themes are migrated to 'frost' in ThemeProvider.
 // 27/11: 'smoke' was removed too; saved 'smoke' themes are migrated to 'frost' in ThemeProvider.
-export type GlassMaterial = 'clear' | 'frost' | 'neon';
+export type { GlassMaterial } from './glass/materials';
 
 // Bóng hai lớp của tấm kính đặt nổi trên mặt bàn (công thức chốt từ trang thử kính):
 // một bóng đậm, gọn sát chân + một bóng mềm, rộng. lift: độ nổi (1 = bình thường, cầm lên thì lớn hơn)
@@ -150,9 +160,10 @@ export function GlassFill({
   liquid,
   pressed = false,
   press,
-  dock = false,
+  lens = true,
 }: {
-  dock?: boolean; // the dock (and its mini player): the only glass that uses real iOS Liquid Glass
+  dock?: boolean; // the dock and its mini player (kept for callers; since 05/12 the dock uses the same glass as everything else)
+  lens?: boolean; // false: glass that does not sit on the app background (sheets over a page) — no refraction
   pressed?: boolean; // Pop: hide the hard shadow while the button is held down (see pressLook)
   press?: SharedValue<number>; // from <Tap shadow="fill">: the shadow shrinks as the face slides onto it (0 up … 1 down)
   radius?: number;
@@ -164,12 +175,12 @@ export function GlassFill({
   liquid?: boolean;
 }) {
   const { theme } = useTheme();
-  const ctxInside = useContext(GlassInsideCtx);
-  const inside = liquid === undefined ? ctxInside : !liquid;
+  const noLens = useContext(NoLensCtx);
+  const backdrop = useGlassBackdrop();
   const glassRgb = forceDark ? '22,22,26' : theme.colors.glassRgb;
   const glassTint = forceDark ? 'dark' : theme.colors.glassTint;
   const g = useGlass();
-  const material: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'clear';
+  const material: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'glow';
   const dark = glassTint === 'dark';
   const real = Platform.OS !== 'web';
   // ---- Pop: a flat card with a thick ink outline (the hard shadow comes from glassShadow on the outer view).
@@ -212,86 +223,26 @@ export function GlassFill({
     );
   }
 
-  // ---- Dock only (Tyson 05/12): real iOS Liquid Glass (refraction, rim light drawn by the system). Every other
-  // piece of glass in the app is self-drawn below, so it never loses its glass (see GlassInside) and has no hard rim light
-  if (LG && dock && !noRim && !inside) {
-    const tint =
-      g.level > 0.02 || solid > 0
-        ? `rgba(${glassRgb},${(0.22 * g.level + solid * 0.08).toFixed(2)})`
-        : undefined;
-    return (
-      <LG.GlassView
-        pointerEvents="none"
-        glassEffectStyle="clear"
-        tintColor={tint}
-        colorScheme={dark ? 'dark' : 'light'}
-        style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, overflow: 'hidden' }]}
-      />
-    );
-  }
-
+  // ---- The 8 looks Tyson picked from the lens test page (05/12): refraction of the app background at the edge +
+  // frost + tint + an edge style, the same everywhere, the dock included (no more iOS Liquid Glass and its white rim).
+  // Refraction needs the background image (backdrop.tsx); without it (video background, player, sheets over a page,
+  // or "Refraction" off in Theme Studio) the glass keeps its frost, tint and edge, as plain blur
+  const look = LENS[isLens(material) ? material : 'glow'];
+  const frost = look.frost + 6 * g.level;
+  const canLens = real && lens && !noLens && theme.glass.lens !== false && !!backdrop.image;
+  const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;
   const ios = Platform.OS === 'ios';
-  // Dark themes: a faint white lift so the glass still separates from a black page (Tyson 05/12: "hơi sáng nhẹ")
-  const lift = dark ? 0.06 : 0;
-
-  // ---- Frosted (vivo/OPPO look, approved mockup "B" 05/12): thick blur, deeper tint, NO rim light. Depth comes from
-  // shading: darker towards the edges inside, a soft warm glow from the top, plus a barely visible hairline all round
-  if (material === 'frost') {
-    return (
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, overflow: 'hidden' }]}>
-        {real && (
-          <BlurView
-            intensity={Math.round(ios ? 55 + 45 * g.level : 30 + 45 * g.level)}
-            tint={ios ? (dark ? 'systemThinMaterialDark' : 'systemThinMaterialLight') : dark ? 'dark' : 'light'}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? `rgba(${glassRgb},${(0.2 + 0.25 * g.level + solid * 0.08 + (ios ? 0 : 0.2)).toFixed(2)})` : theme.colors.surface }]} />
-        {lift > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${lift})` }]} />}
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            SQUIRCLE,
-            {
-              borderRadius: radius,
-              borderWidth: 0.75,
-              borderColor: dark ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.07)',
-              boxShadow: `inset 0px 0px 22px rgba(0,0,0,${dark ? 0.22 : 0.08}), inset 0px 12px 24px rgba(255,235,225,${dark ? 0.08 : 0.25})`,
-            },
-          ]}
-        />
-      </View>
-    );
-  }
-
-  // ---- Glow (ColorOS 17 look, approved mockup 05/12; replaces the old self-drawn Clear): one blur layer with a light
-  // tint, and a "contour glow": soft light that bleeds inward from the whole edge and pools at the bottom edge, like light
-  // passing through a glass bead. No sharp rim line and no diagonal reflection. Whatever sits behind tints the glass by itself
-  const k = dark ? 1 : 0.8;
-  const a = Math.max(solid * (0.5 + 0.4 * g.level), 0.04 + 0.2 * g.level) + (ios ? 0 : 0.2);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, overflow: 'hidden' }]}>
-      {real && <BlurView intensity={Math.round(ios ? 30 + 40 * g.level : 25 + 40 * g.level)} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? `rgba(${glassRgb},${Math.min(0.9, a).toFixed(2)})` : theme.colors.surface }]} />
-      {lift > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${lift + 0.01})` }]} />}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          SQUIRCLE,
-          {
-            borderRadius: radius,
-            boxShadow: [
-              `inset 0px 0px 0px 1px rgba(255,255,255,${(0.07 * k).toFixed(3)})`,
-              `inset 0px 0px 12px rgba(255,255,255,${(0.1 * k).toFixed(3)})`,
-              `inset 0px -10px 16px -8px rgba(255,255,255,${(0.2 * k).toFixed(3)})`,
-              `inset 0px 8px 14px -10px rgba(255,255,255,${(0.12 * k).toFixed(3)})`,
-              dark ? '' : 'inset 0px 0px 0px 0.5px rgba(0,0,0,0.06)',
-            ]
-              .filter(Boolean)
-              .join(', '),
-          },
-        ]}
-      />
+      {img && Lens ? (
+        <Lens image={img} scale={backdrop.scale} radius={radius} look={look} />
+      ) : (
+        real && <BlurView intensity={Math.round(Math.min(100, (ios ? 10 : 6) + frost * 7))} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      )}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? (dark ? look.tintDark : look.tintLight) : theme.colors.surface }]} />
+      {/* solid: things that must stay readable over anything (dock, mini player, popups) get a little more of the theme colour */}
+      {solid > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(${glassRgb},${(solid * (img ? 0.16 : 0.3) + (Platform.OS === 'android' && !img ? 0.15 : 0)).toFixed(2)})` }]} />}
+      {!!rimShadow(look.rim, dark) && <View style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, boxShadow: rimShadow(look.rim, dark) }]} />}
     </View>
   );
 }

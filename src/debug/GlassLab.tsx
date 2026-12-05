@@ -8,8 +8,14 @@ import { GlassFill, hasLiquidGlass, liquidGlassModule as LG, type GlassMaterial 
 // plus a square and a round button. Screenshot this screen to compare them side by side.
 // 05/12: 'clear' is now drawn as Glow (ColorOS 17 contour glow), 'frost' as the vivo/OPPO frosted look
 const MATERIALS: { id: GlassMaterial; label: string }[] = [
-  { id: 'clear', label: 'Glow' },
-  { id: 'frost', label: 'Frosted' },
+  { id: 'clean', label: 'Clean' },
+  { id: 'crystal', label: 'Crystal' },
+  { id: 'droplet', label: 'Droplet' },
+  { id: 'glow', label: 'Glow' },
+  { id: 'frosted', label: 'Frosted' },
+  { id: 'smoky', label: 'Smoky' },
+  { id: 'mist', label: 'Mist' },
+  { id: 'thin', label: 'Thin' },
   { id: 'neon', label: 'Neon' },
 ];
 

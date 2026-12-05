@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { GLASS_MATERIALS } from '../components/glass/materials';
 import { ActivityIndicator, Alert, GestureResponderEvent, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { systemPreset, useTheme } from '../theme/ThemeProvider';
@@ -92,7 +93,7 @@ function GlassTile({ id, selected, size, onPress }: { id: ThemePresetId | 'syste
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const { theme, setBackground, setGlassBlur, setGlassMaterial, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
+  const { theme, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
   const t = useT();
@@ -235,19 +236,30 @@ export function ThemeStudioScreen() {
           <Row
             first={!(AMBIENT_PRESETS as ThemePresetId[]).includes(theme.preset) && theme.preset !== 'smoke'}
             title={t('studio.material')}
-            right={
-              <Seg
-                options={['clear', 'frost', 'neon'] as const}
-                value={theme.glass.material ?? 'clear'}
-                onSelect={(m) => {
-                  setGlassMaterial(m);
-                  // Frosted starts thin (light blur); the Glass blur slider makes it thicker
-                  if (m === 'frost' && (theme.glass.material ?? 'clear') !== 'frost') setGlassBlur(15);
-                }}
-                labels={{ clear: t('studio.material.clear'), frost: t('studio.material.frost'), neon: t('studio.material.neon') }}
-              />
-            }
+            hint={t(`studio.material.${theme.glass.material ?? 'glow'}.hint`)}
           />
+          {/* 9 looks don't fit a segmented control: a wrapping set of chips, the chosen one filled */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>
+            {GLASS_MATERIALS.map((m) => {
+              const on = (theme.glass.material ?? 'glow') === m;
+              return (
+                <Tap
+                  key={m}
+                  kind="button"
+                  radius={16}
+                  haptic="select"
+                  onPress={() => setGlassMaterial(m)}
+                  accessibilityState={{ selected: on }}
+                  style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 16, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, backgroundColor: on ? accent : 'transparent' }}
+                >
+                  <Text style={{ color: on ? theme.colors.onAccent : text, fontWeight: '800', fontSize: 13 }}>{t(`studio.material.${m}`)}</Text>
+                </Tap>
+              );
+            })}
+          </View>
+          {theme.glass.material !== 'neon' && (
+            <Row title={t('studio.lens')} hint={t('studio.lens.hint')} right={<Toggle value={theme.glass.lens !== false} onChange={setGlassLens} />} />
+          )}
           <Row
             title={t('studio.buttonShape')}
             right={

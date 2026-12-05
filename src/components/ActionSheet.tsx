@@ -412,7 +412,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
               style={[styles.card, { marginBottom: Math.max(8, insets.bottom - 26) }, landscape && { width: Math.min(winW - 32, 560), alignSelf: 'center', marginHorizontal: 0 }, cardStyle]}
             >
               {/* Tấm kính (Liquid Glass trên iOS 26+): mở trong player thì kính tối, chữ trắng; bảng chứa chữ nên giữ lớp màu đủ đọc */}
-              <GlassFill radius={34} solid={0.8} slab dark={dark} />
+              <GlassFill radius={34} solid={0.8} slab dark={dark} lens={false} />
 
               {/* Phần đầu: thanh kéo + bài / album đang thao tác. Vuốt xuống ở đây để đóng */}
               <GestureDetector gesture={drag}>

@@ -29,6 +29,7 @@ import type { Language } from '../i18n/strings';
 import type { AmbientPresetId, Palette, ThemePresetId } from './presets';
 import type { SmokeTone } from './smokeTones';
 import type { PopSettings } from './pop';
+import type { GlassMaterial } from '../components/glass/materials';
 
 // Nền của app: theo bộ màu, ảnh (cả GIF) hoặc video người dùng chọn
 export type BackgroundType = 'preset' | 'image' | 'video';
@@ -44,7 +45,8 @@ export interface Theme {
   colors: Palette; // tính tự động từ preset, không tự sửa
   style: UiStyle; // Theme Studio → Default (glass) / Pop
   pop: PopSettings; // Pop's own theme + look options (glass keeps preset / glass / effects)
-  glass: { blur: number; material?: 'clear' | 'frost' | 'neon'; neon?: string }; // độ mờ kính (0..100) + loại kính: Trong / Mờ / Neon; neon: màu đèn ('' = màu nhấn theme)
+  glass: { blur: number; material?: GlassMaterial; neon?: string; lens?: boolean }; // lens: refraction on/off (Theme Studio, 05/12)
+  // material: one of the 8 looks from the lens test page, or Neon (see components/glass/materials.ts)
   buttonShape: 'square' | 'round'; // Theme Studio → Button shape (Tyson 05/12)
   // Hiệu ứng nền của từng bộ: tuyết rơi (Snow), lá rơi (Green), bong bóng + cá (Ocean), hạt cà phê (Latte)
   // meteorLevel: mật độ sao băng của bộ Mưa sao băng (0 = ít, 1 = vừa, 2 = nhiều, 3 = bão sao băng)

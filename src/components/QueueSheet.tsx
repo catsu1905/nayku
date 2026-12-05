@@ -215,7 +215,7 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
       <GestureDetector gesture={bodyPan}>
       <Animated.View style={[styles.sheet, { height: sheetH, width: Math.min(box.width, 520) }, sheetStyle]}>
         {/* Kính trong suốt, mờ nhẹ phần player phía sau */}
-        <GlassFill radius={24} solid={0.6} slab dark={!POP} />
+        <GlassFill radius={24} solid={0.6} slab dark={!POP} lens={false} />
         {/* Thanh trên: kéo lên / xuống */}
         <GestureDetector gesture={headerPan}>
         <View collapsable={false} style={{ paddingHorizontal: PAD, paddingBottom: 8 }}>

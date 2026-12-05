@@ -47,6 +47,9 @@ import { ArtistScreen } from './src/screens/ArtistScreen';
 import { FadeLayer, SwipeBack } from './src/nav/SwipeBack';
 import RAnimated, { cancelAnimation, Easing as REasing, makeMutable, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GlassInside } from './src/components/Glass';
+// Skia only on iOS / Android
+const GlassBackdropProvider: typeof import('./src/components/glass/backdrop').GlassBackdropProvider =
+  Platform.OS === 'web' ? ({ children }: { children: React.ReactNode }) => <>{children}</> : require('./src/components/glass/backdrop').GlassBackdropProvider;
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppBackground } from './src/components/AppBackground';
 import { AmbientEffect } from './src/components/AmbientLayer';
@@ -370,6 +373,8 @@ function Root() {
 
   return (
     // Bảng thao tác (nút ... của bài hát / album) nằm trên cùng, kể cả trên Player
+    // Glass refraction: one off-screen copy of the app background that every glass samples (components/glass/backdrop.tsx)
+    <GlassBackdropProvider>
     <ActionSheetProvider closePlayer={() => tab === 'player' && setTab(lastTab)}>
     <View style={{ flex: 1, backgroundColor: theme.background.color }}>
       <StatusBar barStyle={theme.colors.statusBar} />
@@ -470,6 +475,7 @@ function Root() {
       </View>
     </View>
     </ActionSheetProvider>
+    </GlassBackdropProvider>
   );
 }
 

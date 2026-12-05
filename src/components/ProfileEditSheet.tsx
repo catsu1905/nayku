@@ -87,7 +87,7 @@ export function ProfileEditSheet({
             { marginBottom: Math.max(insets.bottom, 12) + 4, transform: [{ translateY }] },
           ]}
         >
-          <GlassFill radius={24} solid={0.85} slab />
+          <GlassFill radius={24} solid={0.85} slab lens={false} />
           <Text style={[styles.title, { color: text }]}>{t('profile.edit')}</Text>
 
           <View style={styles.row}>
