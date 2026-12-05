@@ -207,7 +207,11 @@ export function SupportScreen() {
 
         <Group label={t('support.vn')} color={GROUP_COLORS.yellow}>
           <View style={{ alignItems: 'center', paddingVertical: 16 }}>
-            <Image source={require('../../assets/support/vcb-qr.png')} style={{ width: 240, height: 240, borderRadius: 12 }} accessibilityLabel="Vietcombank VietQR code" />
+            {/* only the QR code in a plain white frame (06/12: the README banner image carried a brown frame and a label that
+                clashed with every background). vcb-qr-only.png = the code cut out of vcb-qr.png, with a white margin */}
+            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 20, padding: 6, borderCurve: 'continuous' }}>
+              <Image source={require('../../assets/support/vcb-qr-only.png')} style={{ width: 228, height: 228 }} accessibilityLabel="Vietcombank VietQR code" />
+            </View>
             <Text style={{ color: textSecondary, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 12, paddingHorizontal: 12 }}>{t('support.vnHint')}</Text>
           </View>
         </Group>
