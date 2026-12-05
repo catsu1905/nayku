@@ -224,7 +224,18 @@ export function LibraryScreen() {
   // Chỉ cho kéo đổi thứ tự khi đang xem đủ danh sách theo thứ tự của mình
   const reorderable = (filter === 'all' || filter === 'playlist') && query.trim() === '' && sort === 'recents' && !onlyDl;
 
+  // Changing the layout builds the list again (each cell is measured anew), so for a moment it has no height and the
+  // scroll view snapped back to the top (05/12). Hold the old height until the new list has measured itself
+  const listH = useRef(0);
+  const [holdH, setHoldH] = useState(0);
+  useEffect(() => {
+    if (!holdH) return;
+    const id = setTimeout(() => setHoldH(0), 600);
+    return () => clearTimeout(id);
+  }, [holdH]);
+
   const cycleLayout = () => {
+    setHoldH(listH.current);
     const next = LAYOUT_ORDER[(LAYOUT_ORDER.indexOf(layout) + 1) % LAYOUT_ORDER.length];
     setLibraryLayout(next);
   };
@@ -347,6 +358,7 @@ export function LibraryScreen() {
     }
 
     return (
+      <View style={{ minHeight: holdH || undefined }} onLayout={(e) => (listH.current = e.nativeEvent.layout.height)}>
       <Reorderable
         // Đổi kiểu hiển thị hoặc bề rộng thì dựng lại để đo chiều cao ô từ đầu
         key={`${layout}:${Math.round(grid.cellWidth)}`}
@@ -359,6 +371,7 @@ export function LibraryScreen() {
         renderItem={renderItem}
         onReorder={reorderSubset}
       />
+      </View>
     );
   };
 
