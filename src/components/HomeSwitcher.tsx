@@ -135,7 +135,7 @@ export function HomeSwitcher({
       <Animated.View style={[styles.bar, shell, barStyle]}>
         {!pop && (
           <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: 'hidden' }]}>
-            <GlassFill radius={H / 2} solid={0.5} slab />
+            <GlassFill radius={H / 2} solid={0.5} slab dock />
           </View>
         )}
         <View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, overflow: 'hidden' }]} pointerEvents="box-none">

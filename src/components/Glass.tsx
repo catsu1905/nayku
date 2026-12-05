@@ -164,7 +164,7 @@ export function GlassFill({
   dock = false,
   lens = true,
 }: {
-  dock?: boolean; // the dock and its mini player (kept for callers; since 05/12 the dock uses the same glass as everything else)
+  dock?: boolean; // a floating control (dock, mini player, Live/Song/Feed bar, a page's top buttons): gets iOS glass in Liquid mode
   lens?: boolean; // false: glass that does not sit on the app background (sheets over a page) — no refraction
   pressed?: boolean; // Pop: hide the hard shadow while the button is held down (see pressLook)
   press?: SharedValue<number>; // from <Tap shadow="fill">: the shadow shrinks as the face slides onto it (0 up … 1 down)
@@ -236,7 +236,7 @@ export function GlassFill({
   // Dock see-through test (06/12): with Liquid on the cards too, the dock showed only the background through itself, not
   // the cards under it (suspected iOS rule: Liquid Glass does not show other Liquid Glass under it). "cards" off keeps
   // Liquid on the dock only and draws in-page glass as Clean, to check whether the dock then sees the cards
-  if (material === 'liquid' && LG && real && (dock || theme.glass.cards !== false)) {
+  if (material === 'liquid' && LG && real && (dock || theme.glass.cardsIos === true)) {
     const crop = theme.glass.rim === false ? 4 : 0;
     const tint = g.level > 0.02 || solid > 0 ? `rgba(${glassRgb},${(0.22 * g.level + solid * 0.08).toFixed(2)})` : undefined;
     return (
@@ -253,7 +253,8 @@ export function GlassFill({
     );
   }
 
-  const look = LENS[isLens(material) ? material : material === 'liquid' ? 'clean' : 'glow'];
+  // Liquid: cards (and everything when iOS glass is unavailable) use the look picked for cards
+  const look = LENS[isLens(material) ? material : material === 'liquid' ? theme.glass.cardLook ?? 'clean' : 'glow'];
   const frost = look.frost + 6 * g.level;
   const canLens = real && lens && !noLens && theme.glass.lens !== false && !!backdrop.image;
   const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;

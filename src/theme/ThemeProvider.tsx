@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { migrateMaterial, type GlassMaterial } from '../components/glass/materials';
+import { isLens as isLensLook, migrateMaterial, type GlassMaterial, type LensMaterial } from '../components/glass/materials';
 import { noteOrientation } from '../components/rotateEnter';
 import { Appearance, useColorScheme, View } from 'react-native';
 import { useScreenSize } from '../components/ScreenSize';
@@ -137,7 +137,9 @@ function sanitize(t: Theme): Theme {
       material: migrateMaterial(t.glass.material, d.glass.material ?? 'glow'),
       lens: t.glass.lens !== false,
       rim: t.glass.rim !== false,
-      cards: t.glass.cards !== false,
+      // 06/12: off by default (iOS glass cannot see other iOS glass under it, so the dock showed only the background)
+      cardsIos: t.glass.cardsIos === true,
+      cardLook: isLensLook(t.glass.cardLook) ? t.glass.cardLook : 'clean',
       neon: typeof t.glass.neon === 'string' && /^(#[0-9a-fA-F]{6})?$/.test(t.glass.neon) ? t.glass.neon : '',
     },
     buttonShape: t.buttonShape === 'round' ? 'round' : 'square',
@@ -206,6 +208,7 @@ interface ThemeContextValue {
   setGlassLens: (on: boolean) => void;
   setGlassRim: (on: boolean) => void;
   setGlassCards: (on: boolean) => void;
+  setGlassCardLook: (m: LensMaterial) => void;
   setButtonShape: (s: 'square' | 'round') => void;
   setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
@@ -349,7 +352,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setGlassMaterial: (material) => setThemeState((t) => ({ ...t, glass: { ...t.glass, material } })),
       setGlassLens: (lens) => setThemeState((t) => ({ ...t, glass: { ...t.glass, lens } })),
       setGlassRim: (rim) => setThemeState((t) => ({ ...t, glass: { ...t.glass, rim } })),
-      setGlassCards: (cards) => setThemeState((t) => ({ ...t, glass: { ...t.glass, cards } })),
+      setGlassCards: (cardsIos) => setThemeState((t) => ({ ...t, glass: { ...t.glass, cardsIos } })),
+      setGlassCardLook: (cardLook) => setThemeState((t) => ({ ...t, glass: { ...t.glass, cardLook } })),
       setButtonShape: (buttonShape) => setThemeState((t) => ({ ...t, buttonShape })),
       setGlassNeon: (neon) => setThemeState((t) => ({ ...t, glass: { ...t.glass, neon } })),
       setPop: (patch) => {

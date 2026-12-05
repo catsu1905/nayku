@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { hasLiquidGlass } from '../components/Glass';
-import { GLASS_MATERIALS } from '../components/glass/materials';
+import { GLASS_MATERIALS, type LensMaterial } from '../components/glass/materials';
 import { ActivityIndicator, Alert, GestureResponderEvent, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { systemPreset, useTheme } from '../theme/ThemeProvider';
@@ -94,7 +94,7 @@ function GlassTile({ id, selected, size, onPress }: { id: ThemePresetId | 'syste
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const { theme, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
+  const { theme, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
   const t = useT();
@@ -261,7 +261,30 @@ export function ThemeStudioScreen() {
           {theme.glass.material === 'liquid' && hasLiquidGlass && (
             <>
               <Row title={t('studio.rim')} hint={t('studio.rim.hint')} right={<Toggle value={theme.glass.rim !== false} onChange={setGlassRim} />} />
-              <Row title={t('studio.liquidCards')} hint={t('studio.liquidCards.hint')} right={<Toggle value={theme.glass.cards !== false} onChange={setGlassCards} />} />
+              <Row title={t('studio.liquidCards')} hint={t('studio.liquidCards.hint')} right={<Toggle value={theme.glass.cardsIos === true} onChange={setGlassCards} />} />
+              {theme.glass.cardsIos !== true && (
+                <>
+                  <Row title={t('studio.cardLook')} hint={t('studio.cardLook.hint')} />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>
+                    {GLASS_MATERIALS.filter((m): m is LensMaterial => m !== 'liquid' && m !== 'neon').map((m) => {
+                      const on = (theme.glass.cardLook ?? 'clean') === m;
+                      return (
+                        <Tap
+                          key={m}
+                          kind="button"
+                          radius={16}
+                          haptic="select"
+                          onPress={() => setGlassCardLook(m)}
+                          accessibilityState={{ selected: on }}
+                          style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 16, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, backgroundColor: on ? accent : 'transparent' }}
+                        >
+                          <Text style={{ color: on ? theme.colors.onAccent : text, fontWeight: '800', fontSize: 13 }}>{t(`studio.material.${m}`)}</Text>
+                        </Tap>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
             </>
           )}
           {theme.glass.material !== 'neon' && !(theme.glass.material === 'liquid' && hasLiquidGlass) && (

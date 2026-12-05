@@ -29,7 +29,7 @@ import type { Language } from '../i18n/strings';
 import type { AmbientPresetId, Palette, ThemePresetId } from './presets';
 import type { SmokeTone } from './smokeTones';
 import type { PopSettings } from './pop';
-import type { GlassMaterial } from '../components/glass/materials';
+import type { GlassMaterial, LensMaterial } from '../components/glass/materials';
 
 // Nền của app: theo bộ màu, ảnh (cả GIF) hoặc video người dùng chọn
 export type BackgroundType = 'preset' | 'image' | 'video';
@@ -45,7 +45,9 @@ export interface Theme {
   colors: Palette; // tính tự động từ preset, không tự sửa
   style: UiStyle; // Theme Studio → Default (glass) / Pop
   pop: PopSettings; // Pop's own theme + look options (glass keeps preset / glass / effects)
-  glass: { blur: number; material?: GlassMaterial; neon?: string; lens?: boolean; rim?: boolean; cards?: boolean }; // cards: Liquid (iOS) also on in-page glass (off = dock only)
+  glass: { blur: number; material?: GlassMaterial; neon?: string; lens?: boolean; rim?: boolean; cardsIos?: boolean; cardLook?: LensMaterial };
+  // Liquid (iOS): iOS glass only on floating controls (dock, mini player, Live/Song/Feed, top buttons); cards in pages use
+  // cardLook (a Skia look) so the iOS glass can see them through itself. cardsIos: iOS glass on the cards too (06/12)
   // lens: refraction on/off; rim: Liquid (iOS) white edge on/off (Theme Studio, 05/12)
   // material: one of the 8 looks from the lens test page, or Neon (see components/glass/materials.ts)
   buttonShape: 'square' | 'round'; // Theme Studio → Button shape (Tyson 05/12)

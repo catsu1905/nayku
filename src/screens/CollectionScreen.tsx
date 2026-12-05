@@ -483,7 +483,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           <Tap kind="button" radius={TOP_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.glassBtn, { borderRadius: TOP_R }, glassShadow(0.5)]}>
             {(p) => (
               <>
-                <GlassFill radius={TOP_R} dark press={p} />
+                <GlassFill radius={TOP_R} dark press={p} dock />
                 <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
               </>
             )}
@@ -491,7 +491,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           <Tap kind="button" radius={TOP_R} shadow="fill" onPress={openMore} hitSlop={10} style={[styles.glassBtn, { borderRadius: TOP_R }, glassShadow(0.5)]}>
             {(p) => (
               <>
-                <GlassFill radius={TOP_R} dark press={p} />
+                <GlassFill radius={TOP_R} dark press={p} dock />
                 <Ionicons name="ellipsis-horizontal" size={22} color="#FFFFFF" />
               </>
             )}
@@ -550,7 +550,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             <Tap kind="button" radius={TOP_R} shadow="fill" onPress={goBack} hitSlop={10} style={[styles.glassBtn, { borderRadius: TOP_R }, gs]}>
               {(p) => (
                 <>
-                  <GlassFill radius={TOP_R} solid={0.45} slab press={p} />
+                  <GlassFill radius={TOP_R} solid={0.45} slab press={p} dock />
                   <Ionicons name="chevron-back" size={24} color={text} />
                 </>
               )}
@@ -558,7 +558,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             <Tap kind="button" radius={TOP_R} shadow="fill" onPress={openMore} hitSlop={10} style={[styles.glassBtn, { borderRadius: TOP_R }, gs]}>
               {(p) => (
                 <>
-                  <GlassFill radius={TOP_R} solid={0.45} slab press={p} />
+                  <GlassFill radius={TOP_R} solid={0.45} slab press={p} dock />
                   <Ionicons name="ellipsis-horizontal" size={22} color={text} />
                 </>
               )}
