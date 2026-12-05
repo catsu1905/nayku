@@ -45,7 +45,8 @@ export interface Theme {
   colors: Palette; // tính tự động từ preset, không tự sửa
   style: UiStyle; // Theme Studio → Default (glass) / Pop
   pop: PopSettings; // Pop's own theme + look options (glass keeps preset / glass / effects)
-  glass: { blur: number; material?: GlassMaterial; neon?: string; lens?: boolean; rim?: boolean }; // lens: refraction on/off; rim: Liquid (iOS) white edge on/off (Theme Studio, 05/12)
+  glass: { blur: number; material?: GlassMaterial; neon?: string; lens?: boolean; rim?: boolean; cards?: boolean }; // cards: Liquid (iOS) also on in-page glass (off = dock only)
+  // lens: refraction on/off; rim: Liquid (iOS) white edge on/off (Theme Studio, 05/12)
   // material: one of the 8 looks from the lens test page, or Neon (see components/glass/materials.ts)
   buttonShape: 'square' | 'round'; // Theme Studio → Button shape (Tyson 05/12)
   // Hiệu ứng nền của từng bộ: tuyết rơi (Snow), lá rơi (Green), bong bóng + cá (Ocean), hạt cà phê (Latte)

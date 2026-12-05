@@ -88,19 +88,15 @@ export function HomeBento({
   tab,
   onTab,
   onDonate,
-  onStats,
-  onEdit,
   onLayout,
   fontStyle,
 }: {
   greeting: string;
   landscape: boolean;
-  showTabs: boolean;
-  tab: HomeTabId;
-  onTab: (v: HomeTabId) => void;
+  showTabs?: boolean; // the old tab tiles (unused since the HomeSwitcher, 06/12)
+  tab?: HomeTabId;
+  onTab?: (v: HomeTabId) => void;
   onDonate: () => void;
-  onStats: () => void;
-  onEdit: () => void;
   onLayout?: (e: LayoutChangeEvent) => void;
   fontStyle?: any;
 }) {
@@ -116,28 +112,21 @@ export function HomeBento({
   const iconColor = (fill?: boolean) => (popMode.on && fill ? '#111111' : theme.colors.text);
   return (
     <View onLayout={onLayout} style={{ gap }}>
-      {/* Greeting sits straight on the background, no card (Tyson 05/12). Glass themes: a soft text shadow keeps it
-          readable over photos, video and starry skies; Pop stays flat */}
-      <View style={{ paddingHorizontal: 4, paddingTop: landscape ? 2 : 6, paddingBottom: 2 }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.greeting, { color: theme.colors.text, fontSize: landscape ? 26 : 32 }, lift && styles.lift, fontStyle]}>
-          {greeting}
-        </Text>
-        <Text numberOfLines={1} style={[{ color: theme.colors.textSecondary, fontSize: 14, fontWeight: '700', marginTop: 2 }, lift && styles.lift]}>
-          {second}
-        </Text>
+      {/* Greeting on the background, no card; Donate is a small money pill on the same row (Tyson 06/12). Stats and
+          Edit Home moved to Settings; Live / Song / Feed is the floating HomeSwitcher (HomeScreen). Glass themes: a soft
+          text shadow keeps the greeting readable over photos, video and starry skies; Pop stays flat */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: landscape ? 2 : 6, paddingBottom: 2 }}>
+        <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 4 }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.greeting, { color: theme.colors.text, fontSize: landscape ? 26 : 32 }, lift && styles.lift, fontStyle]}>
+            {greeting}
+          </Text>
+          <Text numberOfLines={1} style={[{ color: theme.colors.textSecondary, fontSize: 14, fontWeight: '700', marginTop: 2 }, lift && styles.lift]}>
+            {second}
+          </Text>
+        </View>
+        <PopButton height={44} fill={POP_ACCENTS.coral} accessibilityLabel={t('donate.button')} onPress={onDonate} style={{ width: 68 }} icon={<Ionicons name="cash-outline" size={22} color={iconColor(true)} />} />
       </View>
-      <View style={{ flexDirection: 'row', gap }}>
-        <View style={{ flex: 2, minWidth: 0 }}>
-          <PopButton height={rowH} fill={POP_ACCENTS.coral} label={t('donate.button')} accessibilityLabel={t('donate.button')} onPress={onDonate} style={{ width: '100%' }} icon={<Ionicons name="cash-outline" size={20} color={iconColor(true)} />} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <PopButton height={rowH} accessibilityLabel={t('stats.title')} onPress={onStats} style={{ width: '100%' }} icon={<Ionicons name="stats-chart" size={19} color={iconColor()} />} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <PopButton height={rowH} accessibilityLabel={t('home.edit.title')} onPress={onEdit} style={{ width: '100%' }} icon={<Ionicons name="options-outline" size={21} color={iconColor()} />} />
-        </View>
-      </View>
-      {showTabs && <HomeTabTiles value={tab} onChange={onTab} height={rowH} gap={gap} />}
+      {showTabs && tab && onTab && <HomeTabTiles value={tab} onChange={onTab} height={rowH} gap={gap} />}
     </View>
   );
 }

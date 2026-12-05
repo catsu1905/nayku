@@ -5,6 +5,7 @@ import { beginMotion, endMotion, JankMonitor, setPerfInfo, useRenderProbe, heapM
 import { updateCoverTint } from './src/theme/coverTint';
 import { LogScreen } from './src/screens/LogScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
+import { HomeEditScreen } from './src/screens/HomeEditScreen';
 import { AppleDock } from './src/components/AppleDock';
 import { AppleDockLand } from './src/components/AppleDockLand';
 import { ZyxDock } from './src/components/ZyxDock';
@@ -441,6 +442,8 @@ function Root() {
                   <LogScreen day={pg.day} />
                 ) : pg.type === 'stats' ? (
                   <StatsScreen />
+                ) : pg.type === 'homeEdit' ? (
+                  <HomeEditScreen />
                 ) : pg.type === 'dock' ? (
                   <DockSettingsScreen />
                 ) : pg.type === 'appIcon' ? (

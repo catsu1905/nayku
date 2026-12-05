@@ -105,6 +105,9 @@ export function SettingsScreen() {
         }
       />
       <Row title={t('settings.dock')} hint={t('settings.dockHint')} right={<Chevron />} onPress={() => push({ type: 'dock' })} />
+      {/* moved here from the Home header (06/12) */}
+      <Row title={t('home.edit.title')} hint={t('settings.homeEditHint')} right={<Chevron />} onPress={() => push({ type: 'homeEdit' })} />
+      <Row title={t('stats.title')} hint={t('settings.statsHint')} right={<Chevron />} onPress={() => push({ type: 'stats' })} />
       {/* hidden on builds without the native icon module (older installs that got this code by OTA update) */}
       {appIconsAvailable() && (
         <Row title={t('settings.appIcon')} hint={t('settings.appIconHint')} right={<Chevron />} onPress={() => push({ type: 'appIcon' })} />

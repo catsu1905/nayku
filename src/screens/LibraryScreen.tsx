@@ -420,13 +420,29 @@ export function LibraryScreen() {
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <View style={{ flex: 2, minWidth: 0 }}>
+            {/* Live (06/12): start a music room — where "Custom order" was, whiter than the icons, with the red live dot.
+                Online and signed in only; it replaces the big "Create music room" button */}
+            {!offlineNow && !!currentAccount() && (
+              <View style={{ flex: 2, minWidth: 0 }}>
+                <PopButton
+                  height={48}
+                  veil="white"
+                  style={{ width: '100%' }}
+                  onPress={() => setRoomOpen(true)}
+                  accessibilityLabel={t('room.createBtn')}
+                  icon={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#E5484D', borderWidth: popMode.on ? 1.5 : 0, borderColor: '#111111' }} />}
+                  label="Live"
+                />
+              </View>
+            )}
+            {/* sort: custom order ⇄ A–Z, icon only like its neighbours (06/12) */}
+            <View style={{ flex: 1, minWidth: 0 }}>
               <PopButton
                 height={48}
                 style={{ width: '100%' }}
+                accessibilityLabel={t(sort === 'recents' ? 'lib.customOrder' : 'lib.az')}
                 onPress={() => setSort((s) => (s === 'recents' ? 'alpha' : 'recents'))}
-                icon={<Ionicons name={sort === 'recents' ? 'swap-vertical' : 'text'} size={18} color={text} />}
-                label={t(sort === 'recents' ? 'lib.customOrder' : 'lib.az')}
+                icon={<Ionicons name={sort === 'recents' ? 'swap-vertical' : 'text'} size={20} color={text} />}
               />
             </View>
             {/* Only downloaded songs */}
@@ -464,20 +480,6 @@ export function LibraryScreen() {
                 }}
               />
             </PopCard>
-          </Animated.View>
-        )}
-        {/* Music room: online and signed in only */}
-        {!offlineNow && !!currentAccount() && (
-          <Animated.View entering={FadeInDown.duration(220)} style={{ paddingHorizontal: H_PAD, marginTop: 12 }}>
-            <PopButton
-              height={56}
-              fill={POP_ACCENTS.lime}
-              onPress={() => setRoomOpen(true)}
-              accessibilityLabel={t('room.createBtn')}
-              icon={<View style={{ width: 10, height: 10, borderRadius: 4, backgroundColor: '#E5484D', borderWidth: 1.5, borderColor: '#111111' }} />}
-              label={t('room.createBtn')}
-              style={{ width: '100%' }}
-            />
           </Animated.View>
         )}
 

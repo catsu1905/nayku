@@ -161,6 +161,7 @@ export function GlassFill({
   liquid,
   pressed = false,
   press,
+  dock = false,
   lens = true,
 }: {
   dock?: boolean; // the dock and its mini player (kept for callers; since 05/12 the dock uses the same glass as everything else)
@@ -232,7 +233,10 @@ export function GlassFill({
   // ---- Liquid (iOS): the dock's real Liquid Glass on everything (iOS 26+). It refracts whatever is behind, the list
   // included. Re-created after every fade / cover / app return (liquidEpoch.ts) so iOS never keeps a glass it did not draw.
   // "White rim" off: the glass view is made 4pt bigger on every side and clipped back, so iOS's white edge falls outside
-  if (material === 'liquid' && LG && real) {
+  // Dock see-through test (06/12): with Liquid on the cards too, the dock showed only the background through itself, not
+  // the cards under it (suspected iOS rule: Liquid Glass does not show other Liquid Glass under it). "cards" off keeps
+  // Liquid on the dock only and draws in-page glass as Clean, to check whether the dock then sees the cards
+  if (material === 'liquid' && LG && real && (dock || theme.glass.cards !== false)) {
     const crop = theme.glass.rim === false ? 4 : 0;
     const tint = g.level > 0.02 || solid > 0 ? `rgba(${glassRgb},${(0.22 * g.level + solid * 0.08).toFixed(2)})` : undefined;
     return (

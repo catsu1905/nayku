@@ -6,7 +6,10 @@ import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, trendingId } from '../data/trending';
 import { PostCard } from '../components/PostCard';
 import { RoomsPanel } from '../components/RoomsPanel';
-import { HOME_TAB_ORDER, HomeBento, HomeTabTiles } from '../components/HomeBento';
+import { HOME_TAB_ORDER, HomeBento } from '../components/HomeBento';
+import { HomeSwitcher } from '../components/HomeSwitcher';
+
+const SWITCH_H = 52; // HomeSwitcher's height
 import { feedKey, useFeed } from '../components/FeedList';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, LayoutChangeEvent, Modal, PixelRatio, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -147,27 +150,6 @@ const HOME_TABS: HomeTab[] = HOME_TAB_ORDER; // left to right as the tiles sit o
 
 // Small copy of the For You / Community switch that fades in at the top once the full one has scrolled away, so the
 // tab can be changed from anywhere in the list. y = scroll offset, end = where the full switch ends (both shared values)
-function StickyTabPill({ y, end, top, value, onChange }: { y: SharedValue<number>; end: SharedValue<number>; top: number; value: HomeTab; onChange: (v: HomeTab) => void }) {
-  const p = useSharedValue(0);
-  // Touchable only while shown: a React state flipped once per crossing (pointerEvents as an animated prop is not
-  // reliable on the new architecture, and an invisible pill would swallow taps on the posts under it)
-  const [live, setLive] = useState(false);
-  useAnimatedReaction(
-    () => end.value > 0 && y.value > end.value,
-    (on, prev) => {
-      if (on === prev) return;
-      p.value = withTiming(on ? 1 : 0, { duration: 180, easing: Easing.bezier(0.23, 1, 0.32, 1) });
-      scheduleOnRN(setLive, on);
-    }
-  );
-  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * -8 }] }));
-  return (
-    <Animated.View pointerEvents={live ? 'box-none' : 'none'} style={[{ position: 'absolute', left: 0, right: 0, top, alignItems: 'center' }, style]}>
-      <HomeTabTiles compact value={value} onChange={onChange} />
-    </Animated.View>
-  );
-}
-
 function CommunityEmpty({ posts, error, refresh }: { posts: unknown[] | null; error: string | null; refresh: () => void }) {
   const { theme } = useTheme();
   const t = useT();
@@ -862,7 +844,7 @@ function PlaylistPicks() {
 // ---------------------------------------------------------------------------
 // Chỉnh Home: bật/tắt khối và đổi thứ tự
 // ---------------------------------------------------------------------------
-function EditHome({ onClose }: { onClose: () => void }) {
+export function EditHome({ onClose }: { onClose?: () => void }) {
   const { theme, setHome } = useTheme();
   const t = useT();
   const { sections, hidden } = theme.home;
@@ -879,9 +861,11 @@ function EditHome({ onClose }: { onClose: () => void }) {
     <View style={[styles.editBox, { backgroundColor: surface }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
         <Text style={{ flex: 1, color: text, fontSize: 17, fontWeight: '800' }}>{t('home.edit.title')}</Text>
-        <Tap kind="button" radius={12} onPress={onClose} hitSlop={10}>
-          <Text style={{ color: accentText, fontSize: 15, fontWeight: '700' }}>{t('common.done')}</Text>
-        </Tap>
+        {onClose && (
+          <Tap kind="button" radius={12} onPress={onClose} hitSlop={10}>
+            <Text style={{ color: accentText, fontSize: 15, fontWeight: '700' }}>{t('common.done')}</Text>
+          </Tap>
+        )}
       </View>
       <Text style={{ color: textSecondary, fontSize: 13, marginBottom: 8 }}>{t('home.edit.hint')}</Text>
       {sections.map((s, i) => (
@@ -914,7 +898,6 @@ export function HomeScreen() {
   const t = useT();
   const pad = useContentInsets();
   const { push } = useNav();
-  const [editing, setEditing] = useState(false);
   const [tab, setTabState] = useState<HomeTab>(lastHomeTab);
   const tabChanged = useRef(false); // false until the first tab change, so opening the app does not slide
   const tabDir = useRef<1 | -1>(1); // which way the last tab change went, so the new content slides in from that side
@@ -924,7 +907,6 @@ export function HomeScreen() {
     switchedAt.current = Date.now();
     tabDir.current = HOME_TABS.indexOf(v) >= HOME_TABS.indexOf(lastHomeTab) ? 1 : -1;
     lastHomeTab = v;
-    setEditing(false);
     setTabState(v);
   };
   // dock Apple Music: cuộn xuống thì thu dock, cuộn lên thì mở lại
@@ -933,7 +915,7 @@ export function HomeScreen() {
     homeY.value = e.contentOffset.y;
   });
   useDockCollapse(homeY);
-  const tabsEnd = useSharedValue(0); // y where the full For You / Community switch ends, inside the scrolling content
+  const swAnchor = useSharedValue(0); // where the Live / Song / Feed bar's slot starts inside the scrolling content
   const listRef = useRef<any>(null); // the one portrait list (For You, Rooms and Community share it)
   // Another tab: the list goes back to the top, so the stored offset (and the small pill) reset too
   useEffect(() => {
@@ -1022,30 +1004,26 @@ export function HomeScreen() {
     }
   };
 
+  // Portrait: the Live / Song / Feed bar floats over the list (HomeSwitcher); the header keeps an empty slot for it and
+  // tells it where that slot is. Landscape: the bar sits in the left column like any other row
   const header = (from: 'up' | 'left') => (
-    <>
-      <Animated.View
-        entering={enter(0, from)}
-        style={{ marginBottom: 22 }}
-        onLayout={(e) => {
-          // portrait: the list's top padding comes before its header and is not counted in y; landscape has none
-          tabsEnd.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height + (landscape ? 0 : pad.top + 16);
-        }}
-      >
-        <HomeBento
-          greeting={t(greetingKey())}
-          landscape={landscape}
-          showTabs={!offline}
-          tab={tab}
-          onTab={setTab}
-          onDonate={() => push({ type: 'support' })}
-          onStats={() => push({ type: 'stats' })}
-          onEdit={() => setEditing((v) => !v)}
-          fontStyle={df}
-        />
-      </Animated.View>
-      {editing && <EditHome onClose={() => setEditing(false)} />}
-    </>
+    <Animated.View
+      entering={enter(0, from)}
+      style={{ marginBottom: 22 }}
+      onLayout={(e) => {
+        // portrait: the list's top padding comes before its header and is not counted in y
+        if (!landscape) swAnchor.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height - SWITCH_H + pad.top + 16;
+      }}
+    >
+      <HomeBento greeting={t(greetingKey())} landscape={landscape} onDonate={() => push({ type: 'support' })} fontStyle={df} />
+      {!offline && (landscape ? (
+        <View style={{ marginTop: 14 }}>
+          <HomeSwitcher value={tab} onChange={setTab} floating={false} />
+        </View>
+      ) : (
+        <View style={{ height: SWITCH_H, marginTop: 14 }} />
+      ))}
+    </Animated.View>
   );
   const community = tab === 'community' && !offline;
   const rooms = tab === 'rooms' && !offline;
@@ -1078,17 +1056,18 @@ export function HomeScreen() {
     );
   }
 
-  // Small switch that appears at the top after scrolling past the full one (portrait, online only)
+  // The one Live / Song / Feed bar (portrait, online only): rides with the list, sticks under the status bar, shrinks to
+  // a pill while scrolling down (HomeSwitcher.tsx)
   const pill = offline ? null : (
-    <StickyTabPill
-      y={homeY}
-      end={tabsEnd}
-      top={pad.top + 6}
+    <HomeSwitcher
       value={tab}
       onChange={(v) => {
-        log('ui', `bấm thanh tab dính: → ${v}`);
+        log('ui', `thanh Live/Song/Feed: → ${v}`);
         setTab(v);
       }}
+      y={homeY}
+      anchor={swAnchor}
+      stickTop={pad.top + 6}
     />
   );
 

@@ -94,7 +94,7 @@ function GlassTile({ id, selected, size, onPress }: { id: ThemePresetId | 'syste
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const { theme, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
+  const { theme, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
   const t = useT();
@@ -259,7 +259,10 @@ export function ThemeStudioScreen() {
             })}
           </View>
           {theme.glass.material === 'liquid' && hasLiquidGlass && (
-            <Row title={t('studio.rim')} hint={t('studio.rim.hint')} right={<Toggle value={theme.glass.rim !== false} onChange={setGlassRim} />} />
+            <>
+              <Row title={t('studio.rim')} hint={t('studio.rim.hint')} right={<Toggle value={theme.glass.rim !== false} onChange={setGlassRim} />} />
+              <Row title={t('studio.liquidCards')} hint={t('studio.liquidCards.hint')} right={<Toggle value={theme.glass.cards !== false} onChange={setGlassCards} />} />
+            </>
           )}
           {theme.glass.material !== 'neon' && !(theme.glass.material === 'liquid' && hasLiquidGlass) && (
             <Row title={t('studio.lens')} hint={t('studio.lens.hint')} right={<Toggle value={theme.glass.lens !== false} onChange={setGlassLens} />} />

@@ -69,6 +69,7 @@ export function PopButton({
   accessibilityLabel,
   badge,
   haptic,
+  veil,
 }: {
   haptic?: TapHaptic; // only for important actions (play/pause, like, send, tab change); never on every button
   icon?: React.ReactNode;
@@ -83,10 +84,14 @@ export function PopButton({
   children?: React.ReactNode;
   accessibilityLabel?: string;
   badge?: number;
+  // 'white': a lighter, whiter glass than the other buttons (Library's Live, 06/12): see-through white on Liquid and the
+  // other clear glasses, solid white on Frosted (with dark text). Pop: a white face
+  veil?: 'white';
 }) {
   const { theme } = useTheme();
   const pop = popMode.on;
   const R = squareRadius(height);
+  const solidWhite = veil === 'white' && !pop && theme.glass.material === 'frosted';
   const line = Math.min(popMode.line, 2.5);
   const face = fill ?? theme.colors.surface;
   return (
@@ -121,9 +126,10 @@ export function PopButton({
     >
       {!pop && <GlassFill radius={R} solid={0.4} slab />}
       {!pop && !!fill && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: R, backgroundColor: alpha(fill, 0.4) }]} />}
+      {!pop && veil === 'white' && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: R, backgroundColor: solidWhite ? 'rgba(255,255,255,0.94)' : 'rgba(255,255,255,0.26)' }]} />}
       {icon}
       {!!label && (
-        <Text numberOfLines={1} style={{ color: pop && fill ? '#111111' : theme.colors.text, fontSize: height >= 50 ? 16 : 14, fontWeight: '800' }}>
+        <Text numberOfLines={1} style={{ color: (pop && fill) || solidWhite ? '#111111' : theme.colors.text, fontSize: height >= 50 ? 16 : 14, fontWeight: '800' }}>
           {label}
         </Text>
       )}
