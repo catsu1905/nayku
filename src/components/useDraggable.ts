@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Animated, Easing, LayoutAnimation, PanResponder, Platform } from 'react-native';
+import { LayoutAnimation, Platform } from 'react-native';
+import { GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
+import { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { useDrag, usePlayerPick } from '../player/PlayerProvider';
@@ -7,7 +10,6 @@ import { Edge, MiniAnchor, Position } from '../theme/types';
 import { DOCK_GAP, DOCK_PADDING, dockCell, targetAnchor, targetPosition, useFrame } from './layout';
 import { log } from '../data/applog';
 
-const USE_NATIVE = Platform.OS !== 'web';
 const MERGE_PAD = 12; // ngón tay cách khối kia bao nhiêu px thì tính là chạm để hợp nhất
 const LONG_PRESS_MS = 300;
 // Bong bóng trượt về chỗ: lò xo giảm chấn tới hạn (damping = 2√stiffness) — giống "trượt có ma sát rồi hít về mép" trên
@@ -18,12 +20,19 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Target = Position | MiniAnchor | 'merge';
 
 function isOver(r: Rect | null, px: number, py: number) {
+  'worklet';
   if (!r) return false;
   return px > r.x - MERGE_PAD && px < r.x + r.w + MERGE_PAD && py > r.y - MERGE_PAD && py < r.y + r.h + MERGE_PAD;
 }
 
-const anchorKey = (a: MiniAnchor, digits: number) => `${a.edge}:${a.t.toFixed(digits)}`;
-const targetKey = (t: Target) => (typeof t === 'string' ? t : anchorKey(t, 2));
+const anchorKey = (a: MiniAnchor, digits: number) => {
+  'worklet';
+  return `${a.edge}:${a.t.toFixed(digits)}`;
+};
+const targetKey = (t: Target) => {
+  'worklet';
+  return typeof t === 'string' ? t : anchorKey(t, 2);
+};
 
 // kind 'dock': dock nhảy giữa 8 vị trí cố định. kind 'player': mini player nằm tự do dọc viền màn hình.
 // live: chỉ mini player dùng. Vị trí đang hiển thị nằm ở state cục bộ của MiniPlayer (đổi tức thì, nhẹ),
@@ -55,10 +64,11 @@ function mergeSlot(r: { x: number; y: number; w: number; h: number }, pos: Posit
   return { x: r.x + r.w / 2, y: r.y + r.h + grow - endOff };
 }
 
+// Feel pass 05/12: the drag runs on the UI thread (Gesture Handler + Reanimated). The finger is followed, the target spot
+// picked and the merge with the dock detected without the JS thread; JS only hears when the target changes and on release.
+// The dock still arms with a long press (its buttons keep working); the mini player lifts as soon as the finger moves 6px
 export function useDraggable(kind: 'dock' | 'player', live?: LiveAnchor) {
   const { theme, landscape, setDockPosition, setMiniPlayerAnchor, setMerged } = useTheme();
-  const landRef = useRef(landscape);
-  landRef.current = landscape;
   const { dockRef, playerRef } = usePlayerPick('dockRef', 'playerRef');
   const { drag, setDrag } = useDrag();
   const { width, height, left } = useFrame();
@@ -71,86 +81,106 @@ export function useDraggable(kind: 'dock' | 'player', live?: LiveAnchor) {
   const akey = kind === 'dock' ? theme.dock.position : anchorKey(anchor, 3);
   const posKey = akey;
 
-  const pan = useRef(new Animated.ValueXY()).current;
-  const scale = useRef(new Animated.Value(1)).current;
-  const opacity = useRef(new Animated.Value(1)).current;
+  // what is drawn: offset from the resting place, scale and opacity
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const scale = useSharedValue(1);
+  const opacity = useSharedValue(1);
 
-  const armed = useRef(false); // đã giữ đủ lâu, sẵn sàng kéo
-  const dragging = useRef(false); // đang kéo thật sự
+  // drag state on the UI thread
+  const armedSV = useSharedValue(0); // held long enough (dock) / ready
+  const dragSV = useSharedValue(0); // the pan gesture is active
+  const downX = useSharedValue(0);
+  const downY = useSharedValue(0);
+  const keySV = useSharedValue(''); // key of the target last reported to JS
+  const edgeSV = useSharedValue<Edge | null>(null);
+  const otherSV = useSharedValue<Rect | null>(null);
+  const geo = useSharedValue({ W: width, H: height, L: left, ins: { top: insets.top, bottom: insets.bottom, left: insets.left, right: insets.right }, margin: theme.dock.style.margin, land: landscape });
+  useEffect(() => {
+    geo.value = { W: width, H: height, L: left, ins: { top: insets.top, bottom: insets.bottom, left: insets.left, right: insets.right }, margin: theme.dock.style.margin, land: landscape };
+  }, [width, height, left, insets.top, insets.bottom, insets.left, insets.right, theme.dock.style.margin, landscape, geo]);
+
+  const armed = useRef(false);
   const start = useRef({ cx: 0, cy: 0 });
-  const otherRect = useRef<Rect | null>(null);
   const target = useRef<Target | null>(null);
-  const lastKey = useRef<string | null>(null);
-  const lastEdge = useRef<Edge | undefined>(undefined);
   const landFrom = useRef<{ cx: number; cy: number } | null>(null);
 
-  // PanResponder chỉ tạo một lần nên cần đọc giá trị mới nhất qua ref
-  const latest = useRef({ width, height, left, position, posKey, insets, margin: theme.dock.style.margin, live, akey, dockPos: theme.dock.position, dockLabels: theme.dock.labels });
-  latest.current = { width, height, left, position, posKey, insets, margin: theme.dock.style.margin, live, akey, dockPos: theme.dock.position, dockLabels: theme.dock.labels };
+  const latest = useRef({ position, live, akey, dockPos: theme.dock.position, dockLabels: theme.dock.labels, land: landscape });
+  latest.current = { position, live, akey, dockPos: theme.dock.position, dockLabels: theme.dock.labels, land: landscape };
 
   const active = drag?.kind === kind;
   const merging = !!drag && drag.kind !== kind && drag.target === 'merge';
 
-  // Nổi lên và phóng nhẹ khi đang giữ/kéo, hoặc khi khối kia đang kéo tới để hợp nhất
+  // Lifts and grows a little while held / dragged, or while the other block is being dragged onto it to merge
   useEffect(() => {
-    Animated.timing(scale, { toValue: active || merging ? 1.06 : 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE }).start();
+    scale.value = withTiming(active || merging ? 1.06 : 1, { duration: 200, easing: Easing.out(Easing.cubic) });
   }, [active, merging, scale]);
 
-  const snapBack = () => {
+  const snapBack = (vx = 0, vy = 0) => {
     if (latest.current.live) {
-      // Mini player: trượt về chỗ cũ như tấm kính trên mặt bàn (lò xo giảm chấn tới hạn: không vượt, không nảy)
-      Animated.spring(pan, { toValue: { x: 0, y: 0 }, ...GLIDE, useNativeDriver: USE_NATIVE }).start();
+      // Mini player: glides back like a glass slab on a desk, keeping the speed of the release (no overshoot)
+      tx.value = withSpring(0, { ...GLIDE, velocity: vx });
+      ty.value = withSpring(0, { ...GLIDE, velocity: vy });
       return;
     }
-    Animated.timing(pan, { toValue: { x: 0, y: 0 }, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE }).start();
+    const cfg = { duration: 240, easing: Easing.out(Easing.cubic) };
+    tx.value = withTiming(0, cfg);
+    ty.value = withTiming(0, cfg);
   };
 
   const reset = () => {
-    dragging.current = false;
     armed.current = false;
+    armedSV.value = 0;
     target.current = null;
-    lastKey.current = null;
-    lastEdge.current = undefined;
+    keySV.value = '';
+    edgeSV.value = null;
   };
 
-  const finish = (dx: number, dy: number, vx = 0, vy = 0) => {
+  const onTarget = (next: Target) => {
+    target.current = next;
+    setDrag({ kind, target: next });
+  };
+
+  const afterMerge = () => {
+    if (Platform.OS !== 'web') LayoutAnimation.configureNext(DOCK_RESIZE);
+    setMerged(true);
+    setDrag(null);
+  };
+
+  // dx, dy: how far the finger moved; vx, vy: release speed in px/s; thrown: where a throw lands (mini player)
+  const finish = (dx: number, dy: number, vx: number, vy: number, thrown: Target | null) => {
+    if (thrown) target.current = thrown;
     const t = target.current;
     reset();
 
     if (t === 'merge') {
-      const r = otherRect.current;
+      const r = otherSV.value;
       if (kind === 'player' && r) {
-        // Bay thẳng vào đúng ô cuối của dock (chỗ mục Player sẽ hiện ra), nhỏ dần và mờ ở đoạn cuối,
-        // rồi dock giãn ra êm (LayoutAnimation) và mục Player hiện dần đúng tại chỗ bong bóng vừa đáp xuống
+        // Fly straight into the dock's last cell (where the Player item appears), shrinking and fading at the end,
+        // then the dock widens smoothly and the Player item fades in right where the bubble landed
         const { x: cx, y: cy } = mergeSlot(r, latest.current.dockPos, latest.current.dockLabels);
-        const tx = cx - start.current.cx;
-        const ty = cy - start.current.cy;
         log('ui', 'thả mini player vào dock');
         const ease = Easing.inOut(Easing.cubic);
-        Animated.parallel([
-          Animated.timing(pan, { toValue: { x: tx, y: ty }, duration: 280, easing: ease, useNativeDriver: USE_NATIVE }),
-          Animated.timing(scale, { toValue: 0.55, duration: 280, easing: ease, useNativeDriver: USE_NATIVE }),
-          Animated.timing(opacity, { toValue: 0, duration: 280, easing: Easing.in(Easing.quad), useNativeDriver: USE_NATIVE }),
-        ]).start(() => {
-          if (Platform.OS !== 'web') LayoutAnimation.configureNext(DOCK_RESIZE);
-          setMerged(true);
-          setDrag(null);
+        tx.value = withTiming(cx - start.current.cx, { duration: 280, easing: ease });
+        ty.value = withTiming(cy - start.current.cy, { duration: 280, easing: ease });
+        scale.value = withTiming(0.55, { duration: 280, easing: ease });
+        opacity.value = withTiming(0, { duration: 280, easing: Easing.in(Easing.quad) }, (done) => {
+          'worklet';
+          if (done) scheduleOnRN(afterMerge);
         });
       } else {
-        // Dock thả lên mini player: mini player được nhập vào dock
-        if (Platform.OS !== 'web') LayoutAnimation.configureNext(DOCK_RESIZE);
-        setMerged(true);
-        setDrag(null);
+        // The dock dropped onto the mini player: the mini player joins the dock
+        afterMerge();
         snapBack();
       }
       return;
     }
 
-    // Mini player: thả ở đâu nằm ở đó (dán vào viền gần nhất)
+    // Mini player: stays where it is dropped (stuck to the nearest edge)
     if (t && typeof t !== 'string') {
       if (anchorKey(t, 3) !== latest.current.akey) {
-        const live = latest.current.live;
-        if (live) live.drop(t, dx, dy, vx, vy);
+        const l = latest.current.live;
+        if (l) l.drop(t, dx, dy, vx / 1000, vy / 1000);
         else {
           landFrom.current = { cx: start.current.cx + dx, cy: start.current.cy + dy };
           setMiniPlayerAnchor(t);
@@ -159,11 +189,11 @@ export function useDraggable(kind: 'dock' | 'player', live?: LiveAnchor) {
         return;
       }
       setDrag(null);
-      snapBack();
+      snapBack(vx, vy);
       return;
     }
 
-    // Dock: nhảy tới một trong 8 vị trí
+    // Dock: jumps to one of the 8 places
     if (t && t !== latest.current.position) {
       landFrom.current = { cx: start.current.cx + dx, cy: start.current.cy + dy };
       setDockPosition(t);
@@ -181,107 +211,144 @@ export function useDraggable(kind: 'dock' | 'player', live?: LiveAnchor) {
     snapBack();
   };
 
-  const responder = useRef(
-    PanResponder.create({
-      // Dock: chỉ nhận cử chỉ kéo sau khi đã giữ lâu, để các nút bên trong vẫn bấm bình thường.
-      // Mini player: kéo được ngay (như trang thử trên web) — ngón tay di quá 6px là cầm lên, chạm nhẹ vẫn là mở player
-      onMoveShouldSetPanResponder: (_, g) => armed.current || (kind === 'player' && !landRef.current && Math.hypot(g.dx, g.dy) > 6),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        if (!armed.current) arm(); // mini player kéo ngay không cần giữ lâu: chuẩn bị như lúc giữ lâu
-        dragging.current = true;
-      },
-      onPanResponderMove: (_, g) => {
-        pan.setValue({ x: g.dx, y: g.dy });
-        const { width: W, height: H, left: L, insets: ins, margin } = latest.current;
-        let next: Target;
-        if (isOver(otherRect.current, g.moveX, g.moveY)) next = 'merge';
-        else if (kind === 'dock') next = targetPosition(g.moveX - L, g.moveY, W, H);
-        else {
-          next = targetAnchor(g.moveX - L, g.moveY, W, H, ins, margin, lastEdge.current);
-          lastEdge.current = next.edge;
-        }
-
-        const key = targetKey(next);
-        if (lastKey.current !== key) {
-          lastKey.current = key;
-          target.current = next;
-          setDrag({ kind, target: next });
-        }
-      },
-      onPanResponderRelease: (_, g) => {
-        // Ném có quán tính (như tấm kính trượt trên mặt bàn): đoán chỗ nó sẽ trượt tới theo vận tốc lúc buông tay,
-        // rồi chọn vị trí theo chỗ đó thay vì chỗ ngón tay đang đứng
-        if (kind === 'player' && target.current !== 'merge') {
-          const K = 240; // ms — quãng trượt ≈ vận tốc × K (ma sát mặt bàn)
-          const { width: W, height: H, left: L, insets: ins, margin } = latest.current;
-          const px = Math.max(0, Math.min(W, g.moveX - L + g.vx * K));
-          const py = Math.max(0, Math.min(H, g.moveY + g.vy * K));
-          if (Math.hypot(g.vx, g.vy) > 0.25 && !isOver(otherRect.current, px + L, py)) {
-            const next = targetAnchor(px, py, W, H, ins, margin, lastEdge.current);
-            target.current = next;
-            lastKey.current = targetKey(next);
-          }
-        }
-        finish(g.dx, g.dy, g.vx, g.vy);
-      },
-      onPanResponderTerminate: () => cancel(),
-    })
-  ).current;
-
-  // Gọi khi giữ đủ lâu: đo vị trí của mình và của khối kia, rồi bật hiệu ứng nổi lên
+  // Called after a long press (or when the mini player starts moving): measure itself and the other block, then lift
   const arm = () => {
-    // Màn hình ngang: dock và mini player nằm cố định (cạnh phải / góc dưới phải), không kéo đổi chỗ
-    if (armed.current || landRef.current) return;
+    // Landscape: the dock and the mini player stay put (right edge / bottom-right corner)
+    if (armed.current || latest.current.land) return;
     armed.current = true;
+    armedSV.value = 1;
     target.current = null;
-    lastKey.current = null;
+    keySV.value = '';
     if (latest.current.live) start.current = latest.current.live.origin();
     else
       selfRef.current?.measureInWindow((x, y, w, h) => {
         start.current = { cx: x + w / 2, cy: y + h / 2 };
       });
-    if (otherRef.current) {
-      otherRef.current.measureInWindow((x, y, w, h) => {
-        otherRect.current = { x, y, w, h };
-      });
-    } else {
-      otherRect.current = null;
-    }
+    otherSV.value = null;
+    otherRef.current?.measureInWindow((x, y, w, h) => {
+      otherSV.value = { x, y, w, h };
+    });
     setDrag({ kind, target: latest.current.position });
   };
 
-  // Nhả tay mà chưa kéo thì tắt hiệu ứng
+  // Let go without dragging: drop the lift
   const disarm = () => {
-    if (dragging.current || !armed.current) return;
+    if (dragSV.value || !armed.current) return;
     armed.current = false;
+    armedSV.value = 0;
     setDrag(null);
   };
 
-  // Sau khi đổi vị trí: bay mượt từ chỗ vừa thả sang vị trí mới
+  const isPlayer = kind === 'player';
+  // the target spot for a finger at (px, py) on the screen
+  const pick = (px: number, py: number): Target => {
+    'worklet';
+    const g = geo.value;
+    if (isOver(otherSV.value, px, py)) return 'merge';
+    if (!isPlayer) return targetPosition(px - g.L, py, g.W, g.H);
+    const a = targetAnchor(px - g.L, py, g.W, g.H, g.ins as any, g.margin, edgeSV.value ?? undefined);
+    edgeSV.value = a.edge;
+    return a;
+  };
+
+  const gesture = usePanGesture({
+    manualActivation: true,
+    onTouchesDown: (e) => {
+      'worklet';
+      const t = e.allTouches[0];
+      if (!t) return;
+      downX.value = t.absoluteX;
+      downY.value = t.absoluteY;
+    },
+    onTouchesMove: (e) => {
+      'worklet';
+      if (dragSV.value) return;
+      const t = e.allTouches[0];
+      if (!t) return;
+      const moved = Math.hypot(t.absoluteX - downX.value, t.absoluteY - downY.value);
+      // Dock: only after the long press armed it. Mini player: as soon as the finger moves 6px (portrait only)
+      if (armedSV.value || (isPlayer && !geo.value.land && moved > 6)) {
+        dragSV.value = 1;
+        GestureStateManager.activate(e.handlerTag);
+      }
+    },
+    onActivate: () => {
+      'worklet';
+      dragSV.value = 1;
+      if (!armedSV.value) scheduleOnRN(arm);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      tx.value = e.translationX;
+      ty.value = e.translationY;
+      const next = pick(e.absoluteX, e.absoluteY);
+      const key = targetKey(next);
+      if (key !== keySV.value) {
+        keySV.value = key;
+        scheduleOnRN(onTarget, next);
+      }
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.canceled) {
+        scheduleOnRN(cancel);
+        return;
+      }
+      // A throw (like a glass slab sliding on a desk): guess where it would slide to from the release speed and pick
+      // the spot there instead of under the finger
+      let thrown: Target | null = null;
+      if (isPlayer && keySV.value !== 'merge') {
+        const K = 0.24; // s: slide distance ≈ speed × K (desk friction)
+        const g = geo.value;
+        const px = Math.max(g.L, Math.min(g.L + g.W, e.absoluteX + e.velocityX * K));
+        const py = Math.max(0, Math.min(g.H, e.absoluteY + e.velocityY * K));
+        if (Math.hypot(e.velocityX, e.velocityY) > 250 && !isOver(otherSV.value, px, py)) thrown = pick(px, py);
+      }
+      scheduleOnRN(finish, e.translationX, e.translationY, e.velocityX, e.velocityY, thrown);
+    },
+    onFinalize: () => {
+      'worklet';
+      dragSV.value = 0;
+    },
+  });
+
+  // After the place changed: glide smoothly from where it was dropped to the new place
   useLayoutEffect(() => {
     const from = landFrom.current;
     if (!from) return;
     landFrom.current = null;
-    pan.stopAnimation();
-    pan.setValue({ x: 0, y: 0 });
-    opacity.setValue(0);
+    cancelAnimation(tx);
+    cancelAnimation(ty);
+    tx.value = 0;
+    ty.value = 0;
+    opacity.value = 0;
     selfRef.current?.measureInWindow((x, y, w, h) => {
-      pan.setValue({ x: from.cx - (x + w / 2), y: from.cy - (y + h / 2) });
-      opacity.setValue(1);
-      // Trượt về chỗ mới như vật có khối lượng: lò xo giảm chấn tới hạn, tới nơi là dừng (không vượt, không nảy)
-      Animated.spring(pan, { toValue: { x: 0, y: 0 }, stiffness: 140, damping: 24, mass: 1, overshootClamping: true, useNativeDriver: USE_NATIVE }).start();
+      tx.value = from.cx - (x + w / 2);
+      ty.value = from.cy - (y + h / 2);
+      opacity.value = 1;
+      // Slides into place like something with weight: critically damped, stops on arrival (no overshoot)
+      const cfg = { stiffness: 140, damping: 24, mass: 1, overshootClamping: true };
+      tx.value = withSpring(0, cfg);
+      ty.value = withSpring(0, cfg);
     });
-  }, [posKey]);
+  }, [posKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const moveStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }, { translateY: ty.value }] }));
+  const liftStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scale: scale.value }] }));
+  const fullStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }] }));
 
   return {
-    pan,
+    tx,
+    ty,
     scale,
     opacity,
+    gesture,
+    moveStyle, // translate only (mini player: outer view)
+    liftStyle, // scale + opacity (mini player: inner view)
+    fullStyle, // all three (dock)
     active,
     merging,
     zIndex: active ? 30 : kind === 'dock' ? 5 : 10,
-    panHandlers: responder.panHandlers,
     pressProps: { onLongPress: arm, delayLongPress: LONG_PRESS_MS, onPressOut: disarm },
   };
 }

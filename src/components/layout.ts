@@ -69,10 +69,16 @@ function place(position: Position, insets: EdgeInsets, m: number, offset = 0): V
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const clamp = (v: number, lo: number, hi: number) => {
+  'worklet';
+  return Math.max(lo, Math.min(hi, v));
+};
 
 export const FULL_LENGTH = MP_ALBUM + 3 * MP_BUTTON + 3 * MP_GAP + MP_PADDING * 2;
-export const edgeVertical = (e: Edge) => e === 'left' || e === 'right';
+export const edgeVertical = (e: Edge) => {
+  'worklet';
+  return e === 'left' || e === 'right';
+};
 
 // Kích thước mini player: dạng đầy đủ (thanh dài) hoặc dạng bubble (hình tròn / vuông bo góc)
 export function miniSize(edge: Edge, collapsed: boolean) {
@@ -187,7 +193,9 @@ export function resolveMini(theme: Theme, insets: EdgeInsets, W: number, H: numb
 
 // Từ điểm ngón tay đang ở, tìm cạnh gần nhất và vị trí dọc theo cạnh đó.
 // prev: cạnh đang chọn. Gần góc thì giữ cạnh cũ trừ khi cạnh kia gần hơn hẳn, để không nhảy qua lại giữa hai cạnh.
+// worklet: the drag of the mini player picks its spot on the UI thread
 export function targetAnchor(px: number, py: number, W: number, H: number, insets: EdgeInsets, m: number, prev?: Edge): MiniAnchor {
+  'worklet';
   const d: Record<Edge, number> = { left: px, right: W - px, top: py, bottom: H - py };
   let edge = (Object.keys(d) as Edge[]).reduce((a, b) => (d[a] <= d[b] ? a : b));
   if (prev && prev !== edge && d[prev] <= d[edge] + 40) edge = prev;
@@ -204,6 +212,7 @@ export function computeLayout(theme: Theme, insets: EdgeInsets) {
 
 // Chia màn hình thành lưới 3x3. Ô giữa thì chọn cạnh gần nhất.
 export function targetPosition(x: number, y: number, w: number, h: number): Position {
+  'worklet';
   const col = x < w / 3 ? 0 : x > (w * 2) / 3 ? 2 : 1;
   const row = y < h / 3 ? 0 : y > (h * 2) / 3 ? 2 : 1;
 

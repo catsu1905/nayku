@@ -2,6 +2,8 @@ import React, { startTransition, useCallback, useEffect, useLayoutEffect, useRef
 import { ArtSlab, glassShadow, solidShadow } from './Glass';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GestureDetector } from 'react-native-gesture-handler';
+import RAnimated, { cancelAnimation, Easing as REasing, withSpring, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { GLIDE, useDraggable } from './useDraggable';
@@ -112,10 +114,13 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
     if (!l) return;
     const ox = prevGeom.x + l.dx - geom.x;
     const oy = prevGeom.y + l.dy - geom.y;
-    d.pan.stopAnimation();
-    d.pan.setValue({ x: ox, y: oy });
+    cancelAnimation(d.tx);
+    cancelAnimation(d.ty);
+    d.tx.value = ox;
+    d.ty.value = oy;
     // Trượt tiếp từ đúng vận tốc lúc buông tay rồi hít vào chỗ mới (trước đây: luôn bay 220ms, bỏ qua cú ném → khựng lúc nhả)
-    Animated.spring(d.pan, { toValue: { x: 0, y: 0 }, velocity: { x: clampV(l.vx), y: clampV(l.vy) } as any, ...GLIDE, useNativeDriver: USE_NATIVE }).start();
+    d.tx.value = withSpring(0, { ...GLIDE, velocity: clampV(l.vx) });
+    d.ty.value = withSpring(0, { ...GLIDE, velocity: clampV(l.vy) });
   }, [geom.x, geom.y, anchor.edge, anchor.t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bong bóng lún nhẹ khi ngón tay chạm vào
@@ -131,30 +136,33 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
   useLayoutEffect(() => {
     if (theme.miniPlayer.merged || hidden) return;
     const origin = emergeFrom;
-    d.pan.stopAnimation();
-    d.scale.stopAnimation();
-    d.opacity.stopAnimation();
-    d.pan.setValue({ x: 0, y: 0 });
+    cancelAnimation(d.tx);
+    cancelAnimation(d.ty);
+    cancelAnimation(d.scale);
+    cancelAnimation(d.opacity);
+    d.tx.value = 0;
+    d.ty.value = 0;
     // Lúc bấm mở player, hiệu ứng lún (0.9) bị ngắt giữa chừng vì bong bóng ẩn đi ngay => hiện lại phải về đúng cỡ,
     // nếu không player thu về đúng 60pt rồi bong bóng lại hiện ở 54pt (trông như giật nhỏ lại)
     press.stopAnimation();
     press.setValue(1);
 
     if (!origin) {
-      d.scale.setValue(1);
-      d.opacity.setValue(1);
+      d.scale.value = 1;
+      d.opacity.value = 1;
       return;
     }
 
-    d.scale.setValue(0.3);
-    d.opacity.setValue(0);
     const g = geomRef.current;
-    d.pan.setValue({ x: origin.cx - (g.x + half), y: origin.cy - (g.y + half) });
-    Animated.parallel([
-      Animated.timing(d.pan, { toValue: { x: 0, y: 0 }, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE }),
-      Animated.timing(d.scale, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE }),
-      Animated.timing(d.opacity, { toValue: 1, duration: 160, useNativeDriver: USE_NATIVE }),
-    ]).start();
+    d.scale.value = 0.3;
+    d.opacity.value = 0;
+    d.tx.value = origin.cx - (g.x + half);
+    d.ty.value = origin.cy - (g.y + half);
+    const out = { duration: 320, easing: REasing.out(REasing.cubic) };
+    d.tx.value = withTiming(0, out);
+    d.ty.value = withTiming(0, out);
+    d.scale.value = withTiming(1, out);
+    d.opacity.value = withTiming(1, { duration: 160 });
     setEmergeFrom(null);
   }, [theme.miniPlayer.merged, hidden]);
 
@@ -173,11 +181,13 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
   return (
     <View pointerEvents={hidden ? 'none' : 'box-none'} style={[styles.layer, { left: rect.x, top: rect.y, zIndex: d.zIndex, opacity: hidden ? 0 : 1 }]}>
       <View ref={playerRef} collapsable={false} pointerEvents="box-none" style={{ width: S, height: S }}>
-        <Animated.View {...d.panHandlers} style={{ width: S, height: S, transform: [{ translateX: d.pan.x }, { translateY: d.pan.y }] }}>
-          <Animated.View
+        <GestureDetector gesture={d.gesture}>
+        <RAnimated.View style={[{ width: S, height: S }, d.moveStyle]}>
+          <RAnimated.View
             style={[
-              { width: S, height: S, borderRadius: bubbleRadius, borderCurve: 'continuous', opacity: d.opacity, transform: [{ scale: d.scale }] },
+              { width: S, height: S, borderRadius: bubbleRadius, borderCurve: 'continuous' },
               solidShadow(1.15, theme.colors.glassTint !== 'dark'),
+              d.liftStyle,
             ]}
           >
             <Pressable
@@ -194,14 +204,15 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
                 <ArtSlab track={track} size={S} radius={bubbleRadius} />
               </Animated.View>
             </Pressable>
-          </Animated.View>
-        </Animated.View>
+          </RAnimated.View>
+        </RAnimated.View>
+        </GestureDetector>
       </View>
     </View>
   );
 }
 
-// Vận tốc ngón tay (px/ms) → px/giây cho lò xo của Animated, giới hạn để cú ném quá mạnh không văng vọt
+// Vận tốc ngón tay (px/ms) → px/giây cho lò xo, giới hạn để cú ném quá mạnh không văng vọt
 const clampV = (v: number) => Math.max(-4, Math.min(4, v || 0)) * 1000;
 
 const styles = StyleSheet.create({

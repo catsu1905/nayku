@@ -6,7 +6,8 @@ import type { Post } from '../data/social';
 export const feedKey = (p: Post) => `${p.id}:${p.repostedBy?.id ?? ''}`;
 
 // Dữ liệu bảng tin: tải trang đầu (limit bài), kéo để làm mới, tải thêm bài cũ hơn khi cuộn tới cuối
-export function useFeed(limit: number) {
+// enabled = false: no fetch yet (Home keeps one list for all its tabs and only loads posts once Community is opened)
+export function useFeed(limit: number, enabled = true) {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,7 +49,9 @@ export function useFeed(limit: number) {
       });
   }, [limit, more]);
 
-  useEffect(() => refresh(), [refresh]);
+  useEffect(() => {
+    if (enabled && postsRef.current === null) refresh();
+  }, [refresh, enabled]);
   useEffect(() => onPostPatch((p) => setPosts((l) => (l ? applyPatch(l, p) : l))), []);
   return { posts, error, refreshing, more, refresh, loadMore };
 }

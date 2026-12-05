@@ -917,8 +917,10 @@ export function HomeScreen() {
   const [tab, setTabState] = useState<HomeTab>(lastHomeTab);
   const tabChanged = useRef(false); // false until the first tab change, so opening the app does not slide
   const tabDir = useRef<1 | -1>(1); // which way the last tab change went, so the new content slides in from that side
+  const switchedAt = useRef(0); // when the tab last changed: only rows that mount right then slide in
   const setTab = (v: HomeTab) => {
     tabChanged.current = true;
+    switchedAt.current = Date.now();
     tabDir.current = HOME_TABS.indexOf(v) >= HOME_TABS.indexOf(lastHomeTab) ? 1 : -1;
     lastHomeTab = v;
     setEditing(false);
@@ -931,10 +933,10 @@ export function HomeScreen() {
   });
   useDockCollapse(homeY);
   const tabsEnd = useSharedValue(0); // y where the full For You / Community switch ends, inside the scrolling content
-  const scrollRef = useRef<any>(null); // For You list
-  const feedRef = useRef<any>(null); // Community list
-  // Another tab: the new list starts at the top, so the stored offset (and the small pill) must reset too
+  const listRef = useRef<any>(null); // the one portrait list (For You, Rooms and Community share it)
+  // Another tab: the list goes back to the top, so the stored offset (and the small pill) reset too
   useEffect(() => {
+    listRef.current?.scrollToOffset?.({ offset: 0, animated: false });
     homeY.value = 0;
   }, [tab, homeY]);
   // Home pressed again on the dock: scroll to the top and show the dock
@@ -942,8 +944,7 @@ export function HomeScreen() {
     () =>
       onHomeReselect(() => {
         log('ui', 'bấm Home lần nữa: cuộn về đầu');
-        scrollRef.current?.scrollTo?.({ y: 0, animated: true });
-        feedRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+        listRef.current?.scrollToOffset?.({ offset: 0, animated: true });
         setDockCollapsed(false);
       }),
     []
@@ -1026,8 +1027,8 @@ export function HomeScreen() {
         entering={enter(0, from)}
         style={{ marginBottom: 22 }}
         onLayout={(e) => {
-          // the Community list adds its own top padding before the header; the For You scroll view already counts it in y
-          tabsEnd.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height + (tab === 'community' ? pad.top + 16 : 0);
+          // portrait: the list's top padding comes before its header and is not counted in y; landscape has none
+          tabsEnd.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height + (landscape ? 0 : pad.top + 16);
         }}
       >
         <HomeBento
@@ -1090,69 +1091,33 @@ export function HomeScreen() {
     />
   );
 
-  if (community)
-    return (
-      <View style={{ flex: 1 }}>
-        {/* the container slides, never the rows of the list */}
-        <Animated.View key="community" entering={switchEnter()} style={{ flex: 1 }}>
-          <CommunityList header={header('up')} onScroll={dockScroll} listRef={feedRef} />
+  // Portrait: ONE list for all three tabs, so the header (greeting + tab buttons) stays mounted and still while the tab
+  // changes (05/12: Community used its own list, so the header was built again and slid in with it — the buttons glitched).
+  // For You and Rooms sit under the header; Community's posts are the list's rows
+  const rowEnter = (index: number) => (index < 6 && Date.now() - switchedAt.current < 400 ? switchEnter() : undefined);
+  const body = community ? null : rooms ? (
+    <Animated.View key="rooms" entering={switchEnter()}>
+      <RoomsPanel />
+    </Animated.View>
+  ) : (
+    <Animated.View key="forYou" entering={switchEnter()}>
+      {offline && (
+        <View style={{ marginBottom: 30 }}>
+          <Downloaded />
+        </View>
+      )}
+      {visible.map((s, i) => (
+        <Animated.View key={s} entering={enter(i + 1, 'up')} style={{ marginTop: i === 0 ? 0 : 30 }}>
+          {render(s)}
         </Animated.View>
-        {pill}
-      </View>
-    );
-
-  if (rooms)
-    return (
-      <View style={{ flex: 1 }}>
-        <Animated.ScrollView
-          onScroll={dockScroll}
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingTop: pad.top + 16, paddingBottom: pad.bottom + pad.endPadding, paddingLeft: pad.left + PAD, paddingRight: pad.right + PAD }}
-        >
-          {header('up')}
-          <Animated.View key="rooms" entering={switchEnter()}>
-            <RoomsPanel />
-          </Animated.View>
-        </Animated.ScrollView>
-        {pill}
-      </View>
-    );
-
+      ))}
+      {visible.length === 0 && <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>}
+    </Animated.View>
+  );
   return (
     <View style={{ flex: 1 }}>
-    <Animated.ScrollView
-      ref={scrollRef}
-      onScroll={dockScroll}
-      scrollEventThrottle={16}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{
-        paddingTop: pad.top + 16,
-        paddingBottom: pad.bottom + pad.endPadding,
-        paddingLeft: pad.left + PAD,
-        paddingRight: pad.right + PAD,
-      }}
-    >
-      {header('up')}
-
-      <Animated.View key="forYou" entering={switchEnter()}>
-        {offline && (
-          <View style={{ marginBottom: 30 }}>
-            <Downloaded />
-          </View>
-        )}
-        {visible.map((s, i) => (
-          <Animated.View key={s} entering={enter(i + 1, 'up')} style={{ marginTop: i === 0 ? 0 : 30 }}>
-            {render(s)}
-          </Animated.View>
-        ))}
-        {visible.length === 0 && (
-          <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>
-        )}
-      </Animated.View>
-    </Animated.ScrollView>
-    {pill}
+      <HomeList header={header('up')} body={body} community={community} onScroll={dockScroll} listRef={listRef} rowEnter={rowEnter} />
+      {pill}
     </View>
   );
 }
@@ -1200,28 +1165,51 @@ const styles = StyleSheet.create({
   popBox: { borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });
 
-// Portrait Community tab: Home's header + tabs on top, then every post. Pull to refresh, older posts load near the end
-function CommunityList({ header, onScroll, listRef }: { header: React.ReactNode; onScroll: ReturnType<typeof useAnimatedScrollHandler>; listRef?: React.Ref<any> }) {
+// Portrait Home list: the header (greeting + tab buttons) on top, then For You / Rooms (`body`), or Community's posts as
+// rows. Posts load the first time Community opens and stay while other tabs show. Pull to refresh and older posts on
+// Community only
+function HomeList({
+  header, body, community, onScroll, listRef, rowEnter,
+}: {
+  header: React.ReactNode;
+  body: React.ReactNode;
+  community: boolean;
+  onScroll: ReturnType<typeof useAnimatedScrollHandler>;
+  listRef?: React.Ref<any>;
+  rowEnter: (index: number) => any;
+}) {
   const { theme } = useTheme();
   const pad = useContentInsets();
-  const { posts, error, refreshing, more, refresh, loadMore } = useFeed(20);
+  const { posts, error, refreshing, more, refresh, loadMore } = useFeed(20, community);
   const { accent, accentText } = theme.colors;
+  const rows = community ? (posts ?? []) : [];
   return (
     <Animated.FlatList
       ref={listRef}
-      data={posts ?? []}
+      data={rows}
       keyExtractor={feedKey}
       onScroll={onScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
-      onEndReached={loadMore}
+      keyboardShouldPersistTaps="handled"
+      onEndReached={community ? loadMore : undefined}
       onEndReachedThreshold={0.6}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => refresh(true)} tintColor={accent} colors={[accent]} />}
+      refreshControl={community ? <RefreshControl refreshing={refreshing} onRefresh={() => refresh(true)} tintColor={accent} colors={[accent]} /> : undefined}
       contentContainerStyle={{ paddingTop: pad.top + 16, paddingBottom: pad.bottom + pad.endPadding, paddingLeft: pad.left + PAD, paddingRight: pad.right + PAD }}
-      ListHeaderComponent={<>{header}</>}
-      ListEmptyComponent={<CommunityEmpty posts={posts} error={error} refresh={() => refresh()} />}
-      ListFooterComponent={posts?.length && more ? <ActivityIndicator color={accentText} style={{ marginVertical: 16 }} /> : undefined}
-      renderItem={({ item, index }) => <PostCard post={item} showDivider={index < (posts?.length ?? 0) - 1} />}
+      ListHeaderComponent={
+        <>
+          {header}
+          {body}
+        </>
+      }
+      ListEmptyComponent={community ? <CommunityEmpty posts={posts} error={error} refresh={() => refresh()} /> : undefined}
+      ListFooterComponent={community && posts?.length && more ? <ActivityIndicator color={accentText} style={{ marginVertical: 16 }} /> : undefined}
+      renderItem={({ item, index }) => (
+        // only the first rows, and only right after the tab changed, slide in with the tab (never while scrolling)
+        <Animated.View entering={rowEnter(index)}>
+          <PostCard post={item} showDivider={index < rows.length - 1} />
+        </Animated.View>
+      )}
     />
   );
 }

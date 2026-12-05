@@ -34,7 +34,8 @@ Work through this list top to bottom. Tick an item only after it was checked on 
 - [ ] `Slider` (seek bar, volume): PanResponder → pan gesture, grows while dragged, haptic tick at the ends
       - code done (Opus, 05/12): UI thread, vertical swipes pass through to the player, `DetentSlider` added for stepped values — needs device check
 - [ ] `useDraggable` / `ReorderableScrollView` / `Reorderable`: drag to reorder on the UI thread, auto-scroll, drop spring
-      - next session: rewrite with the consumers (MiniPlayer, FloatingDock, QueueSheet), test each on a device
+      - `Reorderable` / `ReorderableScrollView`: already on the UI thread (Gesture Handler + Reanimated)
+      - `useDraggable` (mini player bubble, floating dock): rewritten on the UI thread (Opus, 05/12) — needs device check: long-press the dock, drag the bubble, throw it, merge into the dock and pull it back out
 - [ ] `CoverCropper`: pan + pinch on the UI thread, rubber-band at the edges
       - code done (Opus, 05/12): pinch zooms around the fingers, rubber-band past edges and zoom limits, spring back — needs device check
 - [ ] `VinylPlayer`: record scratch / drag on the UI thread, velocity carried into the spin

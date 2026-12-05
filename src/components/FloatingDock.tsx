@@ -7,6 +7,7 @@ import { playerOrigin } from './PlayerTransition';
 import { Animated, Easing, LayoutAnimation, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import RAnimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { GestureDetector } from 'react-native-gesture-handler';
 
 // Biểu tượng tab: tab đang chọn phóng to hơn một chút, chuyển tab khác thì thu về cỡ thường (êm, không nảy)
 function DockIcon({ active, children }: { active: boolean; children: React.ReactNode }) {
@@ -203,22 +204,10 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
   return (
     <View pointerEvents={hidden ? 'none' : 'box-none'} style={[styles.layer, dockStyle, { zIndex: d.zIndex }]}>
       <View ref={dockRef} collapsable={false}>
-        <Animated.View
-          {...d.panHandlers}
-          style={{
-            borderRadius: radius,
-            borderCurve: 'continuous',
-            opacity: d.opacity,
-            transform: [
-              { translateX: slideX },
-              { translateY: slideY },
-              { translateX: d.pan.x },
-              { translateY: d.pan.y },
-              { scale: d.scale },
-            ],
-            ...glow,
-          }}
-        >
+        {/* hide / show slide (core Animated) outside, the drag (UI thread) inside */}
+        <Animated.View style={{ transform: [{ translateX: slideX }, { translateY: slideY }] }}>
+        <GestureDetector gesture={d.gesture}>
+        <RAnimated.View style={[{ borderRadius: radius, borderCurve: 'continuous', ...glow }, d.fullStyle]}>
           {/* Tấm kính nổi kiểu Apple Music: mờ phần phía sau + vệt sáng + cạnh kính */}
           <GlassFill radius={radius} solid={0.5} slab noRim={!hasLiquidGlass} />
           {/* Giữ lâu vào khoảng trống giữa các nút cũng kéo được dock */}
@@ -273,6 +262,8 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
               );
             })}
           </Pressable>
+        </RAnimated.View>
+        </GestureDetector>
         </Animated.View>
       </View>
     </View>
