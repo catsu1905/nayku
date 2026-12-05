@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, StyleSheet, Text, View } from 'react-native';
+import { Tap } from './Tap';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -45,16 +46,18 @@ export function AppGateLock() {
         <Text style={[styles.title, { color: c.text }]}>{t('gate.title')}</Text>
         <Text style={[styles.body, { color: c.textSecondary }]}>{message}</Text>
         {!!url && (
-          <Pressable
-            accessibilityRole="button"
+          <Tap
+            kind="button"
+            radius={24}
+            shadow="self"
             onPress={() => {
               log('ui', 'khoá app: bấm nút tải bản mới');
               void Linking.openURL(url).catch(() => {});
             }}
-            style={({ pressed }) => [styles.button, { backgroundColor: c.accent, opacity: pressed ? 0.8 : 1 }]}
+            style={[styles.button, { backgroundColor: c.accent }]}
           >
             <Text style={{ color: c.onAccent, fontWeight: '700', fontSize: 16 }}>{t('gate.button')}</Text>
-          </Pressable>
+          </Tap>
         )}
       </View>
     </Modal>

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Alert, GestureResponderEvent, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { systemPreset, useTheme } from '../theme/ThemeProvider';
 import { useThemeTransition } from '../theme/ThemeTransition';
@@ -349,7 +349,7 @@ function ToneChip({ tone, label, on, ring, text, dim, onPress }: { tone: SmokeTo
     transform: [{ scale: withTiming(on ? 1 : 0.86, { duration: 220 }) }],
   }));
   return (
-    <Pressable onPress={onPress} hitSlop={4} style={({ pressed }) => ({ width: 58, alignItems: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+    <Tap kind="button" radius={24} onPress={onPress} hitSlop={4} style={{ width: 58, alignItems: 'center' }}>
       <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 24, borderWidth: 2, borderColor: ring }, ringStyle]} />
         <LinearGradient colors={colors} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ width: 38, height: 38, borderRadius: 19 }} />
@@ -357,7 +357,7 @@ function ToneChip({ tone, label, on, ring, text, dim, onPress }: { tone: SmokeTo
       <Text numberOfLines={1} style={{ color: on ? text : dim, fontSize: 11, fontWeight: on ? '700' : '500', marginTop: 4 }}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 

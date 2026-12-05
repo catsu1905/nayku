@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -241,7 +241,9 @@ function AttachPicker({ onPick }: { onPick: (a: Attachment) => void }) {
   const tabBtn = (id: 'library' | 'search', icon: keyof typeof Ionicons.glyphMap, label: string) => {
     const on = tab === id;
     return (
-      <Pressable
+      <Tap
+        kind="button"
+        radius={9}
         onPress={() => {
           setTab(id);
           setQ('');
@@ -250,7 +252,7 @@ function AttachPicker({ onPick }: { onPick: (a: Attachment) => void }) {
       >
         <Ionicons name={icon} size={16} color={on ? theme.colors.onAccent : text} />
         <Text style={{ color: on ? theme.colors.onAccent : text, fontWeight: '700' }}>{label}</Text>
-      </Pressable>
+      </Tap>
     );
   };
   const isLib = tab === 'library';

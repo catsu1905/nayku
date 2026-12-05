@@ -41,17 +41,20 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode | ((press: SharedValue<number>) => React.ReactNode);
   ref?: React.Ref<React.ComponentRef<typeof View>>; // React 19: a plain prop, e.g. for measureInWindow
+  // Pop boxes that keep their own shadow size / colour (player buttons, song rows): these replace the theme's values
+  popOffset?: number;
+  popColor?: string;
 };
 
-export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, ...rest }: Props) {
+export function Tap({ kind = 'button', radius = 14, shadow = 'none', haptic: hk = false, style, children, onPressIn, onPressOut, onPress, disabled, ref, popOffset, popColor, ...rest }: Props) {
   const reduced = useReducedMotion();
   const p = useSharedValue(0);
   const pop = popMode.on;
-  const o = pop && popMode.offset && shadow !== 'none' ? popShadowOffset(radius) : 0;
+  const o = shadow === 'none' ? 0 : popOffset != null ? popOffset : pop && popMode.offset ? popShadowOffset(radius) : 0;
   const sink = kind !== 'row' && o > 0; // Pop with a hard shadow: slide onto it
   const ownShadow = sink && shadow === 'self';
   const shrink = kind === 'button' ? 0.06 : kind === 'card' ? 0.02 : 0;
-  const shadowColor = popMode.shadow;
+  const shadowColor = popColor ?? popMode.shadow;
 
   const animated = useAnimatedStyle(() => {
     const v = p.get();

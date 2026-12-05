@@ -46,6 +46,7 @@ let FG = '#FFFFFF';
 let SOFT = 'rgba(255,255,255,0.65)';
 let POP = false; // Pop player: flat background, outlined art and buttons
 let POP_DARK = false; // Pop player on a dark cover colour
+const POP_INK_SHADOW = { off: 3, color: '#111111' }; // the 3px ink shadow of the small Pop player buttons
 // Màu nút đang bật (trộn, lặp, lời, chế độ âm thanh...): theo màu nhấn của theme, gán lại mỗi lần vẽ màn hình.
 // Màu nhấn tối quá (vd. nâu cà phê) thì pha trắng cho sáng lên, không thì chìm trên nền tối của player
 let ON = '#1ED760';
@@ -190,9 +191,16 @@ function TrackSwap({ id, children, dist = 36, style }: { id: string; children: R
   return <RAnimated.View style={[style, st]}>{children}</RAnimated.View>;
 }
 
-// Nút trong hàng điều khiển: thu nhỏ nhẹ khi nhấn, trở lại êm khi thả
-function CtlBtn({ onPress, style, children }: { onPress: () => void; style?: any; children: React.ReactNode }) {
+// Nút trong hàng điều khiển: thu nhỏ nhẹ khi nhấn, trở lại êm khi thả.
+// Pop player: the outlined box sinks onto its own hard shadow like every other Pop button (pop = its shadow size / colour)
+function CtlBtn({ onPress, style, children, pop }: { onPress: () => void; style?: any; children: React.ReactNode; pop?: { off: number; color: string } }) {
   const b = useBounce();
+  if (pop)
+    return (
+      <Tap kind="button" shadow="self" popOffset={pop.off} popColor={pop.color} onPress={onPress} hitSlop={10} style={[style, { alignItems: 'center', justifyContent: 'center' }]}>
+        {children}
+      </Tap>
+    );
   return (
     <Pressable onPress={onPress} onPressIn={b.onPressIn} onPressOut={b.onPressOut} hitSlop={10} style={style}>
       <RAnimated.View style={[{ alignItems: 'center', justifyContent: 'center' }, b.style]}>{children}</RAnimated.View>
@@ -574,16 +582,16 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
 
 
   const LikeButton = (
-    <Pressable onPress={() => track.id !== 'none' && toggleLike(track.id)} hitSlop={10} style={[styles.roundBtn, POP && popRound(isLiked)]}>
+    <CtlBtn onPress={() => track.id !== 'none' && toggleLike(track.id)} style={[styles.roundBtn, POP && popRound(isLiked)]} pop={POP ? POP_INK_SHADOW : undefined}>
       <LikePop on={isLiked} color={POP ? '#111111' : ON}>
         <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={20} color={POP ? '#111111' : isLiked ? ON : FG} />
       </LikePop>
-    </Pressable>
+    </CtlBtn>
   );
   const MoreButton = (
-    <Pressable onPress={() => track.id !== 'none' && songMenu(track, [sleep.menuEntry()])} hitSlop={10} style={[styles.roundBtn, POP && popRound(false)]}>
+    <CtlBtn onPress={() => track.id !== 'none' && songMenu(track, [sleep.menuEntry()])} style={[styles.roundBtn, POP && popRound(false)]} pop={POP ? POP_INK_SHADOW : undefined}>
       <Ionicons name="ellipsis-horizontal" size={20} color={POP ? '#111111' : FG} />
-    </Pressable>
+    </CtlBtn>
   );
 
   // Kiểu Spotify: đã thích = vòng tròn xanh có dấu tích, chưa thích = vòng tròn viền có dấu cộng
@@ -666,7 +674,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   // Nút đang bật chỉ sáng lên màu nhấn của theme (không còn chấm bên dưới); lặp 1 bài có số 1. Bấm nút nào cũng nảy nhẹ
   const controlRow = (k: number) => (
     <>
-      <CtlBtn onPress={toggleShuffle} style={[styles.sideBtn, POP && popToggle(shuffle)]}>
+      <CtlBtn onPress={toggleShuffle} style={[styles.sideBtn, POP && popToggle(shuffle)]} pop={POP ? POP_INK_SHADOW : undefined}>
         <Ionicons name="shuffle" size={Math.round((POP ? 22 : 26) * k)} color={POP ? '#111111' : shuffle ? ON : FG} />
       </CtlBtn>
       <CtlBtn
@@ -675,12 +683,14 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           prev();
         }}
         style={[styles.skipSlot, { width: 52 * k }, POP && popSkip(k)]}
+        pop={POP ? { off: 4, color: '#111111' } : undefined}
       >
         <SkipGlyph dir="back" size={Math.round((POP ? 24 : 31) * k)} color={POP ? '#111111' : '#FFFFFF'} />
       </CtlBtn>
       <CtlBtn
         onPress={togglePlay}
         style={[{ width: PLAY * k, height: PLAY * k, alignItems: 'center', justifyContent: 'center' }, POP && popPlay(k)]}
+        pop={POP ? { off: 5, color: POP_DARK ? '#000000' : 'rgba(0,0,0,0.3)' } : undefined}
       >
         {loading ? (
           <ActivityIndicator size="large" color={POP ? popPlayInk() : '#FFFFFF'} />
@@ -688,10 +698,10 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           <PlayPauseGlyph playing={isPlaying} size={Math.round((POP ? 32 : 38) * k)} color={POP ? popPlayInk() : '#FFFFFF'} />
         )}
       </CtlBtn>
-      <CtlBtn onPress={next} style={[styles.skipSlot, { width: 52 * k }, POP && popSkip(k)]}>
+      <CtlBtn onPress={next} style={[styles.skipSlot, { width: 52 * k }, POP && popSkip(k)]} pop={POP ? { off: 4, color: '#111111' } : undefined}>
         <SkipGlyph dir="forward" size={Math.round((POP ? 24 : 31) * k)} color={POP ? '#111111' : '#FFFFFF'} />
       </CtlBtn>
-      <CtlBtn onPress={cycleRepeat} style={[styles.sideBtn, POP && popToggle(repeat !== 'off')]}>
+      <CtlBtn onPress={cycleRepeat} style={[styles.sideBtn, POP && popToggle(repeat !== 'off')]} pop={POP ? POP_INK_SHADOW : undefined}>
         <RepeatIcon mode={repeat} color={POP ? '#111111' : repeat !== 'off' ? ON : FG} />
       </CtlBtn>
     </>

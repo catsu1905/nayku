@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, PixelRatio, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
@@ -80,6 +80,7 @@ export function useOpenAttachment() {
   };
 }
 
+const ATTACH_R = 14; // styles.attach borderRadius
 // Thẻ đính kèm trong bài đăng (và trong ô soạn bài)
 export function AttachmentCard({ a, onPress, onRemove }: { a: Attachment; onPress?: () => void; onRemove?: () => void }) {
   const { theme } = useTheme();
@@ -87,7 +88,8 @@ export function AttachmentCard({ a, onPress, onRemove }: { a: Attachment; onPres
   const { text, textSecondary, border } = theme.colors;
   const kindLabel = t(a.kind === 'song' ? 'social.kindSong' : a.kind === 'album' ? 'kind.album' : a.kind === 'artist' ? 'kind.artist' : 'kind.playlist');
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={[styles.attach, { borderColor: border }, popInner()]}>
+    // Pop: the card sits on its own hard shadow and sinks onto it when pressed (like every Pop button)
+    <Tap kind="card" radius={ATTACH_R} shadow={onPress ? 'self' : 'none'} onPress={onPress} disabled={!onPress} style={[styles.attach, { borderColor: border }, popInner()]}>
       <AttachThumb a={a} size={52} />
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ color: text, fontSize: 15, fontWeight: '700' }}>{a.title}</Text>
@@ -97,13 +99,13 @@ export function AttachmentCard({ a, onPress, onRemove }: { a: Attachment; onPres
         </Text>
       </View>
       {onRemove ? (
-        <Pressable onPress={onRemove} hitSlop={10}>
+        <Tap kind="button" radius={11} onPress={onRemove} hitSlop={10}>
           <Ionicons name="close-circle" size={22} color={textSecondary} />
-        </Pressable>
+        </Tap>
       ) : (
         <Ionicons name={a.kind === 'song' ? 'play-circle' : 'chevron-forward'} size={a.kind === 'song' ? 30 : 18} color={a.kind === 'song' ? theme.colors.accentText : textSecondary} />
       )}
-    </Pressable>
+    </Tap>
   );
 }
 

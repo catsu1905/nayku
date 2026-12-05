@@ -5,7 +5,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, parseTrendingId } from '../data/trending';
 import { FadeBottom } from '../components/FadeBottom';
-import { ActivityIndicator, Image, PixelRatio, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, PixelRatio, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { GlassFill, glassShadow, squareRadius } from '../components/Glass';
 import { Tap } from '../components/Tap';
 import { Ionicons } from '@expo/vector-icons';
@@ -680,25 +680,21 @@ const SongRow = React.memo(function SongRow({
     // Pop (Tyson 04/12, option B): three separate blocks — the song card, a heart box and a "…" box, both boxes as tall
     // as the row. Each has its own hard shadow; a pressed box drops onto its shadow
     const o = popMode.offset ? Math.max(3, Math.round(popMode.offset * 0.75)) : 0;
-    const shadow = o ? { boxShadow: `${o}px ${o}px 0px ${popMode.shadow}` } : null;
-    const side = (pressed: boolean) => [
-      styles.popSide,
-      { borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, backgroundColor: popMode.fill },
-      pressed ? (o ? { transform: [{ translateX: o }, { translateY: o }] } : { transform: [{ scale: 0.93 }] }) : shadow,
-    ];
+    // every block sinks onto its own shadow through Tap (UI thread, same spring as the rest of the app)
+    const side = [styles.popSide, { borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, backgroundColor: popMode.fill }];
     return (
       <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8, marginVertical: 4, marginRight: o }}>
-        <Pressable onPress={() => handlers.current.play(item)} onLongPress={longPressMenu ? () => handlers.current.menu(item) : undefined} style={[styles.row, popRow(playing, colors.accent), { flex: 1, marginVertical: 0 }, shadow]}>
+        <Tap kind="card" shadow="self" popOffset={o} onPress={() => handlers.current.play(item)} onLongPress={longPressMenu ? () => handlers.current.menu(item) : undefined} style={[styles.row, popRow(playing, colors.accent), { flex: 1, marginVertical: 0 }]}>
           {inner}
-        </Pressable>
+        </Tap>
         {showHeart && (
-          <Pressable onPress={() => handlers.current.like(item)} style={({ pressed }) => [side(pressed), isLiked && { backgroundColor: POP_ACCENTS.pink }]} accessibilityRole="button" accessibilityLabel={isLiked ? 'Unlike' : 'Like'} accessibilityState={{ selected: isLiked }}>
+          <Tap kind="button" shadow="self" popOffset={o} onPress={() => handlers.current.like(item)} style={[side, isLiked && { backgroundColor: POP_ACCENTS.pink }]} accessibilityLabel={isLiked ? 'Unlike' : 'Like'} accessibilityState={{ selected: isLiked }}>
             <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={22} color={popMode.ink} />
-          </Pressable>
+          </Tap>
         )}
-        <Pressable onPress={() => handlers.current.menu(item)} style={({ pressed }) => side(pressed)} accessibilityRole="button">
+        <Tap kind="button" shadow="self" popOffset={o} onPress={() => handlers.current.menu(item)} style={side}>
           <Ionicons name="ellipsis-horizontal" size={20} color={popMode.ink} />
-        </Pressable>
+        </Tap>
       </View>
     );
   }
