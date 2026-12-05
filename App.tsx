@@ -260,8 +260,17 @@ function Root() {
   }, [landscape]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') bumpLiquid('app active', 300);
+      if (st === 'active') {
+        bumpLiquid('app active', 300);
+        bumpLiquid('app active (late)', 1200);
+      }
     });
+    // App start (06/12 00:50: every glass came up solid dark after opening the app): the first re-create at 260ms ran while
+    // the launch screen was still fading out, so the glass was made under a see-through parent again. Re-create a few more
+    // times once the launch has surely finished
+    bumpLiquid('launch 1', 900);
+    bumpLiquid('launch 2', 2000);
+    bumpLiquid('launch 3', 4000);
     return () => sub.remove();
   }, []);
   // Độ hiện của từng trang trong chồng (trang phía trên điều khiển độ hiện của trang ngay dưới nó)
