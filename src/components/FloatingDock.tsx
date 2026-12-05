@@ -209,7 +209,7 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
         <GestureDetector gesture={d.gesture}>
         <RAnimated.View style={[{ borderRadius: radius, borderCurve: 'continuous', ...glow }, d.fullStyle]}>
           {/* Tấm kính nổi kiểu Apple Music: mờ phần phía sau + vệt sáng + cạnh kính */}
-          <GlassFill radius={radius} solid={0.5} slab noRim={!hasLiquidGlass} />
+          <GlassFill radius={radius} solid={0.5} slab dock noRim={!hasLiquidGlass} />
           {/* Giữ lâu vào khoảng trống giữa các nút cũng kéo được dock */}
           <Pressable
             {...d.pressProps}

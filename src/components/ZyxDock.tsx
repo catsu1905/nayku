@@ -125,7 +125,7 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
         {/* thanh Search nhỏ, giữa phía trên dock */}
         <Animated.View pointerEvents="box-none" style={[styles.abs, { left: M, width: dockW, bottom: H + SGAP, height: SH, alignItems: 'center' }, barsOut]}>
           <Animated.View style={[{ height: SH, borderRadius: SH / 2, borderCurve: 'continuous' }, glassShadow(0.6, light), searchStyle]}>
-            <GlassFill radius={SH / 2} solid={0.35} slab noRim={noRim} />
+            <GlassFill radius={SH / 2} solid={0.35} slab dock noRim={noRim} />
             <Pressable
               testID="zyx-search"
               accessibilityRole="search"
@@ -143,7 +143,7 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
 
         {/* thanh tab bo góc vuông */}
         <Animated.View style={[styles.abs, { left: M, bottom: 0, width: dockW, height: H, borderRadius: R, borderCurve: 'continuous' }, glassShadow(1, light), barsOut]}>
-          <GlassFill radius={R} solid={0.5} slab noRim={noRim} />
+          <GlassFill radius={R} solid={0.5} slab dock noRim={noRim} />
           {idx >= 0 && (
             <Animated.View
               pointerEvents="none"
@@ -195,7 +195,7 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
               ) : (
                 <>
                   {/* chưa có bài: kính trong suốt + nốt nhạc */}
-                  <GlassFill radius={BR} solid={0} slab noRim={noRim} />
+                  <GlassFill radius={BR} solid={0} slab dock noRim={noRim} />
                   <View style={[StyleSheet.absoluteFill, styles.center]}>
                     <Ionicons name="musical-note" size={28} color={text} style={{ opacity: 0.85 }} />
                   </View>

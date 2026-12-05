@@ -311,7 +311,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
         {/* mini player */}
         {track && (
           <Animated.View ref={pillRef} style={[styles.abs, { left: M, bottom: H + MGAP, height: MH, borderRadius: MH / 2, borderCurve: 'continuous' }, glassShadow(1, light), miniStyle, miniOut]}>
-            <GlassFill radius={MH / 2} solid={0.5} slab noRim={noRim} />
+            <GlassFill radius={MH / 2} solid={0.5} slab dock noRim={noRim} />
             <Pressable testID="mini-pill" onPress={openFromMini} {...squish(miniPress, 1.03, prewarmPlayer)} style={styles.miniRow}>
               <View ref={artRef} collapsable={false} style={[styles.miniArt, { backgroundColor: track.color }]}>
                 {track.thumb ? <SmartImage url={track.thumb} size={96} style={StyleSheet.absoluteFill} /> : null}
@@ -338,7 +338,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
         <Animated.View pointerEvents="box-none" style={[styles.abs, { left: M, bottom: 0, width: fullW, height: H }, barsOut]}>
           <GestureDetector gesture={gesture}>
             <Animated.View testID="dock-bar" style={[styles.abs, { left: 0, top: 0, height: H, borderRadius: H / 2, borderCurve: 'continuous' }, glassShadow(1, light), glassW]}>
-              <GlassFill radius={H / 2} solid={0.5} slab noRim={noRim} />
+              <GlassFill radius={H / 2} solid={0.5} slab dock noRim={noRim} />
               <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, iconFade]}>
                 {shown >= 0 && <DockGlyph id={tabs[shown]} size={28} color={theme.colors.accentText} />}
               </Animated.View>
@@ -361,7 +361,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
               ]}
             >
               {/* kính lúp là kính trong thật (Liquid Glass trong), không phủ màu đục */}
-              <GlassFill radius={lh / 2} solid={0} slab noRim={noRim} />
+              <GlassFill radius={lh / 2} solid={0} slab dock noRim={noRim} />
               <Animated.View style={[styles.row, { left: 0, top: 0, width: fullW, height: H, transformOrigin: 'left top' }, lensRow]}>
                 {tabs.map((id) => (
                   <Cell key={id} id={id} on={id === active} labels={labels} width={tw} />
@@ -375,7 +375,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
         {hasSearch && (
           <Animated.View pointerEvents="box-none" style={[styles.abs, { right: M, bottom: 0, width: H, height: H }, barsOut]}>
           <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: H / 2 }, glassShadow(1, light), searchStyle]}>
-            <GlassFill radius={H / 2} solid={0.5} slab noRim={noRim} />
+            <GlassFill radius={H / 2} solid={0.5} slab dock noRim={noRim} />
             <Pressable
               testID="dock-search"
               onPress={() => {

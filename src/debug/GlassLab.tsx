@@ -4,10 +4,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { GlassFill, hasLiquidGlass, type GlassMaterial } from '../components/Glass';
 
 // GLASS LAB (beta debug only): for every glass material, the dock version (real iOS Liquid Glass) next to the
-// self-drawn version used everywhere else in the app, on the same busy background. Screenshot this screen to
-// compare them side by side. Matte and Neon are self-drawn on the dock too, so both cards should look the same.
+// self-drawn version used everywhere else in the app, on a busy background and on a black one (dark-mode check),
+// plus a square and a round button. Screenshot this screen to compare them side by side.
+// 05/12: 'clear' is now drawn as Glow (ColorOS 17 contour glow), 'frost' as the vivo/OPPO frosted look
 const MATERIALS: { id: GlassMaterial; label: string }[] = [
-  { id: 'clear', label: 'Clear' },
+  { id: 'clear', label: 'Glow' },
   { id: 'frost', label: 'Frosted' },
   { id: 'neon', label: 'Neon' },
 ];
@@ -26,11 +27,22 @@ function Busy() {
   );
 }
 
-function Card({ material, liquid, title }: { material: GlassMaterial; liquid: boolean; title: string }) {
+function Card({ material, dock, title }: { material: GlassMaterial; dock: boolean; title: string }) {
   return (
     <View style={styles.card}>
-      <GlassFill radius={18} slab material={material} liquid={liquid} />
+      <GlassFill radius={18} slab material={material} dock={dock} liquid={dock} />
       <Text style={styles.cardText}>{title}</Text>
+    </View>
+  );
+}
+
+// a 48pt icon button: square (radius 14) or round (radius 24)
+function Btn({ material, round }: { material: GlassMaterial; round: boolean }) {
+  const r = round ? 24 : 14;
+  return (
+    <View style={{ width: 48, height: 48, borderRadius: r, alignItems: 'center', justifyContent: 'center', borderCurve: 'continuous' }}>
+      <GlassFill radius={r} solid={0.45} slab material={material} liquid={false} />
+      <Text style={styles.cardText}>{round ? '●' : '■'}</Text>
     </View>
   );
 }
@@ -47,8 +59,16 @@ export function GlassLab({ text, sub }: { text: string; sub: string }) {
           <Text style={{ color: text, fontWeight: '700' }}>{m.label}</Text>
           <View style={styles.sample}>
             <Busy />
-            <Card material={m.id} liquid title="Dock" />
-            <Card material={m.id} liquid={false} title="In pages" />
+            <Card material={m.id} dock title="Dock" />
+            <Card material={m.id} dock={false} title="In pages" />
+          </View>
+          <View style={[styles.sample, { backgroundColor: '#000', height: 80 }]}>
+            <Btn material={m.id} round={false} />
+            <Btn material={m.id} round />
+            <View style={{ width: '44%', height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
+              <GlassFill radius={28} solid={0.45} slab material={m.id} liquid={false} />
+              <Text style={styles.cardText}>On black</Text>
+            </View>
           </View>
         </View>
       ))}

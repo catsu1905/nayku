@@ -12,7 +12,7 @@ export const defaultTheme: Theme = {
   // Mọi trường tuỳ chọn (?:) trong Theme đều phải có giá trị ở đây: merge() khi mở app chỉ giữ các trường có trong bản mặc định
   style: 'glass',
   pop: { theme: 'paper', followSystem: false, line: 'bold', shadow: 'short', shadowColor: 'ink', pattern: 'plain' },
-  glass: { blur: 15, material: 'frost', neon: '' }, // default: Frosted, thin (27/11)
+  glass: { blur: 15, material: 'clear', neon: '' }, // default: Glow (ColorOS 17 look, 05/12); was Frosted, thin (27/11)
   effects: { ambient: { snow: true, green: true, ocean: true, latte: true, sakura: true, meteor: true, starry: true, aurora: true, smoke: true }, meteorLevel: 1, smokeTone: 'coffee', smokeSpeed: 1 },
   dock: {
     position: 'bottom',

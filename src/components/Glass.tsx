@@ -138,14 +138,15 @@ function PopPressFill({ press, radius, fill, ink }: { press: SharedValue<number>
 export function GlassFill({
   radius = 0,
   solid = 0,
-  slab = false,
   dark: forceDark = false,
   noRim = false,
   material: forceMaterial,
   liquid,
   pressed = false,
   press,
+  dock = false,
 }: {
+  dock?: boolean; // the dock (and its mini player): the only glass that uses real iOS Liquid Glass
   pressed?: boolean; // Pop: hide the hard shadow while the button is held down (see pressLook)
   press?: SharedValue<number>; // from <Tap shadow="fill">: the shadow shrinks as the face slides onto it (0 up … 1 down)
   radius?: number;
@@ -161,7 +162,6 @@ export function GlassFill({
   const inside = liquid === undefined ? ctxInside : !liquid;
   const glassRgb = forceDark ? '22,22,26' : theme.colors.glassRgb;
   const glassTint = forceDark ? 'dark' : theme.colors.glassTint;
-  const border = forceDark ? 'rgba(255,255,255,0.14)' : theme.colors.border;
   const g = useGlass();
   const material: GlassMaterial = forceMaterial ?? theme.glass.material ?? 'clear';
   const dark = glassTint === 'dark';
@@ -206,45 +206,9 @@ export function GlassFill({
     );
   }
 
-  // ---- Frosted: the system's thick blur material
-  if (material === 'frost') {
-    const ios = Platform.OS === 'ios';
-    return (
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, overflow: 'hidden' }]}>
-        {/* Thanh "Độ mờ kính" chỉnh cả độ nhoè lẫn độ đặc: kéo về trái = vật liệu mỏng, nhoè nhẹ, trong (thấy nền phía sau);
-            kéo về phải = vật liệu dày, đặc như màn đa nhiệm. (Bản đầu luôn dùng vật liệu dày nhất ở cường độ tối đa → đặc, không chỉnh được) */}
-        {real && (
-          <BlurView
-            intensity={Math.round(ios ? 35 + 65 * g.level : 25 + 50 * g.level)}
-            tint={
-              ios
-                ? g.level < 0.34
-                  ? dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'
-                  : g.level < 0.67
-                  ? dark ? 'systemThinMaterialDark' : 'systemThinMaterialLight'
-                  : dark ? 'systemMaterialDark' : 'systemMaterialLight'
-                : dark ? 'dark' : 'light'
-            }
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-        {/* nhuộm nhẹ màu theme, đậm dần theo thanh "Độ mờ kính" */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? `rgba(${glassRgb},${(0.12 + 0.28 * g.level + solid * 0.08 + (ios ? 0 : 0.2)).toFixed(2)})` : theme.colors.surface }]} />
-        {/* viền sáng mảnh, sáng hơn ở nửa trên */}
-        <View style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, borderColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }]} />
-        {!noRim && (
-          <LinearGradient
-            colors={[dark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.35)', 'rgba(255,255,255,0)']}
-            locations={[0, 0.35]}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-      </View>
-    );
-  }
-
-  // ---- iOS 26+: Liquid Glass thật (khúc xạ, mép kính, phản chiếu do hệ thống vẽ)
-  if (LG && !noRim && !inside) {
+  // ---- Dock only (Tyson 05/12): real iOS Liquid Glass (refraction, rim light drawn by the system). Every other
+  // piece of glass in the app is self-drawn below, so it never loses its glass (see GlassInside) and has no hard rim light
+  if (LG && dock && !noRim && !inside) {
     const tint =
       g.level > 0.02 || solid > 0
         ? `rgba(${glassRgb},${(0.22 * g.level + solid * 0.08).toFixed(2)})`
@@ -260,40 +224,68 @@ export function GlassFill({
     );
   }
 
-  // ---- Self-drawn glass (everything inside pages): each material has its own clear signature so the choice in
-  // Theme Studio is visible across the whole app, modelled on the dock's real Liquid Glass:
-  //  clear  — almost no blur or tint, strong edge light (lens rim) and a bright diagonal reflection
-  const P = { blur: 3 + g.level * 14, tintA: 0.02 + 0.18 * g.level, sheen: 0.28, glow: `inset 0px 0px 14px rgba(255,255,255,${dark ? 0.16 : 0.28})` }; // clear
-  const androidBoost = Platform.OS === 'android' ? 0.2 : 0;
-  const a = Math.max(solid * (0.55 + 0.45 * g.level), P.tintA + androidBoost);
-  const tint = `rgba(${glassRgb},${Math.min(0.92, a).toFixed(2)})`;
+  const ios = Platform.OS === 'ios';
+  // Dark themes: a faint white lift so the glass still separates from a black page (Tyson 05/12: "hơi sáng nhẹ")
+  const lift = dark ? 0.06 : 0;
+
+  // ---- Frosted (vivo/OPPO look, approved mockup "B" 05/12): thick blur, deeper tint, NO rim light. Depth comes from
+  // shading: darker towards the edges inside, a soft warm glow from the top, plus a barely visible hairline all round
+  if (material === 'frost') {
+    return (
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, overflow: 'hidden' }]}>
+        {real && (
+          <BlurView
+            intensity={Math.round(ios ? 55 + 45 * g.level : 30 + 45 * g.level)}
+            tint={ios ? (dark ? 'systemThinMaterialDark' : 'systemThinMaterialLight') : dark ? 'dark' : 'light'}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? `rgba(${glassRgb},${(0.2 + 0.25 * g.level + solid * 0.08 + (ios ? 0 : 0.2)).toFixed(2)})` : theme.colors.surface }]} />
+        {lift > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${lift})` }]} />}
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            SQUIRCLE,
+            {
+              borderRadius: radius,
+              borderWidth: 0.75,
+              borderColor: dark ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.07)',
+              boxShadow: `inset 0px 0px 22px rgba(0,0,0,${dark ? 0.22 : 0.08}), inset 0px 12px 24px rgba(255,235,225,${dark ? 0.08 : 0.25})`,
+            },
+          ]}
+        />
+      </View>
+    );
+  }
+
+  // ---- Glow (ColorOS 17 look, approved mockup 05/12; replaces the old self-drawn Clear): one blur layer with a light
+  // tint, and a "contour glow": soft light that bleeds inward from the whole edge and pools at the bottom edge, like light
+  // passing through a glass bead. No sharp rim line and no diagonal reflection. Whatever sits behind tints the glass by itself
+  const k = dark ? 1 : 0.8;
+  const a = Math.max(solid * (0.5 + 0.4 * g.level), 0.04 + 0.2 * g.level) + (ios ? 0 : 0.2);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, overflow: 'hidden' }]}>
-      {real && <BlurView intensity={Math.round(P.blur)} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? tint : theme.colors.surface }]} />
-      {/* diagonal reflection on the glass surface (strongest on clear) */}
-      <LinearGradient
-        colors={[`rgba(255,255,255,${P.sheen})`, `rgba(255,255,255,${(P.sheen / 4).toFixed(3)})`, 'rgba(255,255,255,0)', 'rgba(255,255,255,0)', `rgba(255,255,255,${(P.sheen / 3).toFixed(3)})`]}
-        locations={[0, 0.22, 0.42, 0.72, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0.75 }}
-        style={StyleSheet.absoluteFill}
+      {real && <BlurView intensity={Math.round(ios ? 30 + 40 * g.level : 25 + 40 * g.level)} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: real ? `rgba(${glassRgb},${Math.min(0.9, a).toFixed(2)})` : theme.colors.surface }]} />
+      {lift > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${lift + 0.01})` }]} />}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          SQUIRCLE,
+          {
+            borderRadius: radius,
+            boxShadow: [
+              `inset 0px 0px 0px 1px rgba(255,255,255,${(0.07 * k).toFixed(3)})`,
+              `inset 0px 0px 12px rgba(255,255,255,${(0.1 * k).toFixed(3)})`,
+              `inset 0px -10px 16px -8px rgba(255,255,255,${(0.2 * k).toFixed(3)})`,
+              `inset 0px 8px 14px -10px rgba(255,255,255,${(0.12 * k).toFixed(3)})`,
+              dark ? '' : 'inset 0px 0px 0px 0.5px rgba(0,0,0,0.06)',
+            ]
+              .filter(Boolean)
+              .join(', '),
+          },
+        ]}
       />
-      {/* lens edge: light caught inside the rim of the glass */}
-      {!noRim && <View style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, boxShadow: P.glow }]} />}
-      {/* mép dày: dải sáng mờ ở mép trên, dải tối ở mép dưới */}
-      {!noRim && <LinearGradient
-        colors={[dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0)', dark ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.08)']}
-        locations={[0, 0.18, 0.82, 1]}
-        style={StyleSheet.absoluteFill}
-      />}
-      {/* cạnh kính: viền mảnh đều bốn phía + viền sáng hơn ở nửa trên (ánh đèn từ trên) */}
-      <View style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, borderWidth: slab && !noRim ? 1 : StyleSheet.hairlineWidth, borderColor: noRim ? (dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)') : slab ? (dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.6)') : border }]} />
-      {slab && !noRim && Platform.OS !== 'web' && (
-        <MaskedView style={StyleSheet.absoluteFill} maskElement={<LinearGradient colors={['#000', 'transparent']} locations={[0, 0.55]} style={{ flex: 1 }} />}>
-          <View style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.8)' }]} />
-        </MaskedView>
-      )}
     </View>
   );
 }
