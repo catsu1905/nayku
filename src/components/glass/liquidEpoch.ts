@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { log } from '../../data/applog';
 
 // Real iOS Liquid Glass everywhere (material 'liquid', Tyson 05/12: "use the dock's glass on everything").
 // The bug that made us drop it on 20/11: iOS does not draw a glass view that was created while one of its parents was
@@ -18,7 +19,8 @@ export function bumpLiquid(reason: string, delayMs = 0) {
     setTimeout(() => {
       timers.delete(reason);
       epoch += 1;
-      if (__DEV__) console.log(`[glass] liquid rebuild #${epoch}: ${reason}`);
+      // in the app's own Log (Settings → Log) too, so a report of black glass can be matched to the last rebuild
+      log('ui', `kính iOS: dựng lại #${epoch} (${reason})`);
       subs.forEach((f) => f());
     }, delayMs)
   );
