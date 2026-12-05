@@ -23,7 +23,7 @@ import type { Track } from '../data/mock';
 import type { Collection } from '../music/ytmusic';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import {
-  deletePlaylist, getLikedTracks, getPlaylist, getPlaylistTracks, isSaved, PlayContext, removeFromPlaylist, reorderLiked, reorderPlaylist,
+  deletePlaylist, getLikedTracks, getPlaylist, getPlaylistTracks, isSaved, kvGet, kvSet, PlayContext, removeFromPlaylist, reorderLiked, reorderPlaylist,
   renamePlaylist, setPlaylistCover, setPlaylistDescription, setPlaylistPublic, setSaved, useDbVersion,
 } from '../data/db';
 import { useScreenSize } from '../components/ScreenSize';
@@ -78,7 +78,18 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const offlineNow = useOffline();
   const onlyDl = useOnlyDownloaded() || offlineNow;
   const dlVer = useDownloadVersion();
-  const rows = onlyDl ? allRows.filter((r) => isDownloaded(r.id)) : allRows;
+  // A–Z button: show (and play) the songs sorted by title; remembered per playlist. Off = the playlist's own order
+  const sortKey = `colSortAz:${page.source}:${page.id}`;
+  const [az, setAz] = useState(() => kvGet<boolean>(sortKey) === true);
+  const toggleAz = () => {
+    const next = !az;
+    setAz(next);
+    kvSet(sortKey, next);
+  };
+  const rows = useMemo(() => {
+    const shown = onlyDl ? allRows.filter((r) => isDownloaded(r.id)) : allRows;
+    return az ? [...shown].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })) : shown;
+  }, [allRows, onlyDl, dlVer, az]); // eslint-disable-line react-hooks/exhaustive-deps
   // Nút tải cả danh sách (bên phải nút Phát): xanh lá khi mọi bài đã tải; đang tải thì hiện số bài đã xong / tổng
   const dlKey = `${page.source}:${page.id}`;
   const batch = batchOf(dlKey);
@@ -345,19 +356,45 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   );
   const actionsBlock = (
     <>
-      {/* Trộn bài | Phát | Lưu */}
+      {/* Phát (trái) | A–Z, Tải, Trộn bài (phải). Lưu / Đổi tên nằm trong menu "…" */}
       <View style={[styles.actions, landscape && { gap: 12 }]}>
-        <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={() => playAll(true)} disabled={!rows.length} style={[styles.roundBtn, gs]}>
+        {/* Pop: an accent block with an ink outline that sinks onto its own hard shadow, like every Pop button */}
+        <Tap
+          kind="button"
+          radius={26}
+          haptic="light"
+          shadow={popMode.on ? 'self' : 'none'}
+          onPress={() => playAll(false)}
+          disabled={!rows.length}
+          style={[
+            styles.playBtn,
+            popMode.on
+              ? { backgroundColor: accent, borderWidth: Math.min(popMode.line, 2.5), borderColor: popMode.ink, borderCurve: 'circular' }
+              : { backgroundColor: text },
+            { opacity: rows.length ? 1 : 0.4 },
+          ]}
+        >
+          <Ionicons name="play" size={22} color={popMode.on ? popMode.ink : bg} />
+          <Text style={{ color: popMode.on ? popMode.ink : bg, fontSize: 18, fontWeight: '800' }}>{t('col.play')}</Text>
+        </Tap>
+        <View style={styles.actionGroup}>
+        <Tap
+          kind="button"
+          radius={ROUND_R}
+          shadow="fill"
+          haptic="light"
+          onPress={toggleAz}
+          disabled={!allRows.length}
+          accessibilityLabel={t('col.sortAz')}
+          accessibilityState={{ selected: az }}
+          style={[styles.roundBtn, gs, { opacity: allRows.length ? 1 : 0.4 }]}
+        >
           {(p) => (
             <>
               {roundGlass(p)}
-              <Ionicons name="shuffle" size={24} color={shuffle ? accentText : text} />
+              <Text style={{ color: az ? accentText : text, fontSize: 14, fontWeight: '800', letterSpacing: -0.3 }}>A–Z</Text>
             </>
           )}
-        </Tap>
-        <Tap kind="button" radius={26} haptic="light" onPress={() => playAll(false)} disabled={!rows.length} style={[styles.playBtn, landscape && { width: undefined, flex: 1, maxWidth: 160 }, { backgroundColor: text, opacity: rows.length ? 1 : 0.4 }]}>
-          <Ionicons name="play" size={22} color={bg} />
-          <Text style={{ color: bg, fontSize: 18, fontWeight: '800' }}>{t('col.play')}</Text>
         </Tap>
         {/* Tải cả danh sách: chưa tải → mũi tên; đang tải → "đã xong/tổng" (chạm để dừng); tải hết → xanh lá (chạm để xoá bản tải) */}
         <Tap
@@ -383,25 +420,15 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           </>
           )}
         </Tap>
-        {yt ? (
-          <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={toggleSaved} style={[styles.roundBtn, gs]}>
-            {(p) => (
-              <>
-                {roundGlass(p)}
-                <Ionicons name={saved ? 'checkmark' : 'add'} size={28} color={saved ? accentText : text} />
-              </>
-            )}
-          </Tap>
-        ) : local ? (
-          <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={rename} style={[styles.roundBtn, gs]}>
-            {(p) => (
-              <>
-                {roundGlass(p)}
-                <Ionicons name="pencil" size={20} color={text} />
-              </>
-            )}
-          </Tap>
-        ) : null}
+        <Tap kind="button" radius={ROUND_R} shadow="fill" onPress={() => playAll(true)} disabled={!rows.length} accessibilityLabel="Shuffle" style={[styles.roundBtn, gs, { opacity: rows.length ? 1 : 0.4 }]}>
+          {(p) => (
+            <>
+              {roundGlass(p)}
+              <Ionicons name="shuffle" size={24} color={shuffle ? accentText : text} />
+            </>
+          )}
+        </Tap>
+        </View>
       </View>
 
     </>
@@ -570,7 +597,8 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
 
   // User playlist: hold a song and drag it up/down to reorder. Only the rows near the screen are mounted
   // (Reorderable windowed, 30/11), so long playlists can be reordered too; above REORDER_MAX the plain list is kept.
-  if ((local || page.source === 'liked') && rows.length > 0 && rows.length <= REORDER_MAX) {
+  // (not while A–Z is on: the shown order isn't the playlist's own order then)
+  if (!az && (local || page.source === 'liked') && rows.length > 0 && rows.length <= REORDER_MAX) {
     // ids stay the same across a reorder (track id + nth copy of it), so rows don't re-mount when the order is saved
     const seen = new Map<string, number>();
     const items = rows.map((r, i) => {
@@ -725,9 +753,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '900', textAlign: 'center' },
   owner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   ownerThumb: { width: 26, height: 26, borderRadius: 13 },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, marginTop: 20, marginBottom: 14 },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 20, marginBottom: 14 },
+  actionGroup: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   roundBtn: { width: 48, height: 48, borderRadius: ROUND_R, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-  playBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, width: 160, height: 52, borderRadius: 26 },
+  playBtn: { flex: 1, maxWidth: 180, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 26 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   thumb: { width: 48, height: 48, borderRadius: 4 },
   more: { width: 32, alignItems: 'flex-end' },
