@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SmartImage } from './Cover';
 import { isLens, LENS, rimShadow, type GlassMaterial } from './glass/materials';
 import { useGlassBackdrop } from './glass/backdropContext';
+import { useLiquidEpoch } from './glass/liquidEpoch';
 // Skia only on iOS / Android (web has no refraction)
 const LensMod: typeof import('./glass/Lens') | null = Platform.OS === 'web' ? null : require('./glass/Lens');
 const Lens = LensMod?.Lens ?? null;
@@ -177,6 +178,7 @@ export function GlassFill({
   const { theme } = useTheme();
   const noLens = useContext(NoLensCtx);
   const backdrop = useGlassBackdrop();
+  const liquidEpoch = useLiquidEpoch();
   const glassRgb = forceDark ? '22,22,26' : theme.colors.glassRgb;
   const glassTint = forceDark ? 'dark' : theme.colors.glassTint;
   const g = useGlass();
@@ -227,7 +229,27 @@ export function GlassFill({
   // frost + tint + an edge style, the same everywhere, the dock included (no more iOS Liquid Glass and its white rim).
   // Refraction needs the background image (backdrop.tsx); without it (video background, player, sheets over a page,
   // or "Refraction" off in Theme Studio) the glass keeps its frost, tint and edge, as plain blur
-  const look = LENS[isLens(material) ? material : 'glow'];
+  // ---- Liquid (iOS): the dock's real Liquid Glass on everything (iOS 26+). It refracts whatever is behind, the list
+  // included. Re-created after every fade / cover / app return (liquidEpoch.ts) so iOS never keeps a glass it did not draw.
+  // "White rim" off: the glass view is made 4pt bigger on every side and clipped back, so iOS's white edge falls outside
+  if (material === 'liquid' && LG && real) {
+    const crop = theme.glass.rim === false ? 4 : 0;
+    const tint = g.level > 0.02 || solid > 0 ? `rgba(${glassRgb},${(0.22 * g.level + solid * 0.08).toFixed(2)})` : undefined;
+    return (
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, overflow: crop ? 'hidden' : 'visible' }]}>
+        <LG.GlassView
+          key={liquidEpoch}
+          pointerEvents="none"
+          glassEffectStyle="clear"
+          tintColor={tint}
+          colorScheme={dark ? 'dark' : 'light'}
+          style={[{ position: 'absolute', left: -crop, top: -crop, right: -crop, bottom: -crop, borderRadius: radius + crop, overflow: 'hidden' }, SQUIRCLE]}
+        />
+      </View>
+    );
+  }
+
+  const look = LENS[isLens(material) ? material : material === 'liquid' ? 'clean' : 'glow'];
   const frost = look.frost + 6 * g.level;
   const canLens = real && lens && !noLens && theme.glass.lens !== false && !!backdrop.image;
   const img = canLens && LensMod?.lensAvailable() ? backdrop.blurred(frost) : null;

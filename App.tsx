@@ -9,7 +9,7 @@ import { AppleDock } from './src/components/AppleDock';
 import { AppleDockLand } from './src/components/AppleDockLand';
 import { ZyxDock } from './src/components/ZyxDock';
 import { OfflineBanner } from './src/components/OfflineBanner';
-import { ActivityIndicator, Animated, BackHandler, Linking, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, BackHandler, Linking, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { pageForLink } from './src/data/shareLink';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -47,6 +47,7 @@ import { ArtistScreen } from './src/screens/ArtistScreen';
 import { FadeLayer, SwipeBack } from './src/nav/SwipeBack';
 import RAnimated, { cancelAnimation, Easing as REasing, makeMutable, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GlassInside } from './src/components/Glass';
+import { bumpLiquid } from './src/components/glass/liquidEpoch';
 // Skia only on iOS / Android
 const GlassBackdropProvider: typeof import('./src/components/glass/backdrop').GlassBackdropProvider =
   Platform.OS === 'web' ? ({ children }: { children: React.ReactNode }) => <>{children}</> : require('./src/components/glass/backdrop').GlassBackdropProvider;
@@ -242,6 +243,26 @@ function Root() {
   // Độ hiện của tab phía dưới các trang mở chồng (1 = hiện rõ, 0 = ẩn). SwipeBack điều khiển giá trị này trên UI thread
   const tabFade = useSharedValue(1);
   const depth = nav.stack.length;
+  // Liquid (iOS) glass: re-create every glass view once things above it are fully opaque again (liquidEpoch.ts).
+  // Delays = the transition length + a margin: tab fade 180ms, page slide 350ms, player close ~500ms, rotation ~800ms
+  const liquidPrevTab = useRef(tab);
+  useEffect(() => {
+    if (tab === 'player') bumpLiquid('player opened', 550);
+    else bumpLiquid(liquidPrevTab.current === 'player' ? 'player closed' : 'tab', liquidPrevTab.current === 'player' ? 650 : 260);
+    liquidPrevTab.current = tab;
+  }, [tab]);
+  useEffect(() => {
+    bumpLiquid('page', 450);
+  }, [depth]);
+  useEffect(() => {
+    bumpLiquid('rotate', 900);
+  }, [landscape]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') bumpLiquid('app active', 300);
+    });
+    return () => sub.remove();
+  }, []);
   // Độ hiện của từng trang trong chồng (trang phía trên điều khiển độ hiện của trang ngay dưới nó)
   const pageFades = useRef(new Map<string, SharedValue<number>>()).current;
   const fadeOf = (k: string) => {

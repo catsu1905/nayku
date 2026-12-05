@@ -136,6 +136,7 @@ function sanitize(t: Theme): Theme {
       // 05/12: the 8 lens looks; older ids are mapped (Glow 'clear' → glow, Frosted 'frost' / 'matte' / 'smoke' → frosted)
       material: migrateMaterial(t.glass.material, d.glass.material ?? 'glow'),
       lens: t.glass.lens !== false,
+      rim: t.glass.rim !== false,
       neon: typeof t.glass.neon === 'string' && /^(#[0-9a-fA-F]{6})?$/.test(t.glass.neon) ? t.glass.neon : '',
     },
     buttonShape: t.buttonShape === 'round' ? 'round' : 'square',
@@ -202,6 +203,7 @@ interface ThemeContextValue {
   setGlassBlur: (blur: number) => void;
   setGlassMaterial: (m: GlassMaterial) => void;
   setGlassLens: (on: boolean) => void;
+  setGlassRim: (on: boolean) => void;
   setButtonShape: (s: 'square' | 'round') => void;
   setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
@@ -344,6 +346,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setGlassBlur: (blur) => setThemeState((t) => ({ ...t, glass: { ...t.glass, blur: Math.max(0, Math.min(100, blur)) } })),
       setGlassMaterial: (material) => setThemeState((t) => ({ ...t, glass: { ...t.glass, material } })),
       setGlassLens: (lens) => setThemeState((t) => ({ ...t, glass: { ...t.glass, lens } })),
+      setGlassRim: (rim) => setThemeState((t) => ({ ...t, glass: { ...t.glass, rim } })),
       setButtonShape: (buttonShape) => setThemeState((t) => ({ ...t, buttonShape })),
       setGlassNeon: (neon) => setThemeState((t) => ({ ...t, glass: { ...t.glass, neon } })),
       setPop: (patch) => {

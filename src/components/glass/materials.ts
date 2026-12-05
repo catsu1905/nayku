@@ -10,8 +10,9 @@
 //  mag       slight zoom in the middle (1 = none)
 
 export type LensMaterial = 'clean' | 'crystal' | 'droplet' | 'glow' | 'frosted' | 'smoky' | 'mist' | 'thin';
-export type GlassMaterial = LensMaterial | 'neon';
-export const GLASS_MATERIALS: GlassMaterial[] = ['clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon'];
+// 'liquid': real iOS Liquid Glass (the dock's glass) on everything, iOS 26+ only; elsewhere it is drawn as 'clean'
+export type GlassMaterial = LensMaterial | 'liquid' | 'neon';
+export const GLASS_MATERIALS: GlassMaterial[] = ['liquid', 'clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon'];
 
 export type LensRim = 'hair' | 'none' | 'glow' | 'shade';
 export interface LensLook {
@@ -36,7 +37,7 @@ export const LENS: Record<LensMaterial, LensLook> = {
   thin: { strength: 8, bezel: 8, chroma: 0, frost: 0.5, tintDark: 'rgba(255,255,255,0.04)', tintLight: 'rgba(255,255,255,0.16)', rim: 'hair', mag: 1 },
 };
 
-export const isLens = (m: GlassMaterial | undefined): m is LensMaterial => !!m && m !== 'neon';
+export const isLens = (m: GlassMaterial | undefined): m is LensMaterial => !!m && m !== 'neon' && m !== 'liquid';
 
 // Saved themes from before 05/12: Glow (stored as 'clear') → glow, Frosted ('frost', and the even older 'matte'/'smoke') → frosted
 export function migrateMaterial(m: unknown, fallback: GlassMaterial): GlassMaterial {
