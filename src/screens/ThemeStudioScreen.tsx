@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { hasLiquidGlass } from '../components/Glass';
-import { GLASS_MATERIALS, type LensMaterial } from '../components/glass/materials';
+import { GLASS_MATERIALS, GLASS_TYPES, type LensMaterial } from '../components/glass/materials';
 import { ActivityIndicator, Alert, GestureResponderEvent, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { systemPreset, useTheme } from '../theme/ThemeProvider';
@@ -241,8 +241,8 @@ export function ThemeStudioScreen() {
           />
           {/* 9 looks don't fit a segmented control: a wrapping set of chips, the chosen one filled */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>
-            {GLASS_MATERIALS.map((m) => {
-              const on = (theme.glass.material ?? 'glow') === m;
+            {GLASS_TYPES.map((m) => {
+              const on = (theme.glass.material ?? 'liquid') === m;
               return (
                 <Tap
                   key={m}
@@ -258,11 +258,11 @@ export function ThemeStudioScreen() {
               );
             })}
           </View>
-          {theme.glass.material === 'liquid' && hasLiquidGlass && (
+          {theme.glass.material === 'liquid' && (
             <>
-              <Row title={t('studio.rim')} hint={t('studio.rim.hint')} right={<Toggle value={theme.glass.rim !== false} onChange={setGlassRim} />} />
-              <Row title={t('studio.liquidCards')} hint={t('studio.liquidCards.hint')} right={<Toggle value={theme.glass.cardsIos === true} onChange={setGlassCards} />} />
-              {theme.glass.cardsIos !== true && (
+              {hasLiquidGlass && <Row title={t('studio.rim')} hint={t('studio.rim.hint')} right={<Toggle value={theme.glass.rim !== false} onChange={setGlassRim} />} />}
+              {hasLiquidGlass && <Row title={t('studio.liquidCards')} hint={t('studio.liquidCards.hint')} right={<Toggle value={theme.glass.cardsIos === true} onChange={setGlassCards} />} />}
+              {(theme.glass.cardsIos !== true || !hasLiquidGlass) && (
                 <>
                   <Row title={t('studio.cardLook')} hint={t('studio.cardLook.hint')} />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>

@@ -12,6 +12,8 @@
 export type LensMaterial = 'ios' | 'clean' | 'crystal' | 'droplet' | 'glow' | 'frosted' | 'smoky' | 'mist' | 'thin';
 // 'liquid': real iOS Liquid Glass (the dock's glass) on everything, iOS 26+ only; elsewhere it is drawn as 'clean'
 export type GlassMaterial = LensMaterial | 'liquid' | 'neon';
+// 06/12 (Tyson): the Glass type list keeps only Liquid (iOS), Frosted and Neon; the other looks live on under 'Glass for cards'
+export const GLASS_TYPES: GlassMaterial[] = ['liquid', 'frosted', 'neon'];
 export const GLASS_MATERIALS: GlassMaterial[] = ['liquid', 'ios', 'clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon'];
 
 export type LensRim = 'hair' | 'none' | 'glow' | 'shade' | 'gloss';

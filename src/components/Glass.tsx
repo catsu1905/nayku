@@ -162,8 +162,10 @@ export function GlassFill({
   pressed = false,
   press,
   dock = false,
+  chrome = false,
   lens = true,
 }: {
+  chrome?: boolean; // part of the app chrome above the tabs (dock, mini player): not rebuilt on a tab switch or page push
   dock?: boolean; // a floating control (dock, mini player, Live/Song/Feed bar, a page's top buttons): gets iOS glass in Liquid mode
   lens?: boolean; // false: glass that does not sit on the app background (sheets over a page) — no refraction
   pressed?: boolean; // Pop: hide the hard shadow while the button is held down (see pressLook)
@@ -179,7 +181,7 @@ export function GlassFill({
   const { theme } = useTheme();
   const noLens = useContext(NoLensCtx);
   const backdrop = useGlassBackdrop();
-  const liquidEpoch = useLiquidEpoch();
+  const liquidEpoch = useLiquidEpoch(chrome);
   const glassRgb = forceDark ? '22,22,26' : theme.colors.glassRgb;
   const glassTint = forceDark ? 'dark' : theme.colors.glassTint;
   const g = useGlass();

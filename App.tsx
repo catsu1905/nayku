@@ -249,11 +249,12 @@ function Root() {
   const liquidPrevTab = useRef(tab);
   useEffect(() => {
     if (tab === 'player') bumpLiquid('player opened', 550);
-    else bumpLiquid(liquidPrevTab.current === 'player' ? 'player closed' : 'tab', liquidPrevTab.current === 'player' ? 650 : 260);
+    else if (liquidPrevTab.current === 'player') bumpLiquid('player closed', 650);
+    else bumpLiquid('tab', 260, 'screen'); // the dock stays put on a tab switch: only the new screen's glass is rebuilt
     liquidPrevTab.current = tab;
   }, [tab]);
   useEffect(() => {
-    bumpLiquid('page', 450);
+    bumpLiquid('page', 450, 'screen');
   }, [depth]);
   useEffect(() => {
     bumpLiquid('rotate', 900);

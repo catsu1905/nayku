@@ -12,7 +12,7 @@ export const defaultTheme: Theme = {
   // Mọi trường tuỳ chọn (?:) trong Theme đều phải có giá trị ở đây: merge() khi mở app chỉ giữ các trường có trong bản mặc định
   style: 'glass',
   pop: { theme: 'paper', followSystem: false, line: 'bold', shadow: 'short', shadowColor: 'ink', pattern: 'plain' },
-  glass: { blur: 15, material: 'glow', neon: '', lens: true }, // default: Glow (ColorOS 17 contour glow + refraction, 05/12)
+  glass: { blur: 15, material: 'liquid', neon: '', lens: true }, // default: Liquid (iOS) — iOS glass on the dock, refracting glass on cards (06/12)
   buttonShape: 'square',
   effects: { ambient: { snow: true, green: true, ocean: true, latte: true, sakura: true, meteor: true, starry: true, aurora: true, smoke: true }, meteorLevel: 1, smokeTone: 'coffee', smokeSpeed: 1 },
   dock: {

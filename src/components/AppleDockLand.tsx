@@ -109,7 +109,7 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
           ref={pillRef}
           style={[styles.abs, { left: (W - miniW) / 2, bottom, width: miniW, height: AM.MH, borderRadius: miniR, borderCurve: 'continuous' }, glassShadow(1, light), miniStyle, miniOut]}
         >
-          <GlassFill radius={miniR} solid={0.5} slab dock noRim={noRim} />
+          <GlassFill radius={miniR} solid={0.5} slab dock chrome noRim={noRim} />
           <Pressable testID="mini-pill" onPress={openFromMini} {...squish(miniPress, 1.03, prewarmPlayer)} style={styles.miniRow}>
             <View ref={artRef} collapsable={false} style={[styles.miniArt, { backgroundColor: track.color }]}>
               {track.thumb ? <SmartImage url={track.thumb} size={96} style={StyleSheet.absoluteFill} /> : null}
@@ -141,7 +141,7 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
           barsOut,
         ]}
       >
-        <GlassFill radius={colR} solid={0.5} slab dock noRim={noRim} />
+        <GlassFill radius={colR} solid={0.5} slab dock chrome noRim={noRim} />
         <Animated.View
           pointerEvents="none"
           style={[styles.abs, { left: PAD, top: PAD, width: COL - PAD * 2, height: cellH, borderRadius: pillR, borderCurve: 'continuous', backgroundColor: light ? 'rgba(0,0,0,0.065)' : 'rgba(255,255,255,0.12)' }, pillStyle]}
@@ -166,7 +166,7 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
       {hasSearch && (
         <Animated.View style={[styles.abs, { right, bottom, width: COL, height: COL, borderRadius: colR, borderCurve: 'continuous' }, glassShadow(1, light), barsOut]}>
           <Animated.View style={[StyleSheet.absoluteFill, searchStyle]}>
-            <GlassFill radius={colR} solid={0.5} slab dock noRim={noRim} />
+            <GlassFill radius={colR} solid={0.5} slab dock chrome noRim={noRim} />
             <Pressable
               testID="dock-search"
               onPress={() => {
