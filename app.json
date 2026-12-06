@@ -2,7 +2,7 @@
   "expo": {
     "name": "Zyx",
     "slug": "zyx",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -274,7 +274,7 @@
         }
       ]
     ],
-    "runtimeVersion": "1.1.0",
+    "runtimeVersion": "1.3.0",
     "updates": {
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0,
