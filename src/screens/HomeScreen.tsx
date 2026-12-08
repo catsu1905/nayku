@@ -21,6 +21,7 @@ import { onHomeReselect } from '../nav/homeEvents';
 import { log } from '../data/applog';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
+import { NaykuWatermark, NaykuWordmark } from '../components/NaykuMark';
 import { useContentInsets } from '../components/FloatingDock';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { useSongMenu } from '../components/useSongMenu';
@@ -1017,6 +1018,7 @@ export function HomeScreen() {
         if (!landscape) swAnchor.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height - SWITCH_H + pad.top + 16;
       }}
     >
+      <NaykuWordmark />
       <HomeBento greeting={t(greetingKey())} landscape={landscape} onDonate={ACCOUNTS ? () => push({ type: 'support' }) : undefined} fontStyle={df} />
       {ACCOUNTS && !offline && (landscape ? (
         <View style={{ marginTop: 14 }}>
@@ -1094,6 +1096,7 @@ export function HomeScreen() {
         </Animated.View>
       ))}
       {visible.length === 0 && <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>}
+      <NaykuWatermark />
     </Animated.View>
   );
   return (
