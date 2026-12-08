@@ -7,6 +7,7 @@ import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, trendingId } from '../data/trending';
 import { PostCard } from '../components/PostCard';
 import { RoomsPanel } from '../components/RoomsPanel';
+import { ACCOUNTS } from '../nayku';
 import { HOME_TAB_ORDER, HomeBento } from '../components/HomeBento';
 import { HomeSwitcher } from '../components/HomeSwitcher';
 
@@ -1016,8 +1017,8 @@ export function HomeScreen() {
         if (!landscape) swAnchor.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height - SWITCH_H + pad.top + 16;
       }}
     >
-      <HomeBento greeting={t(greetingKey())} landscape={landscape} onDonate={() => push({ type: 'support' })} fontStyle={df} />
-      {!offline && (landscape ? (
+      <HomeBento greeting={t(greetingKey())} landscape={landscape} onDonate={ACCOUNTS ? () => push({ type: 'support' }) : undefined} fontStyle={df} />
+      {ACCOUNTS && !offline && (landscape ? (
         <View style={{ marginTop: 14 }}>
           <HomeSwitcher value={tab} onChange={setTab} floating={false} />
         </View>
@@ -1026,8 +1027,8 @@ export function HomeScreen() {
       ))}
     </Animated.View>
   );
-  const community = tab === 'community' && !offline;
-  const rooms = tab === 'rooms' && !offline;
+  const community = ACCOUNTS && tab === 'community' && !offline;
+  const rooms = ACCOUNTS && tab === 'rooms' && !offline;
   const blocks = (list: HomeSection[], from: 'up' | 'left' | 'right', first = 1) =>
     list.map((s, i) => (
       <Animated.View key={s} entering={enter(i + first, from)} style={{ marginTop: i === 0 ? 0 : 30 }}>
@@ -1059,7 +1060,7 @@ export function HomeScreen() {
 
   // The one Live / Song / Feed bar (portrait, online only): rides with the list, sticks under the status bar, shrinks to
   // a pill while scrolling down (HomeSwitcher.tsx)
-  const pill = offline ? null : (
+  const pill = offline || !ACCOUNTS ? null : (
     <HomeSwitcher
       value={tab}
       onChange={(v) => {

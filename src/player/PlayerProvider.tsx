@@ -187,6 +187,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const advanceRef = useRef<(auto: boolean) => void>(() => {});
   const autoplayRef = useRef(true);
   const radioBusy = useRef<Promise<boolean> | null>(null);
+  // Convx-style radio: which seed song the queue's radio comes from, and where its next page starts
+  const radioState = useRef<{ seedId: string | null; continuation: string | null; playlistId: string | null }>({ seedId: null, continuation: null, playlistId: null });
   // Mở lại app: hàng đợi cũ đã hiện lại nhưng CHƯA nạp nhạc (bấm phát mới nạp, rồi tua tới chỗ đang nghe dở)
   const needsLoad = useRef(false);
   const resumeAt = useRef(0);
@@ -439,26 +441,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setRadioLoading(true);
     const chosen = [...q].reverse().find((x) => !x.auto);
     const mixCtx = (seed: Track) => ({ kind: 'mix' as const, id: seed.id, title: `Mix ${seed.artist.split(',')[0]}`, thumb: seed.thumb });
-    const job = suggestNext({
-      seeds: [cur, ...(chosen ? [chosen] : [])],
-      exclude: new Set(q.map((x) => x.id)),
-      count: 10,
-      fetchRadio: (id) => ytmusic().getUpNext(id),
-    })
-      .then(async (picks) => {
-        let add: QueueItem[] = picks.map((p) => ({ ...enqueue(toTrack(p.song), mixCtx(p.seed), true), why: p.reason }));
-        if (add.length < 3) {
-          const songs = await ytmusic().getUpNext(last.id);
-          const have = new Set([...queueRef.current.map((x) => x.id), ...add.map((x) => x.id)]);
-          add = [...add, ...songs.filter((s) => !have.has(s.id)).slice(0, 10 - add.length).map((s) => enqueue(toTrack(s), mixCtx(last), true))];
-        }
-        if (add.length) commitQueue([...queueRef.current, ...add]);
-        return add.length > 0;
+    // Old ZYX suggestions (taste-scored mix of several radios): only the fallback for when the radio below gives nothing
+    const suggestFallback = (): Promise<boolean> =>
+      suggestNext({
+        seeds: [cur, ...(chosen ? [chosen] : [])],
+        exclude: new Set(queueRef.current.map((x) => x.id)),
+        count: 10,
+        fetchRadio: (id) => ytmusic().getUpNext(id),
       })
+        .then(async (picks) => {
+          let add: QueueItem[] = picks.map((p) => ({ ...enqueue(toTrack(p.song), mixCtx(p.seed), true), why: p.reason }));
+          if (add.length < 3) {
+            const songs = await ytmusic().getUpNext(last.id);
+            const have = new Set([...queueRef.current.map((x) => x.id), ...add.map((x) => x.id)]);
+            add = [...add, ...songs.filter((s) => !have.has(s.id)).slice(0, 10 - add.length).map((s) => enqueue(toTrack(s), mixCtx(last), true))];
+          }
+          if (add.length) commitQueue([...queueRef.current, ...add]);
+          return add.length > 0;
+        })
+        .catch((e) => {
+          flog(`suggestions failed: ${String(e?.message ?? e)}`, 'music');
+          return false;
+        });
+    // Nayku: Convx-style radio first. YouTube Music's own radio of the song the user chose (the newest song in the
+    // queue that is not a suggestion), continued page by page with its continuation token, never re-seeded from
+    // suggested songs. A new seed (the user picked another song) starts a new radio.
+    const seed = chosen ?? cur;
+    const radio = async (): Promise<boolean> => {
+      const st = radioState.current;
+      const fresh = st.seedId !== seed.id;
+      if (!fresh && !st.continuation) return false;
+      const page = fresh ? await ytmusic().getRadio(seed.id) : await ytmusic().getRadioMore(st.continuation!, st.playlistId);
+      radioState.current = { seedId: seed.id, continuation: page.continuation, playlistId: page.playlistId };
+      const have = new Set(queueRef.current.map((x) => x.id));
+      const add: QueueItem[] = [];
+      for (const s of page.songs) {
+        if (have.has(s.id)) continue;
+        have.add(s.id);
+        add.push({ ...enqueue(toTrack(s), mixCtx(seed), true), why: 'similar' });
+        if (add.length >= 25) break;
+      }
+      if (add.length) commitQueue([...queueRef.current, ...add]);
+      return add.length > 0;
+    };
+    const job = radio()
       .catch((e) => {
-        flog(`suggestions failed: ${String(e?.message ?? e)}`, 'music');
+        flog(`radio failed: ${String(e?.message ?? e)}`, 'music');
         return false;
       })
+      .then((ok) => (ok ? true : suggestFallback()))
       .finally(() => {
         radioBusy.current = null;
         setRadioLoading(false);

@@ -330,6 +330,53 @@ export async function getUpNext(videoId: string): Promise<Song[]> {
   }
   return out;
 }
+
+// ---------- Radio like Convx (Nayku) ----------
+// YouTube Music's own radio of ONE seed song (the song the user chose), followed page by page through its
+// continuation token, the way Convx / Metrolist build their queue: never re-seeded from later songs, so the queue
+// stays on the mood of the song the user picked. The first page often redirects to an automix playlist (youtubei.js
+// follows it). Pages are ~50 songs.
+export type RadioPage = { songs: Song[]; continuation: string | null; playlistId: string | null };
+
+function panelSongs(contents: any[] | null | undefined): Song[] {
+  const out: Song[] = [];
+  for (const raw of (contents ?? []) as any[]) {
+    const v = raw?.type === 'PlaylistPanelVideoWrapper' ? raw.primary : raw;
+    if (!v || v.type !== 'PlaylistPanelVideo' || !v.video_id) continue;
+    const thumbs = v.thumbnail ?? [];
+    out.push({
+      id: v.video_id,
+      title: v.title?.toString?.() ?? '—',
+      artist: v.artists?.map((a: { name: string }) => a.name).join(', ') || v.author || '',
+      album: v.album?.name,
+      duration: v.duration?.seconds,
+      thumb: thumbs[thumbs.length - 1]?.url,
+    });
+  }
+  return out;
+}
+
+export async function getRadio(seedId: string): Promise<RadioPage> {
+  const yt = await getBrowseSession();
+  const panel: any = await yt.music.getUpNext(seedId, true);
+  return {
+    songs: panelSongs(panel?.contents),
+    continuation: panel?.continuation || null,
+    playlistId: panel?.playlist_id || null,
+  };
+}
+
+export async function getRadioMore(continuation: string, playlistId: string | null): Promise<RadioPage> {
+  const yt = await getBrowseSession();
+  const res: any = await (yt as any).actions.execute('/next', {
+    client: 'YTMUSIC',
+    continuation,
+    ...(playlistId ? { playlistId } : {}),
+    parse: true,
+  });
+  const cc = res?.continuation_contents;
+  return { songs: panelSongs(cc?.contents), continuation: cc?.continuation || null, playlistId };
+}
 // ---------- Dữ liệu cho Home và trang playlist/album ----------
 // Viết kiểu "chịu lỗi": YouTube đổi cấu trúc thì phần nào không đọc được sẽ bị bỏ qua, không làm sập cả trang.
 export type CardKind = 'song' | 'video' | 'album' | 'playlist' | 'artist';

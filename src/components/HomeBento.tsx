@@ -96,7 +96,7 @@ export function HomeBento({
   showTabs?: boolean; // the old tab tiles (unused since the HomeSwitcher, 06/12)
   tab?: HomeTabId;
   onTab?: (v: HomeTabId) => void;
-  onDonate: () => void;
+  onDonate?: () => void; // Nayku: undefined hides the donate button
   onLayout?: (e: LayoutChangeEvent) => void;
   fontStyle?: any;
 }) {
@@ -124,7 +124,7 @@ export function HomeBento({
             {second}
           </Text>
         </View>
-        <PopButton height={44} fill={POP_ACCENTS.coral} accessibilityLabel={t('donate.button')} onPress={onDonate} style={{ width: 68 }} icon={<Ionicons name="cash-outline" size={22} color={iconColor(true)} />} />
+        {onDonate && <PopButton height={44} fill={POP_ACCENTS.coral} accessibilityLabel={t('donate.button')} onPress={onDonate} style={{ width: 68 }} icon={<Ionicons name="cash-outline" size={22} color={iconColor(true)} />} />}
       </View>
       {showTabs && tab && onTab && <HomeTabTiles value={tab} onChange={onTab} height={rowH} gap={gap} />}
     </View>

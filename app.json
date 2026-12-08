@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Zyx",
-    "slug": "zyx",
+    "name": "Nayku",
+    "slug": "nayku",
     "version": "1.3.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.henrywizzrd.zyx",
+      "bundleIdentifier": "com.nayku.app",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
@@ -24,7 +24,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.henrywizzrd.zyx",
+      "package": "com.nayku.app",
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
@@ -261,34 +261,17 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ZYX cần truy cập ảnh để bạn chọn ảnh đại diện và ảnh bìa cho profile.",
-          "cameraPermission": "ZYX cần dùng camera để bạn chụp ảnh đại diện và ảnh bìa cho profile."
-        }
-      ],
-      [
-        "@sentry/react-native/expo",
-        {
-          "url": "https://de.sentry.io/",
-          "organization": "zyx-sg",
-          "project": "react-native"
+          "photosPermission": "Nayku needs your photos so you can pick a cover image.",
+          "cameraPermission": "Nayku needs the camera so you can take a cover image."
         }
       ]
     ],
     "runtimeVersion": "1.3.0",
     "updates": {
-      "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0,
-      "requestHeaders": {
-        "expo-channel-name": "preview"
-      },
-      "url": "https://u.expo.dev/7f4dcbef-7a9b-43e4-8cd6-6b6674c0ad03"
+      "enabled": false,
+      "checkAutomatically": "NEVER"
     },
-    "extra": {
-      "eas": {
-        "projectId": "7f4dcbef-7a9b-43e4-8cd6-6b6674c0ad03"
-      }
-    },
-    "owner": "tysonneee",
-    "scheme": "zyx"
+    "extra": {},
+    "scheme": "nayku"
   }
 }

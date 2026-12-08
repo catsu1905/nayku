@@ -1,3 +1,17 @@
+# Nayku
+
+Nayku is a personal fork of [ZYX](https://github.com/henrywizzrd/zyx) by Henry Wizzrd (MIT License, see `LICENSE`).
+
+What this fork changes:
+- **No accounts, no server.** Sign-in, profiles, community feed, music rooms, donations, admin, Sentry crash reports, the remote lock switch and Expo over-the-air updates are off. Nothing is sent to the ZYX owner's Supabase, Sentry or Expo projects (`src/nayku.ts`, `src/backend/supabase.ts`).
+- **Autoplay like Convx.** When the queue runs low, Nayku continues with YouTube Music's own radio of the song you picked, page after page (`getRadio` / `getRadioMore` in `src/music/ytmusic.ts`). ZYX's taste-scored suggestions are only the fallback.
+- **Import your whole YouTube Music library.** Settings / Library → Import → "Import all my YouTube Music playlists": sign in to YouTube Music in the app (Google's own page), pick playlists (private ones and Liked Music too), and they become local playlists (`src/screens/YTLibraryImport.tsx`, `src/music/ytLibraryBridge.ts`).
+- iPhone build only: push a commit with `[build]` in the message (or run the workflow by hand), then get `Nayku-unsigned.ipa` from Releases → "latest" and install it with Sideloadly.
+
+---
+
+## Original ZYX README
+
 <div align="center">
 
 <img src="assets/icon.png" width="128" alt="ZYX app icon" />

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { syncSession, useSession } from '../data/auth';
-import { kvSet } from '../data/db';
+import { continueAsGuest, syncSession, useSession } from '../data/auth';
+import { kvGet, kvSet } from '../data/db';
+import { ACCOUNTS } from '../nayku';
 import { syncProfile } from '../data/profile';
 import { syncPosts } from '../data/social';
 import { AuthScreen } from './AuthScreen';
@@ -21,8 +22,9 @@ export function previewWelcome() {
 // "entered" covers the case where the session can't be saved (e.g. web without SQLite): still let them in this time.
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const session = useSession();
-  const [entered, setEntered] = useState(false);
-  const [welcome, setWelcome] = useState(false); // showing the welcome screens after sign-in
+  // Nayku: no accounts, so never the sign-in screen: always a guest, welcome screens on the very first launch only
+  const [entered, setEntered] = useState(!ACCOUNTS);
+  const [welcome, setWelcome] = useState(() => !ACCOUNTS && !kvGet<boolean>(ONBOARDED_KEY)); // showing the welcome screens after sign-in
   const [preview, setPreview] = useState<'auth' | 'intro' | null>(null);
   const [flash, setFlash] = useState(false); // lime flash fading out over the app after "drop the needle"
   useEffect(() => {
@@ -32,6 +34,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     };
   }, []);
   useEffect(() => {
+    if (!ACCOUNTS) {
+      if (!session) continueAsGuest();
+      return;
+    }
     if (!session) setEntered(false); // just signed out
   }, [session]);
   useEffect(() => {
@@ -41,6 +47,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }, [flash]);
   // App start: check the session with the server (expired / signed out elsewhere → back to the sign-in screen)
   useEffect(() => {
+    if (!ACCOUNTS) return;
     syncSession().then(() => {
       syncProfile();
       syncPosts();
@@ -49,13 +56,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // Just signed in / switched account: fetch that account's profile and posts
   const accountId = session?.mode === 'account' ? session.id : undefined;
   useEffect(() => {
-    if (!accountId) return;
+    if (!accountId || !ACCOUNTS) return;
     syncProfile();
     syncPosts();
   }, [accountId]);
 
   const endWelcome = () => {
     if (welcome && !preview) kvSet(ONBOARDED_KEY, true);
+    if (!ACCOUNTS) setEntered(true);
     setWelcome(false);
     setPreview(null);
     setFlash(true);

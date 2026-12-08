@@ -416,8 +416,7 @@ function Root() {
       <AmbientEffect paused={ambientOff} />
       {Platform.OS !== 'web' && <JankMonitor />}
       <CoverTintSync />
-      <RoomSync />
-      <UpdateNotice />
+      {/* Nayku: no music rooms (RoomSync) and no ZYX update notices (UpdateNotice) */}
       <View style={{ flex: 1 }}>
         <ContentArea>
         {/* Tab hiện tại. Có trang mở chồng thì tab mờ dần đi theo vị trí trang (vuốt quay lại thì hiện lại dần),
@@ -636,7 +635,7 @@ function Boot({ children }: { children: React.ReactNode }) {
   if (!ready) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background.color, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: theme.colors.text, fontSize: 44, fontWeight: '900', letterSpacing: 6 }}>ZYX</Text>
+        <Text style={{ color: theme.colors.text, fontSize: 44, fontWeight: '900', letterSpacing: 6 }}>NAYKU</Text>
         <ActivityIndicator color={theme.colors.textSecondary} style={{ marginTop: 18 }} />
       </View>
     );
@@ -661,16 +660,14 @@ export default function App() {
             <NavProvider>
               {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
               <Boot>
-                {/* Tự kiểm tra và tải bản cập nhật (không cần cài lại app) */}
-                <AppUpdater />
+                {/* Nayku: no over-the-air updates from the ZYX owner's Expo project (AppUpdater removed) */}
                 {/* Chưa đăng nhập: màn đăng nhập (Khách / Tài khoản ZYX / Google) */}
                 <AuthGate>
                   <ThemeTransition>
                     <Root />
                   </ThemeTransition>
                 </AuthGate>
-                {/* Remote lock switch: covers everything when this build is below the minimum in Supabase (app_gate) */}
-                <AppGateLock />
+                {/* Nayku: no remote lock switch (AppGateLock removed: it was controlled from the ZYX owner's server) */}
               </Boot>
             </NavProvider>
           </PlayerProvider>

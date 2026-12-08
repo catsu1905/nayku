@@ -14,6 +14,7 @@ import { addToPlaylist, createPlaylist, setPlaylistDescription } from '../data/d
 import { fetchSpotifyList, matchAll, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { Tap } from '../components/Tap';
+import { YTLibraryImport } from './YTLibraryImport';
 
 // music.youtube.com / youtube.com links: playlist?list=ID (playlists and album playlists OLAK5uy_…), browse/MPREb_… (albums)
 function parseYouTubeList(text: string): { kind: 'playlist' | 'album'; id: string } | null {
@@ -43,6 +44,7 @@ export function ImportScreen() {
   const pop = theme.style === 'pop';
   const [link, setLink] = useState('');
   const [step, setStep] = useState<Step>({ s: 'idle' });
+  const [libOpen, setLibOpen] = useState(false); // Nayku: sign in to YouTube Music and import the whole library
   const gone = useRef(false);
   useEffect(() => {
     // Keyboard and page lifetime go to the log too: the Library felt frozen after leaving this page (28/11)
@@ -129,6 +131,18 @@ export function ImportScreen() {
       >
         <PageHeader title={t('import.title')} />
         <Text style={{ color: text, fontSize: 15, lineHeight: 22, marginTop: 10 }}>{t('import.body')}</Text>
+
+        {/* Nayku: every playlist of the user's YouTube Music library at once (private ones and Liked Music too) */}
+        <Group label="YouTube Music library" color={GROUP_COLORS.pink}>
+          <Row
+            first
+            title="Import all my YouTube Music playlists"
+            hint="Sign in to YouTube Music, pick the playlists, done. Private playlists and Liked Music too."
+            onPress={() => musicSupported && setLibOpen(true)}
+            right={<Chevron />}
+          />
+        </Group>
+        <YTLibraryImport visible={libOpen} onClose={() => setLibOpen(false)} />
 
         <Group label={t('import.link')} color={GROUP_COLORS.lime}>
           <View style={{ padding: 14, gap: 12 }}>

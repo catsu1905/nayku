@@ -18,6 +18,7 @@ import { useDisplayFont } from '../theme/fonts';
 import { Chevron, Group, GROUP_COLORS, Row, Seg, Toggle } from '../components/SettingsUI';
 import { POP_THEME_NAMES } from '../theme/pop';
 import { useIsAdmin } from './AdminScreen';
+import { ACCOUNTS } from '../nayku';
 import { deviceInfo } from '../data/logShare';
 import { appIconsAvailable } from '../data/appIcons';
 import { Tap } from '../components/Tap';
@@ -142,29 +143,29 @@ export function SettingsScreen() {
 
   const account = (
     <Group label={t('settings.group.account')} color={GROUP_COLORS.lime}>
-      <Row
+      {ACCOUNTS && <Row
         first
         left={avatar}
         title={profile.name || (session?.mode === 'account' ? session.username : t('settings.guestMode'))}
         hint={session?.mode === 'account' ? t('settings.signedInAs', { name: session.username }) : t('settings.guestMode')}
-      />
+      />}
       {/* Profile not synced: show why + retry */}
-      {!!syncErr && <Row title={t('settings.syncRetry')} hint={t('settings.syncError', { msg: syncErr === SESSION_EXPIRED ? t('profile.sessionExpired') : syncErr })} onPress={() => syncProfile()} right={<Chevron />} />}
-      <Row title={t('settings.reset')} hint={t('settings.resetHint')} onPress={confirmReset} right={<Chevron />} />
+      {ACCOUNTS && !!syncErr && <Row title={t('settings.syncRetry')} hint={t('settings.syncError', { msg: syncErr === SESSION_EXPIRED ? t('profile.sessionExpired') : syncErr })} onPress={() => syncProfile()} right={<Chevron />} />}
+      <Row first={!ACCOUNTS} title={t('settings.reset')} hint={t('settings.resetHint')} onPress={confirmReset} right={<Chevron />} />
     </Group>
   );
 
   const versionText = useVersionText();
   const help = (
     <Group label={t('settings.group.help')} color={GROUP_COLORS.pink}>
-      <Row first title={t('settings.support')} hint={t('settings.supportHint')} onPress={() => push({ type: 'support' })} right={<Chevron />} />
-      <Row title={t('settings.log')} hint={t('settings.logHint')} onPress={() => push({ type: 'log' })} right={<Chevron />} />
+      {ACCOUNTS && <Row first title={t('settings.support')} hint={t('settings.supportHint')} onPress={() => push({ type: 'support' })} right={<Chevron />} />}
+      <Row first={!ACCOUNTS} title={t('settings.log')} hint={t('settings.logHint')} onPress={() => push({ type: 'log' })} right={<Chevron />} />
       {/* Crash reports (on by default): crash + black-box log go to the developer automatically */}
-      <Row title={t('settings.crashReports')} hint={t('settings.crashReportsHint')} right={<Toggle value={crashReports} onChange={setCrashReports} />} />
+      {ACCOUNTS && <Row title={t('settings.crashReports')} hint={t('settings.crashReportsHint')} right={<Toggle value={crashReports} onChange={setCrashReports} />} />}
       {/* Only the admin account sees this (the server also refuses everyone else) */}
-      {isAdmin && <Row title="Admin" hint="Devices, health, logs" onPress={() => push({ type: 'admin' })} right={<Chevron />} />}
+      {ACCOUNTS && isAdmin && <Row title="Admin" hint="Devices, health, logs" onPress={() => push({ type: 'admin' })} right={<Chevron />} />}
       {/* Tap to share / copy it (handy when reporting a bug) */}
-      <Row title={t('settings.version')} hint={versionText || '…'} onPress={() => versionText && Share.share({ message: `ZYX ${versionText}` }).catch(() => {})} />
+      <Row title={t('settings.version')} hint={versionText || '…'} onPress={() => versionText && Share.share({ message: `Nayku ${versionText}` }).catch(() => {})} />
     </Group>
   );
 
@@ -213,7 +214,7 @@ export function SettingsScreen() {
           <>
             {account}
             {help}
-            {signOutButton}
+            {ACCOUNTS && signOutButton}
           </>
         }
       />
@@ -241,7 +242,7 @@ export function SettingsScreen() {
         {imports}
         {account}
         {help}
-        {signOutButton}
+        {ACCOUNTS && signOutButton}
       </Animated.View>
     </Animated.ScrollView>
     </GlassScroll>

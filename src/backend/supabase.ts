@@ -1,28 +1,37 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient } from '@supabase/supabase-js';
-import { AppState, Platform } from 'react-native';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-// Kết nối tới server Supabase của ZYX (project "zyx", Singapore).
-// URL và publishable key là thông tin CÔNG KHAI (đóng gói sẵn trong app, ai tải app cũng xem được):
-// dữ liệu được bảo vệ bằng quy tắc phân quyền (Row Level Security) trong database, không phải bằng việc giấu key.
-// TUYỆT ĐỐI không để secret key / service_role key ở đây.
-const SUPABASE_URL = 'https://ykekybcmliysyvqfyytx.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_WsvPSq1B93IpX_wMdnXKyA_ZiQ2vkqT';
+// Nayku: no server. ZYX talked to its owner's Supabase project here (accounts, community, rooms, logs, backups).
+// This fork must never send anything there, so `supabase` is an offline stand-in: every call chain
+// (supabase.from('x').select().eq()..., supabase.channel(...).on(...).subscribe(), supabase.functions.invoke...)
+// returns another stand-in, and awaiting any of them gives { data: null, error } at once, without network.
+// Auth answers "signed out". The account screens are hidden anyway (src/nayku.ts).
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: {
-    storage: Platform.OS === 'web' ? undefined : AsyncStorage, // nhớ phiên đăng nhập trong máy
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: false,
-    flowType: 'pkce', // đăng nhập Google qua trình duyệt: server trả về mã, app đổi mã lấy phiên (an toàn hơn)
-  },
-});
+const OFFLINE_ERROR = { message: 'Nayku: no server (accounts are off)', name: 'NaykuOffline', status: 0, code: 'offline' };
+const RESULT = { data: null, error: OFFLINE_ERROR, count: null, status: 0, statusText: 'offline' };
 
-// Chỉ tự gia hạn phiên đăng nhập khi app đang mở trên màn hình (đỡ tốn pin, đúng hướng dẫn của Supabase cho React Native)
-if (Platform.OS !== 'web') {
-  AppState.addEventListener('change', (s) => {
-    if (s === 'active') supabase.auth.startAutoRefresh();
-    else supabase.auth.stopAutoRefresh();
+const AUTH: Record<string, unknown> = {
+  getSession: async () => ({ data: { session: null }, error: null }),
+  getUser: async () => ({ data: { user: null }, error: null }),
+  onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+  startAutoRefresh: () => {},
+  stopAutoRefresh: () => {},
+  signOut: async () => ({ error: null }),
+};
+
+function stub(path: string): any {
+  const fn = function () {};
+  return new Proxy(fn, {
+    get(_t, prop) {
+      if (prop === 'then') return (resolve: (v: unknown) => void) => resolve(RESULT);
+      if (prop === 'catch' || prop === 'finally') return () => stub(path);
+      if (typeof prop === 'symbol') return undefined;
+      if (path === 'auth' && prop in AUTH) return AUTH[prop];
+      return stub(path ? `${path}.${prop}` : prop);
+    },
+    apply() {
+      return stub(path);
+    },
   });
 }
+
+export const supabase = stub('') as SupabaseClient;
