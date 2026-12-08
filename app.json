@@ -264,6 +264,22 @@
           "photosPermission": "Nayku needs your photos so you can pick a cover image.",
           "cameraPermission": "Nayku needs the camera so you can take a cover image."
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.nayku.app",
+          "widgets": [
+            {
+              "name": "NowPlaying",
+              "displayName": "Nayku",
+              "description": "Lagu yang sedang diputar",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium"]
+              }
+            }
+          ]
+        }
       ]
     ],
     "runtimeVersion": "1.3.0",

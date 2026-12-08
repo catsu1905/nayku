@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DOCK_THICKNESS } from './src/components/layout';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { PlayerProvider, usePlayerPick } from './src/player/PlayerProvider';
+import WidgetSync from './src/widgets/WidgetSync';
 import { FloatingDock, useContentInsets } from './src/components/FloatingDock';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -416,6 +417,7 @@ function Root() {
       <AmbientEffect paused={ambientOff} />
       {Platform.OS !== 'web' && <JankMonitor />}
       <CoverTintSync />
+      <WidgetSync />
       {/* Nayku: no music rooms (RoomSync) and no ZYX update notices (UpdateNotice) */}
       <View style={{ flex: 1 }}>
         <ContentArea>
