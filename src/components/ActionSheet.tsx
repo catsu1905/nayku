@@ -90,7 +90,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   // Màn hình ngang: bảng hẹp lại (nằm giữa, không phủ hết bề ngang) và phần nội dung cuộn được trong chiều cao còn lại
   const landscape = winW > winH;
   const bodyMax = Math.max(150, Math.min(winH * 0.5, winH - insets.top - insets.bottom - 150)); // khoảng nửa màn hình, không che hết
-  const { liked, toggleLike, playNext, addToQueue } = usePlayerPick('liked', 'toggleLike', 'playNext', 'addToQueue');
+  const { liked, toggleLike, playNext, addToQueue, startMix } = usePlayerPick('liked', 'toggleLike', 'playNext', 'addToQueue', 'startMix');
   const { push } = useNav();
   const dlState = useDownloads();
   useDbVersion(); // playlist đổi thì vẽ lại (dấu tích, số bài)
@@ -234,6 +234,13 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         icon: 'albums-outline',
         keepOpen: true,
         run: () => setContent({ kind: 'playlists', track }),
+      },
+      {
+        label: t('menu.startRadio'),
+        icon: 'radio-outline',
+        run: () => {
+          startMix({ seed: track, title: `Radio ${track.title}`, thumb: track.thumb });
+        },
       },
       {
         label: t('menu.playNext'),

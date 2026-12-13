@@ -377,6 +377,22 @@ export async function getRadioMore(continuation: string, playlistId: string | nu
   const cc = res?.continuation_contents;
   return { songs: panelSongs(cc?.contents), continuation: cc?.continuation || null, playlistId };
 }
+// Mix of a whole playlist or album, like "Start mix" in Convx / YouTube Music: the radio YouTube Music builds from
+// the playlist (playlist id "RDAMPL" + id), continued with getRadioMore. Album ids need their audio playlist id
+// (OLAK5uy_...), a plain playlist id works as it is (without the "VL" prefix).
+export async function getPlaylistRadio(playlistId: string): Promise<RadioPage> {
+  const yt = await getBrowseSession();
+  const id = playlistId.replace(/^VL/, '');
+  const res: any = await (yt as any).actions.execute('/next', {
+    client: 'YTMUSIC',
+    playlistId: id.startsWith('RD') ? id : `RDAMPL${id}`,
+    isAudioOnly: true,
+    enablePersistentPlaylistPanel: true,
+    parse: true,
+  });
+  const panel = res?.contents_memo?.get?.('PlaylistPanel')?.[0];
+  return { songs: panelSongs(panel?.contents), continuation: panel?.continuation || null, playlistId: panel?.playlist_id || null };
+}
 // ---------- Dữ liệu cho Home và trang playlist/album ----------
 // Viết kiểu "chịu lỗi": YouTube đổi cấu trúc thì phần nào không đọc được sẽ bị bỏ qua, không làm sập cả trang.
 export type CardKind = 'song' | 'video' | 'album' | 'playlist' | 'artist';

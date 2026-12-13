@@ -112,6 +112,9 @@ interface PlayerContextValue {
   autoplay: boolean; // hết hàng đợi thì tự phát bài liên quan
   setAutoplay: (v: boolean) => void;
   radioLoading: boolean;
+  // Nayku: "Start mix" like Convx. seed = radio of one song; playlistId = YouTube Music's mix of a playlist/album;
+  // pool = songs of a playlist that has no YouTube id (local / liked): its songs mixed with the radio of one of them
+  startMix: (m: MixRequest) => Promise<boolean>;
   loadMoreSuggestions: () => void; // Queue scrolled to the bottom: add the next batch of suggestions
   // Phần dưới dùng cho kéo thả / hợp nhất / tách dock và mini player
   dockRef: React.RefObject<ViewRef | null>;
@@ -119,6 +122,8 @@ interface PlayerContextValue {
   emergeFrom: { cx: number; cy: number } | null;
   setEmergeFrom: (o: { cx: number; cy: number } | null) => void;
 }
+
+export type MixRequest = { title: string; thumb?: string; seed?: Track; playlistId?: string; pool?: Track[] };
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 // Thời gian đã phát nằm riêng một chỗ: nó đổi liên tục (vài lần mỗi giây). Trước đây nằm chung với mọi thứ khác
@@ -497,6 +502,51 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     radioBusy.current = job;
     return job;
   }, [commitQueue]);
+
+  const startMix = useCallback(
+    async (m: MixRequest): Promise<boolean> => {
+      if (!musicSupported) return false;
+      if (!autoplayRef.current) setAutoplay(true); // a mix never ends: it keeps going through its radio
+      const ctx = { kind: 'mix' as const, id: m.playlistId ?? m.seed?.id ?? 'mix', title: m.title, thumb: m.thumb };
+      // One song: play it now; extendRadio adds its radio right away (fresh seed → YouTube Music radio of that song)
+      if (m.seed && !m.playlistId) {
+        playTrack(m.seed, [m.seed], ctx);
+        extendRadio();
+        return true;
+      }
+      try {
+        let page = m.playlistId ? await ytmusic().getPlaylistRadio(m.playlistId) : null;
+        let songs: Track[] = (page?.songs ?? []).map(toTrack);
+        // No YouTube mix (local playlist, or YouTube gave nothing): radio of a random song of the playlist,
+        // with the playlist's own songs mixed in between
+        if (!songs.length && m.pool?.length) {
+          const pool = [...m.pool].sort(() => Math.random() - 0.5);
+          const seed = pool[0];
+          page = await ytmusic().getRadio(seed.id);
+          const radio = page.songs.map(toTrack).filter((x) => !pool.some((p) => p.id === x.id));
+          const mine = pool.slice(0, 20);
+          songs = [];
+          for (let k = 0; k < Math.max(mine.length, radio.length); k++) {
+            if (mine[k]) songs.push(mine[k]);
+            if (radio[k]) songs.push(radio[k]);
+          }
+        }
+        const seen = new Set<string>();
+        songs = songs.filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
+        if (!songs.length || !page) return false;
+        const list = songs.map((x, k) => (k === 0 ? enqueue(x, ctx) : { ...enqueue(x, ctx, true), why: 'similar' as const }));
+        // The first song is the mix's seed: extendRadio keeps following this same mix with its continuation token
+        radioState.current = { seedId: list[0].id, continuation: page.continuation, playlistId: page.playlistId };
+        commitQueue(list, 0);
+        goTo(0);
+        return true;
+      } catch (e: any) {
+        flog(`start mix failed: ${String(e?.message ?? e)}`, 'music');
+        return false;
+      }
+    },
+    [setAutoplay, playTrack, extendRadio, commitQueue, goTo]
+  );
 
   const loadMoreSuggestions = useCallback(() => {
     if (autoplayRef.current && repeatRef.current === 'off') extendRadio();
@@ -1041,13 +1091,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     () => ({
       track, isPlaying, duration, loading, failed, togglePlay, pause, next, prev, seekTo, playTrack,
       shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike,
-      queue, index, playNext, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay, setAutoplay, radioLoading, loadMoreSuggestions,
+      queue, index, playNext, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay, setAutoplay, radioLoading, startMix, loadMoreSuggestions,
       dockRef, playerRef, emergeFrom, setEmergeFrom,
     }),
     [
       track, isPlaying, duration, loading, failed, togglePlay, pause, next, prev, seekTo, playTrack, shuffle, repeat, toggleShuffle,
       cycleRepeat, liked, toggleLike, queue, index, playNext, addToQueue, removeFromQueue, reorderUpNext, jumpTo, autoplay,
-      setAutoplay, radioLoading, loadMoreSuggestions, emergeFrom,
+      setAutoplay, radioLoading, startMix, loadMoreSuggestions, emergeFrom,
     ]
   );
 

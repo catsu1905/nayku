@@ -172,6 +172,10 @@ export const vi = {
 
   // Menu nhấn giữ một bài
   'menu.playNext': 'Phát tiếp theo',
+  'menu.startRadio': 'Bắt đầu radio',
+  'mix.start': 'Mix',
+  'mix.loading': 'Đang tạo mix…',
+  'mix.failed': 'Không tạo được mix',
   'menu.addQueue': 'Thêm vào hàng đợi',
   'menu.like': 'Thích',
   'menu.unlike': 'Bỏ thích',
@@ -904,6 +908,10 @@ export const en: Record<StringKey, string> = {
   'col.removeFromPlaylist': 'Remove from playlist',
 
   'menu.playNext': 'Play next',
+  'menu.startRadio': 'Start radio',
+  'mix.start': 'Mix',
+  'mix.loading': 'Making a mix…',
+  'mix.failed': 'Could not make a mix',
   'menu.addQueue': 'Add to queue',
   'menu.like': 'Like',
   'menu.unlike': 'Remove from Liked Songs',

@@ -66,7 +66,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const goBack = useAnimatedBack() ?? pop; // trượt ra rồi mới đóng
   // Trượt vào xong mới dựng hết danh sách (trước đó chỉ vài bài đầu) để hiệu ứng mở trang không bị khựng
   const entered = useEntered();
-  const { track, playTrack, shuffle, toggleShuffle, liked, addToQueue, toggleLike } = usePlayerPick('track', 'playTrack', 'shuffle', 'toggleShuffle', 'liked', 'addToQueue', 'toggleLike');
+  const { track, playTrack, shuffle, toggleShuffle, liked, addToQueue, toggleLike, startMix } = usePlayerPick('track', 'playTrack', 'shuffle', 'toggleShuffle', 'liked', 'addToQueue', 'toggleLike', 'startMix');
   const songMenu = useSongMenu();
   const sheet = useActionSheet();
   const dbv = useDbVersion();
@@ -203,6 +203,21 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
 
   const local = page.source === 'local';
   const yt = page.source === 'yt';
+  // Nayku: "Mix" like Convx. A YouTube playlist gets YouTube Music's own mix of it; anything else (albums, local,
+  // liked) gets its songs mixed with the radio of one of them. The mix keeps going through its radio.
+  const [mixing, setMixing] = useState(false);
+  const onMix = useCallback(async () => {
+    if (!rows.length || mixing) return;
+    setMixing(true);
+    const ok = await startMix({
+      title: `Mix ${info.title}`,
+      thumb: info.thumb,
+      playlistId: yt && page.kind === 'playlist' ? page.id : undefined,
+      pool: rows,
+    });
+    setMixing(false);
+    if (!ok) sheet.toast(t('mix.failed'));
+  }, [rows, mixing, startMix, info.title, info.thumb, yt, page, sheet, t]);
   const isAlbum = yt && page.kind === 'album';
 
   // Album / playlist YouTube: lưu vào Thư viện
@@ -428,6 +443,14 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             <>
               {roundGlass(p)}
               <Ionicons name="shuffle" size={24} color={shuffle ? accentText : text} />
+            </>
+          )}
+        </Tap>
+        <Tap kind="button" radius={ROUND_R} shadow="fill" haptic="light" onPress={onMix} disabled={!rows.length || mixing} accessibilityLabel={t('mix.start')} style={[styles.roundBtn, { borderRadius: ROUND_R }, gs, { opacity: rows.length ? 1 : 0.4 }]}>
+          {(p) => (
+            <>
+              {roundGlass(p)}
+              {mixing ? <ActivityIndicator size="small" color={accentText} /> : <Ionicons name="radio" size={24} color={text} />}
             </>
           )}
         </Tap>
