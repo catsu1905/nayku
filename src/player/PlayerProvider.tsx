@@ -611,6 +611,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // log 4/12 13:56: after Next on the lock screen nothing was queued until the app was opened again)
   const queueUpcomingRef = useRef<(forQid: string, items: QueueItem[], why: string) => void>(() => {});
   const lastQueueReq = useRef({ key: '', at: 0 });
+  const queueRetry = useRef<{ qid: string | null; n: number }>({ qid: null, n: 0 });
   queueUpcomingRef.current = (forQid: string, items: QueueItem[], why: string) => {
     if (!musicSupported || items.length === 0) return;
     // The track-change handler and the effect often ask for the same songs a moment apart: skip the repeat. Only a request
@@ -633,6 +634,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           // Not fatal: when the song ends the app fetches the link again. But a lock-screen Next before that does nothing
           flog(`chưa xếp bài sau (${it.title}): lỗi lấy link (${String((e as Error)?.message ?? e).slice(0, 80)})`, 'music');
           giveUp();
+          // Nayku: try again while this song still plays (log 13/12 12:23: one failed fetch on a bad network was never
+          // retried, so when the song ended the player had nothing queued, playback stopped in the background and iOS
+          // closed the app while it was fetching the link). Every 20 s, up to 6 times per song.
+          if (ready.length === 0) {
+            const tries = (queueRetry.current.qid === forQid ? queueRetry.current.n : 0) + 1;
+            queueRetry.current = { qid: forQid, n: tries };
+            if (tries <= 6) {
+              setTimeout(() => {
+                if (queueRef.current[indexRef.current]?.qid !== forQid || loadingRef.current) return;
+                queueUpcomingRef.current(forQid, items, `thử lại lần ${tries}`);
+              }, 20000);
+            }
+          }
           break;
         }
         if (queueRef.current[indexRef.current]?.qid !== forQid) {
