@@ -245,7 +245,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const id = ++reqId.current;
     loadingRef.current = true;
     // Tải trước ảnh bìa lớn để lúc mở player ảnh đã sẵn, không bị giật
-    if (t.thumb && musicSupported) ExpoImage.prefetch(bigThumb(t.thumb, 1200), 'memory-disk').catch(() => {});
+    // In the background only to disk: nobody sees it, and decoded 1200 px covers kept in RAM made iOS kill the app
+    if (t.thumb && musicSupported) ExpoImage.prefetch(bigThumb(t.thumb, 1200), AppState.currentState === 'active' ? 'memory-disk' : 'disk').catch(() => {});
     setLoading(true);
     setFailed(false);
     failedRef.current = false;
@@ -876,6 +877,25 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // Where the song was when it was paused (cleared by any seek or song change)
   const pausedAt = useRef<{ qid: string | null; t: number } | null>(null);
   const loadStartedAt = useRef(0); // when the current song started loading
+  // Nayku: free memory in the background. Jetsam reports (13/12) showed Nayku at 315-345 MB while playing in the
+  // background (peak ~700 MB), among the biggest apps on the phone, so iOS closed it first under memory pressure.
+  // Decoded images are the easiest part to give back: they come back from the disk cache when the app is opened.
+  useEffect(() => {
+    const free = (why: string) => {
+      ExpoImage.clearMemoryCache()
+        .then(() => flog(`giải phóng bộ nhớ ảnh (${why})`, 'music'))
+        .catch(() => {});
+    };
+    const a = AppState.addEventListener('change', (st) => {
+      if (st === 'background') free('app xuống nền');
+    });
+    const b = AppState.addEventListener('memoryWarning', () => free('iOS báo thiếu RAM'));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
+
   // Theo dõi trạng thái thật của trình phát
   useEffect(() => {
     if (!musicSupported) return;
@@ -1011,7 +1031,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setProgress(0);
       progressRef.current = 0; // same reason as in goTo: no old position with the new song
       setDuration(t.duration);
-      if (t.thumb) ExpoImage.prefetch(bigThumb(t.thumb, 1200), 'memory-disk').catch(() => {});
+      if (t.thumb) ExpoImage.prefetch(bigThumb(t.thumb, 1200), AppState.currentState === 'active' ? 'memory-disk' : 'disk').catch(() => {});
       audio().showNowPlaying(nowPlayingMeta(t));
       recordPlay({ ...t, duration: t.duration }, t.ctx);
       // Queue the next two songs right now, without waiting for a re-render (normal order only; shuffle and offline
