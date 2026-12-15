@@ -652,6 +652,38 @@ installDeviceReport();
 // Black box: if the previous run crashed or was killed in the foreground, send its log (after startup settles)
 setTimeout(() => void reportPreviousRun(previousSession), 4000);
 
+// Nayku: freeze the whole UI while the app is in the background. iOS killed Nayku for CPU use
+// (cpu_resource_fatal, 13/12): on every track change React re-rendered and re-laid-out the whole screen
+// tree (Yoga layout on the JS thread) even though nobody could see it, ~97% CPU for 50s. The player
+// (PlayerProvider) sits above this, so the music, queue and lock screen keep working; the UI catches up
+// once when the app comes back. Freezing waits a moment so iOS can take the app-switcher snapshot first.
+function BackgroundFreeze({ children }: { children: React.ReactNode }) {
+  const [frozen, setFrozen] = React.useState(false);
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sub = AppState.addEventListener('change', (st) => {
+      clearTimeout(timer);
+      if (st === 'background') {
+        timer = setTimeout(() => {
+          if (AppState.currentState !== 'background') return;
+          log('ui', 'đóng băng giao diện (app ở nền)');
+          setFrozen(true);
+        }, 1500);
+      } else if (st === 'active') {
+        setFrozen((f) => {
+          if (f) log('ui', 'bỏ đóng băng giao diện (app quay lại)');
+          return false;
+        });
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, []);
+  return <Freeze freeze={frozen}>{children}</Freeze>;
+}
+
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -665,9 +697,11 @@ export default function App() {
                 {/* Nayku: no over-the-air updates from the ZYX owner's Expo project (AppUpdater removed) */}
                 {/* Chưa đăng nhập: màn đăng nhập (Khách / Tài khoản ZYX / Google) */}
                 <AuthGate>
-                  <ThemeTransition>
-                    <Root />
-                  </ThemeTransition>
+                  <BackgroundFreeze>
+                    <ThemeTransition>
+                      <Root />
+                    </ThemeTransition>
+                  </BackgroundFreeze>
                 </AuthGate>
                 {/* Nayku: no remote lock switch (AppGateLock removed: it was controlled from the ZYX owner's server) */}
               </Boot>
